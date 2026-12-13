@@ -1,0 +1,417 @@
+{
+  "format": "mintserver-ui-unlock-fname-v1",
+  "date": "2026-11-21",
+  "client_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "code_image_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "method": [
+    "M1-existing-offline-native",
+    "M4-existing-reflection",
+    "M8-reference-differential"
+  ],
+  "evidence_kind": "static analysis plus independent server loopback; no client acceptance",
+  "reflection_source": {
+    "path": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\types.jsonl",
+    "sha256": "65afb608fd5e86764c0cdaf0909408dea730b3420673baacd8b03941d201110b",
+    "owner": "/Script/HTGame.HTPlayerState",
+    "property": {
+      "kind": "property",
+      "name": "FunctionUnlockArray",
+      "address": "0x11dbfb200",
+      "type": "ArrayProperty",
+      "offset": 30176,
+      "element_size": 16,
+      "array_dim": 1,
+      "size": 16,
+      "flags": "0x10000001000200",
+      "target": null,
+      "role": "member",
+      "bool_mask": null,
+      "rep_index": null,
+      "rep_condition": null,
+      "rep_notify": null,
+      "detail": {
+        "type": "ArrayProperty",
+        "size": 16,
+        "address": "0x11dbfb200",
+        "offset": 30176,
+        "element_size": 16,
+        "array_dim": 1,
+        "flags": "0x10000001000200",
+        "inner_offset": 120,
+        "inner": {
+          "type": "NameProperty",
+          "size": 8,
+          "address": "0x11db7a500",
+          "offset": 0,
+          "element_size": 8,
+          "array_dim": 1,
+          "flags": "0x8001040000200"
+        }
+      }
+    }
+  },
+  "contract": {
+    "property": "FunctionUnlockArray",
+    "type": "TArray<FName>",
+    "encoding": "uint16 count (<65535), then each Unreal network FName; custom names use bool false, FString, uint32 number=0; property blob padded with zero bits to bytes",
+    "reference_profile_encoding": "unchanged 1.3.10 fixed reference fixture",
+    "default_enabled": true,
+    "disabled": "uint16 count=0"
+  },
+  "regions": [
+    {
+      "name": "apply_builds_FNetBitReader_and_calls_recursive_property_decoder",
+      "va": "0x14870a3c7",
+      "length": 69,
+      "bytes": "4c634c2448488d4de04c8b442440488b95f800000049c1e103e81b700af9488b95f8000000488d4de04d8bcec6442420014c8bc7e8c02f4dfe84c00f84c4000000f6450902",
+      "sha256": "16f5a8a9ffdf2f16d3c5e36de8533c03c2c6291d21970f95d2c3f5490f697a60"
+    },
+    {
+      "name": "array_reads_uint16_and_rejects_65535",
+      "va": "0x146bdd41e",
+      "length": 107,
+      "bytes": "488b4f08410fb7410866894540488b11488d4202483b4108770d0fb7026689454048830102eb23f6472a01488d5540488bcf7511488b0741b802000000ff9080010000eb05e86874a9faf64728010fb775407504418b7608f64729020f855504000081feffff00000f8c8e",
+      "sha256": "4e115454d001a096da224a8412f1940b953952a5b42fd8a4497f22886c9cb93c"
+    },
+    {
+      "name": "array_recurses_for_each_element",
+      "va": "0x146bdd630",
+      "length": 102,
+      "bytes": "fa4c8bac24c0000000498b1e663b75400f838f020000440fb675600f1f440000f64729020f857b0200004d8b47788bc6498bd44488742420488bcf410faf40344c63c84c03cbe845fdffff0fb74540ffc63bf07ccbb0014883c470415f415e415c5f5e5b5dc3",
+      "sha256": "fd3ef2dcab6715590f9bd87abfc7f27c737db7021f0e7c9bed4e5d2fbd275327"
+    },
+    {
+      "name": "primitive_dispatches_NetSerializeItem",
+      "va": "0x146bdd8bc",
+      "length": 25,
+      "bytes": "498b0033f64d8bc4488bd74889742420498bcfff90c8000000",
+      "sha256": "dd514168e306495ac5271f1af913c0016577822f4550388690c1fe9e8ba88709"
+    },
+    {
+      "name": "FNetBitReader_ctor",
+      "va": "0x1417b1400",
+      "length": 47,
+      "bytes": "48895c2408574883ec20498bc0488bda488bd04d8bc1488bf9e8b274ecff488d051b99220a48899fb0000000488b5c",
+      "sha256": "9f82fbcea64c29383f6ce515b0cc46330934b660f1f471b6a0e49c72c9e7edcb"
+    },
+    {
+      "name": "FNetBitReader_FName_vtable_slot",
+      "va": "0x14b9daeb0",
+      "length": 8,
+      "bytes": "f0347b4101000000",
+      "sha256": "662c3756bb707f8fcb5c1c89b5e1c00d86a0c65a39fdd64d9f04919421d3b1ea"
+    },
+    {
+      "name": "FNetBitReader_FName_delegates_to_PackageMap",
+      "va": "0x1417b34f0",
+      "length": 64,
+      "bytes": "40534883ec20488bd9488b89b00000004885c97418488b014c8bc2488bd3ff90c0020000488bc34883c4205bc3488bcbe89b2c0600488bc34883c4205bc3cccc",
+      "sha256": "babde7f66bb1ab48051ada449f332e81f9f3944be6f07b8d71f9d040f3343d78"
+    }
+  ],
+  "status": {
+    "implemented": true,
+    "old_binary_independent_decode": "failed with UnicodeDecodeError reading FName at tools/verify_mintserver.py",
+    "new_binary_tests": "isolated Debug build 0 warnings/errors; full C# tests and 22 fixed Rust snapshots; 66 Python unit tests; 18 base, 11 current, 11 teleport TCP/UDP loopback tests; actual Resources: default array113/events111, disabled array0/events0",
+    "real_client": "New capture confirms array113 in actual client state. New per-function native notification sequence and menu visibility are not yet client-verified."
+  },
+  "unresolved": [
+    "SystematicGameFeatures component RPC cache and full current feature ID catalog",
+    "Client scene visibility filters and menu hide reasons",
+    "Real client acceptance after running the repaired build"
+  ],
+  "menu_capture_blockers": [
+    {
+      "source": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_1\\feature_exports\\systematic_game_features.json",
+      "sha256": "425ce9d3a858bb2f1c1d02ac6ac973d19a350bbf0dfe40bc74150e0a8b8ebc1b",
+      "target_assets": 0,
+      "component_instances": 0,
+      "missing": [
+        "actual_DA_SystematicGameFeatures_not_observed",
+        "live_SystematicGameFeaturesComponent_not_observed"
+      ],
+      "rpc_observations": {
+        "target_class": "/Script/HTGame.SystematicGameFeaturesComponent",
+        "cache_chain": [
+          {
+            "kind": "class_net_cache",
+            "class": "/Script/CoreUObject.Object",
+            "address": "0x28fe5970",
+            "header_bytes": "0000000000000000000000000000000001000000fb030000000000000100000000000000000000000000000000000000",
+            "weak_class_index": 1,
+            "weak_class_serial": 1019,
+            "super_address": "0x0",
+            "super_class": null,
+            "fields_base": 0,
+            "field_count": 0,
+            "field_index_start": 0,
+            "field_index_end_exclusive": 0,
+            "field_index_end_inclusive": null,
+            "field_stride": 24,
+            "class_checksum": 0,
+            "entries": [],
+            "validation": "runtime_cross_checked"
+          },
+          {
+            "kind": "class_net_cache",
+            "class": "/Script/Engine.ActorComponent",
+            "address": "0x12160ba20",
+            "header_bytes": "00000000000000007059fe28000000001e010000722100003eeeaaca010000009022840a020000000200000002000000",
+            "weak_class_index": 286,
+            "weak_class_serial": 8562,
+            "super_address": "0x28fe5970",
+            "super_class": "/Script/CoreUObject.Object",
+            "fields_base": 0,
+            "field_count": 2,
+            "field_index_start": 0,
+            "field_index_end_exclusive": 2,
+            "field_index_end_inclusive": 1,
+            "field_stride": 24,
+            "class_checksum": 3400199742,
+            "entries": [
+              {
+                "path": "/Script/Engine.ActorComponent.bReplicates",
+                "field_net_index": 0,
+                "checksum": 152890597,
+                "incompatible": false,
+                "record_address": "0x20a842290",
+                "record_bytes": "00c231020100000000000000e5ec1c0900010000ab010000"
+              },
+              {
+                "path": "/Script/Engine.ActorComponent.bIsActive",
+                "field_net_index": 1,
+                "checksum": 4165493617,
+                "incompatible": false,
+                "record_address": "0x20a8422a8",
+                "record_bytes": "00c331020100000001000000716348f80000000000000000"
+              }
+            ],
+            "validation": "runtime_cross_checked"
+          },
+          {
+            "kind": "class_net_cache",
+            "class": "/Script/HTGame.HTSystematicComponent",
+            "address": "0x210972160",
+            "header_bytes": "020000000000000020ba602101000000d019000078c900003eeeaaca0100000060bebf66010000000300000003000000",
+            "weak_class_index": 6608,
+            "weak_class_serial": 51576,
+            "super_address": "0x12160ba20",
+            "super_class": "/Script/Engine.ActorComponent",
+            "fields_base": 2,
+            "field_count": 3,
+            "field_index_start": 2,
+            "field_index_end_exclusive": 5,
+            "field_index_end_inclusive": 4,
+            "field_stride": 24,
+            "class_checksum": 3400199742,
+            "entries": [
+              {
+                "path": "/Script/HTGame.HTSystematicComponent.ClientLog",
+                "field_net_index": 2,
+                "checksum": 2802539315,
+                "incompatible": false,
+                "record_address": "0x166bfbe60",
+                "record_bytes": "3186c8def47f000002000000335b0ba70000740061006e00"
+              },
+              {
+                "path": "/Script/HTGame.HTSystematicComponent.ServerOnClientReady",
+                "field_net_index": 3,
+                "checksum": 1386337637,
+                "incompatible": false,
+                "record_address": "0x166bfbe78",
+                "record_bytes": "5999c8def47f00000300000065d5a1520000760065006800"
+              },
+              {
+                "path": "/Script/HTGame.HTSystematicComponent.ServerOnPlayerAbilityActivated",
+                "field_net_index": 4,
+                "checksum": 4136683512,
+                "incompatible": false,
+                "record_address": "0x166bfbe90",
+                "record_bytes": "519ac8def47f000004000000f8c790f60000000001000000"
+              }
+            ],
+            "validation": "runtime_cross_checked"
+          }
+        ],
+        "target_functions": {
+          "ClientGameFeaturesToReadyForActivate": {
+            "observations": [],
+            "status": "not_observed"
+          },
+          "ClientOnSystematicGameFeatureActivated": {
+            "observations": [],
+            "status": "not_observed"
+          },
+          "ServerSetupSystematicGameFeatures": {
+            "observations": [],
+            "status": "not_observed"
+          }
+        },
+        "status": "not_observed",
+        "packet_verified": false
+      }
+    },
+    {
+      "source": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\feature_exports\\systematic_game_features.json",
+      "sha256": "acd03f10f8c412eb7c7dd6ff0df63acc5cd2277157134bf4f1c1be8360835433",
+      "target_assets": 0,
+      "component_instances": 0,
+      "missing": [
+        "actual_DA_SystematicGameFeatures_not_observed",
+        "live_SystematicGameFeaturesComponent_not_observed"
+      ],
+      "rpc_observations": {
+        "target_class": "/Script/HTGame.SystematicGameFeaturesComponent",
+        "cache_chain": [
+          {
+            "kind": "class_net_cache",
+            "class": "/Script/CoreUObject.Object",
+            "address": "0x28fe5970",
+            "header_bytes": "0000000000000000000000000000000001000000fb030000000000000100000000000000000000000000000000000000",
+            "weak_class_index": 1,
+            "weak_class_serial": 1019,
+            "super_address": "0x0",
+            "super_class": null,
+            "fields_base": 0,
+            "field_count": 0,
+            "field_index_start": 0,
+            "field_index_end_exclusive": 0,
+            "field_index_end_inclusive": null,
+            "field_stride": 24,
+            "class_checksum": 0,
+            "entries": [],
+            "validation": "runtime_cross_checked"
+          },
+          {
+            "kind": "class_net_cache",
+            "class": "/Script/Engine.ActorComponent",
+            "address": "0x12160ba20",
+            "header_bytes": "00000000000000007059fe28000000001e010000722100003eeeaaca010000009022840a020000000200000002000000",
+            "weak_class_index": 286,
+            "weak_class_serial": 8562,
+            "super_address": "0x28fe5970",
+            "super_class": "/Script/CoreUObject.Object",
+            "fields_base": 0,
+            "field_count": 2,
+            "field_index_start": 0,
+            "field_index_end_exclusive": 2,
+            "field_index_end_inclusive": 1,
+            "field_stride": 24,
+            "class_checksum": 3400199742,
+            "entries": [
+              {
+                "path": "/Script/Engine.ActorComponent.bReplicates",
+                "field_net_index": 0,
+                "checksum": 152890597,
+                "incompatible": false,
+                "record_address": "0x20a842290",
+                "record_bytes": "00c231020100000000000000e5ec1c0900010000ab010000"
+              },
+              {
+                "path": "/Script/Engine.ActorComponent.bIsActive",
+                "field_net_index": 1,
+                "checksum": 4165493617,
+                "incompatible": false,
+                "record_address": "0x20a8422a8",
+                "record_bytes": "00c331020100000001000000716348f80000000000000000"
+              }
+            ],
+            "validation": "runtime_cross_checked"
+          },
+          {
+            "kind": "class_net_cache",
+            "class": "/Script/HTGame.HTSystematicComponent",
+            "address": "0x210972160",
+            "header_bytes": "020000000000000020ba602101000000d019000078c900003eeeaaca0100000060bebf66010000000300000003000000",
+            "weak_class_index": 6608,
+            "weak_class_serial": 51576,
+            "super_address": "0x12160ba20",
+            "super_class": "/Script/Engine.ActorComponent",
+            "fields_base": 2,
+            "field_count": 3,
+            "field_index_start": 2,
+            "field_index_end_exclusive": 5,
+            "field_index_end_inclusive": 4,
+            "field_stride": 24,
+            "class_checksum": 3400199742,
+            "entries": [
+              {
+                "path": "/Script/HTGame.HTSystematicComponent.ClientLog",
+                "field_net_index": 2,
+                "checksum": 2802539315,
+                "incompatible": false,
+                "record_address": "0x166bfbe60",
+                "record_bytes": "3186c8def47f000002000000335b0ba70000740061006e00"
+              },
+              {
+                "path": "/Script/HTGame.HTSystematicComponent.ServerOnClientReady",
+                "field_net_index": 3,
+                "checksum": 1386337637,
+                "incompatible": false,
+                "record_address": "0x166bfbe78",
+                "record_bytes": "5999c8def47f00000300000065d5a1520000760065006800"
+              },
+              {
+                "path": "/Script/HTGame.HTSystematicComponent.ServerOnPlayerAbilityActivated",
+                "field_net_index": 4,
+                "checksum": 4136683512,
+                "incompatible": false,
+                "record_address": "0x166bfbe90",
+                "record_bytes": "519ac8def47f000004000000f8c790f60000000001000000"
+              }
+            ],
+            "validation": "runtime_cross_checked"
+          }
+        ],
+        "target_functions": {
+          "ClientGameFeaturesToReadyForActivate": {
+            "observations": [],
+            "status": "not_observed"
+          },
+          "ClientOnSystematicGameFeatureActivated": {
+            "observations": [],
+            "status": "not_observed"
+          },
+          "ServerSetupSystematicGameFeatures": {
+            "observations": [],
+            "status": "not_observed"
+          }
+        },
+        "status": "not_observed",
+        "packet_verified": false
+      }
+    }
+  ],
+  "user_authorization": "2026-11-21: User will start the client and manually export with existing Dumper; assistant reads new output only.",
+  "native_activation_rpc": {
+    "path": "/Script/HTGame.HTPlayerState.ClientFunctionUnlock",
+    "index": 300,
+    "layout": "PlayerState",
+    "encoding": "presence bit=true then one PackageMap FName",
+    "source": "../map-unlock/protocol.spec.json",
+    "implementation_va": "0x1481e1b30",
+    "implementation_length": 68,
+    "implementation_sha256": "5099c39d2259b4ab0e0565e73dafbdf0be501b9b6bc1427592a411fe71d07a0c",
+    "behavior": "add ID to FunctionUnlockArray, then unconditionally broadcast delegates at +0x75c8 and +0x4fd0",
+    "button_listener": {
+      "va": "0x149005e30",
+      "length": 23,
+      "bytes": "488b02483b8168180000750a488b0148ffa018060000c3",
+      "sha256": "a3f3c86ef82037622443dc952f030ac6ecccdaca5b4e7f76bc278c408e9a7adc",
+      "behavior": "Compare FunctionID against button FunctionUnlockId at +0x1868; matching ID dispatches virtual +0x618 refresh."
+    }
+  },
+  "activation_policy": {
+    "enabled": "After the existing data-layer/quest RPCs, send each unique non-None actual resource ID once, then ClientInitialRpcsFinished. Preserve source order.",
+    "disabled": "empty unlock array and no activation RPCs",
+    "reference": "unchanged fixed 1.3.10 fixture; no new activation RPCs"
+  },
+  "deployment": {
+    "binary": "G:\\MintServer\\.local\\ui-unlock-fix-20261121\\artifacts\\bin\\Program\\debug\\MintServer.exe",
+    "launcher": "G:\\MintServer\\.local\\ui-unlock-fix-20261121\\Start-UiFixedServer.cmd",
+    "working_directory": "G:/MintServer/Program/bin/Debug/net10.0",
+    "configuration": "G:/MintServer/Program/bin/Debug/net10.0/Config/MintServer.json",
+    "running_process_replaced": false,
+    "configuration_or_database_modified": false
+  }
+}

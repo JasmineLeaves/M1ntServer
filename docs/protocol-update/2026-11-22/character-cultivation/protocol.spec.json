@@ -1,0 +1,698 @@
+{
+  "format": "mintserver-character-cultivation-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "rpc_bindings": [
+    {
+      "name": "ServerCharacterUpgrade",
+      "path": "/Script/HTGame.HTPlayerState.ServerCharacterUpgrade",
+      "layout": "PlayerState",
+      "index": 583,
+      "checksum": 1094759198,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "InCharacterID",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "CacheCostItemList",
+          "kind": "ArrayProperty",
+          "target": null,
+          "offset": 8
+        }
+      ]
+    },
+    {
+      "name": "ServerCharacterUpgradeWithFullExps",
+      "path": "/Script/HTGame.HTPlayerState.ServerCharacterUpgradeWithFullExps",
+      "layout": "PlayerState",
+      "index": 584,
+      "checksum": 3368511480,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "InCharacterID",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "name": "ServerCharacterBreakthrough",
+      "path": "/Script/HTGame.HTPlayerState.ServerCharacterBreakthrough",
+      "layout": "PlayerState",
+      "index": 571,
+      "checksum": 1568086905,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "TheUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        }
+      ]
+    },
+    {
+      "name": "ServerCharacterBreakthroughRewardGet",
+      "path": "/Script/HTGame.HTPlayerState.ServerCharacterBreakthroughRewardGet",
+      "layout": "PlayerState",
+      "index": 572,
+      "checksum": 2029063552,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "TheUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "BreakLvl",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 8
+        }
+      ]
+    },
+    {
+      "name": "ServerCharacterAwaken",
+      "path": "/Script/HTGame.HTPlayerState.ServerCharacterAwaken",
+      "layout": "PlayerState",
+      "index": 569,
+      "checksum": 2315876135,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "TheUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "EffectID",
+          "kind": "NameProperty",
+          "target": null,
+          "offset": 8
+        }
+      ]
+    },
+    {
+      "name": "ServerUpgradeCharacterAbility",
+      "path": "/Script/HTGame.HTPlayerState.ServerUpgradeCharacterAbility",
+      "layout": "PlayerState",
+      "index": 865,
+      "checksum": 2304185536,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "InUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "AbilityId",
+          "kind": "NameProperty",
+          "target": null,
+          "offset": 8
+        }
+      ]
+    },
+    {
+      "name": "ServerUpgradeCharacterAbilityToLevel",
+      "path": "/Script/HTGame.HTPlayerState.ServerUpgradeCharacterAbilityToLevel",
+      "layout": "PlayerState",
+      "index": 866,
+      "checksum": 631552201,
+      "server": true,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "InUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "AbilityId",
+          "kind": "NameProperty",
+          "target": null,
+          "offset": 8
+        },
+        {
+          "name": "TargetLevel",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 16
+        }
+      ]
+    },
+    {
+      "name": "ClientCharacterUpgrade",
+      "path": "/Script/HTGame.HTPlayerState.ClientCharacterUpgrade",
+      "layout": "PlayerState",
+      "index": 237,
+      "checksum": 2536151343,
+      "server": false,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "TheUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "OldLevel",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 8
+        },
+        {
+          "name": "NewLevel",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 12
+        },
+        {
+          "name": "OldExp",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 16
+        },
+        {
+          "name": "NewExp",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 20
+        },
+        {
+          "name": "ExpCards",
+          "kind": "ArrayProperty",
+          "target": null,
+          "offset": 24
+        }
+      ]
+    },
+    {
+      "name": "ClientCharacterBreakthrough",
+      "path": "/Script/HTGame.HTPlayerState.ClientCharacterBreakthrough",
+      "layout": "PlayerState",
+      "index": 235,
+      "checksum": 544564196,
+      "server": false,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "TheUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "OldTupoLevel",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 8
+        },
+        {
+          "name": "NewTupoLevel",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 12
+        }
+      ]
+    },
+    {
+      "name": "ClientCharacterAwaken",
+      "path": "/Script/HTGame.HTPlayerState.ClientCharacterAwaken",
+      "layout": "PlayerState",
+      "index": 232,
+      "checksum": 1052557156,
+      "server": false,
+      "reliable": true,
+      "parameters": [
+        {
+          "name": "TheUniqueId",
+          "kind": "StructProperty",
+          "target": "/Script/HTGame.HTItemNetID",
+          "offset": 0
+        },
+        {
+          "name": "NewLevel",
+          "kind": "IntProperty",
+          "target": null,
+          "offset": 8
+        },
+        {
+          "name": "NewEffectID",
+          "kind": "NameProperty",
+          "target": null,
+          "offset": 12
+        },
+        {
+          "name": "Awards",
+          "kind": "ArrayProperty",
+          "target": null,
+          "offset": 24
+        }
+      ]
+    }
+  ],
+  "struct_fields": {
+    "SkillLevelData": [
+      {
+        "name": "SkillID",
+        "kind": "NameProperty",
+        "offset": 0
+      },
+      {
+        "name": "SkillTag",
+        "kind": "NameProperty",
+        "offset": 8
+      },
+      {
+        "name": "SkillLevel",
+        "kind": "IntProperty",
+        "offset": 16
+      }
+    ],
+    "AwakenEffectData": [
+      {
+        "name": "Unlocked",
+        "kind": "BoolProperty",
+        "offset": 0
+      },
+      {
+        "name": "EffectID",
+        "kind": "NameProperty",
+        "offset": 4
+      }
+    ],
+    "CityAbilityLevelData": [
+      {
+        "name": "CityAbilityId",
+        "kind": "NameProperty",
+        "offset": 0
+      },
+      {
+        "name": "CityAbilityLevel",
+        "kind": "IntProperty",
+        "offset": 8
+      }
+    ],
+    "CharacterUpgradeCostItem": [
+      {
+        "name": "UniqueID",
+        "kind": "StructProperty",
+        "offset": 0
+      },
+      {
+        "name": "ItemAmount",
+        "kind": "Int64Property",
+        "offset": 8
+      }
+    ]
+  },
+  "native_regions": [
+    {
+      "va": "0x1501af960",
+      "size": 56,
+      "sha256": "4806819931f40303c170d8564f6aa80709c09bfb12a20dfba98662df59f3c0f2",
+      "meaning": "ServerCharacterUpgrade parameter registration"
+    },
+    {
+      "va": "0x14eac5af0",
+      "size": 56,
+      "sha256": "1cd5df0a9b56b0649191e77b5cdce8ed50719f4ff5a6bcc186a33d7154962730",
+      "meaning": "ServerCharacterUpgrade.InCharacterID"
+    },
+    {
+      "va": "0x14eac5cd8",
+      "size": 56,
+      "sha256": "dd4ecf2c7d7d37759afff671d21fec430875c2283e3d1dd4891823310d33ca07",
+      "meaning": "ServerCharacterUpgrade.CacheCostItemList"
+    },
+    {
+      "va": "0x1501af990",
+      "size": 56,
+      "sha256": "ca6eef38f97992fe461842fba03fce3a8d2c37316a9b8951a4d0b46eb35626ca",
+      "meaning": "ServerCharacterUpgradeWithFullExps parameter registration"
+    },
+    {
+      "va": "0x14eac7550",
+      "size": 56,
+      "sha256": "1cd5df0a9b56b0649191e77b5cdce8ed50719f4ff5a6bcc186a33d7154962730",
+      "meaning": "ServerCharacterUpgradeWithFullExps.InCharacterID"
+    },
+    {
+      "va": "0x1501af720",
+      "size": 56,
+      "sha256": "26b3a0dff01587b13e049159e4ec2d0d57197b76252eca71742473d5259907ba",
+      "meaning": "ServerCharacterBreakthrough parameter registration"
+    },
+    {
+      "va": "0x14eaa7210",
+      "size": 56,
+      "sha256": "d846401def31beb80870de17322ccc259804f32b56e05bb7f8ad5e4013ab7306",
+      "meaning": "ServerCharacterBreakthrough.TheUniqueId"
+    },
+    {
+      "va": "0x1501af750",
+      "size": 56,
+      "sha256": "b17a253df03f4b0da8dd815a441743cd2d11876c0358a9f12d4760e9a69a1bdf",
+      "meaning": "ServerCharacterBreakthroughRewardGet parameter registration"
+    },
+    {
+      "va": "0x14eaa8720",
+      "size": 56,
+      "sha256": "d846401def31beb80870de17322ccc259804f32b56e05bb7f8ad5e4013ab7306",
+      "meaning": "ServerCharacterBreakthroughRewardGet.TheUniqueId"
+    },
+    {
+      "va": "0x14eaa8800",
+      "size": 56,
+      "sha256": "efdc44ff890fff3780d0dbf03692380c19e54cd838e4714e34480bfa6f6388e8",
+      "meaning": "ServerCharacterBreakthroughRewardGet.BreakLvl"
+    },
+    {
+      "va": "0x1501af6c0",
+      "size": 56,
+      "sha256": "d7527d1482407989cbba7859adfbd6d3b9121378c55a914744e3fa8cca7b8b04",
+      "meaning": "ServerCharacterAwaken parameter registration"
+    },
+    {
+      "va": "0x14eaa4480",
+      "size": 56,
+      "sha256": "d846401def31beb80870de17322ccc259804f32b56e05bb7f8ad5e4013ab7306",
+      "meaning": "ServerCharacterAwaken.TheUniqueId"
+    },
+    {
+      "va": "0x14eaa4508",
+      "size": 56,
+      "sha256": "e14fe8d8fc69a83b2a220b682461e8e06cb82fe38c2e845a944639ee498bc7b5",
+      "meaning": "ServerCharacterAwaken.EffectID"
+    },
+    {
+      "va": "0x1501b2ea0",
+      "size": 56,
+      "sha256": "052e41e4b237a7bb50943db05cb821cc31b93ceea22e95fbf94d19b7f9cb82ac",
+      "meaning": "ServerUpgradeCharacterAbility parameter registration"
+    },
+    {
+      "va": "0x14ea97850",
+      "size": 56,
+      "sha256": "5fea2631ffaf1c8f4e84b6a72beefe13ff35046d2dbeb843d6e25928dba43b17",
+      "meaning": "ServerUpgradeCharacterAbility.InUniqueId"
+    },
+    {
+      "va": "0x14ea97900",
+      "size": 56,
+      "sha256": "fd93aafe8821150d1fff2c7b5703b36c1d185b17972c966c8049ebc85e661435",
+      "meaning": "ServerUpgradeCharacterAbility.AbilityId"
+    },
+    {
+      "va": "0x1501b2ed0",
+      "size": 56,
+      "sha256": "30c85e018889b891a535368bd5f17aa6969cc992813c51c4a80296fac556bbb8",
+      "meaning": "ServerUpgradeCharacterAbilityToLevel parameter registration"
+    },
+    {
+      "va": "0x14ea98910",
+      "size": 56,
+      "sha256": "5fea2631ffaf1c8f4e84b6a72beefe13ff35046d2dbeb843d6e25928dba43b17",
+      "meaning": "ServerUpgradeCharacterAbilityToLevel.InUniqueId"
+    },
+    {
+      "va": "0x14ea98980",
+      "size": 56,
+      "sha256": "fd93aafe8821150d1fff2c7b5703b36c1d185b17972c966c8049ebc85e661435",
+      "meaning": "ServerUpgradeCharacterAbilityToLevel.AbilityId"
+    },
+    {
+      "va": "0x14ea98a30",
+      "size": 56,
+      "sha256": "28c7068681ee1acf9a9d5088a51aaecadfc29b87884eb5b9ecbf218283eee086",
+      "meaning": "ServerUpgradeCharacterAbilityToLevel.TargetLevel"
+    },
+    {
+      "va": "0x1501a04b0",
+      "size": 56,
+      "sha256": "6db49e8cc7aa4b07caf46a6ddf15a7d23a5a7f8bbdcaf286d4ed8f7971b3623c",
+      "meaning": "ClientCharacterUpgrade parameter registration"
+    },
+    {
+      "va": "0x14ea9d550",
+      "size": 56,
+      "sha256": "d846401def31beb80870de17322ccc259804f32b56e05bb7f8ad5e4013ab7306",
+      "meaning": "ClientCharacterUpgrade.TheUniqueId"
+    },
+    {
+      "va": "0x14ea9d628",
+      "size": 56,
+      "sha256": "62fc47e8c2e01292f48ca7446a20fd31618c5d401eb272614aa86e0ec9a18503",
+      "meaning": "ClientCharacterUpgrade.OldLevel"
+    },
+    {
+      "va": "0x14ea9d720",
+      "size": 56,
+      "sha256": "8dcc570e90334731cc39cfb26d3d33a427100d2b9875a4f947f0c7660b31818c",
+      "meaning": "ClientCharacterUpgrade.NewLevel"
+    },
+    {
+      "va": "0x14ea9d7d8",
+      "size": 56,
+      "sha256": "bb5ac271834ff54071eac1089cf39cc8e377800a99016e02ccda7f0c8c8f695f",
+      "meaning": "ClientCharacterUpgrade.OldExp"
+    },
+    {
+      "va": "0x14ea9d890",
+      "size": 56,
+      "sha256": "e88b9ecfad8b6e7f93ec447206fdf89f8943821114bfa9f8bf3d414ca52636d8",
+      "meaning": "ClientCharacterUpgrade.NewExp"
+    },
+    {
+      "va": "0x14ea9d9d0",
+      "size": 56,
+      "sha256": "c4846ddf60ff5e4307ef972be8803670f2f348a63c20d3ed48a7819b4448621d",
+      "meaning": "ClientCharacterUpgrade.ExpCards"
+    },
+    {
+      "va": "0x1501a0450",
+      "size": 56,
+      "sha256": "58299c7c354fa67c73b36096f74c3416d08a0941492d18644c9305243d7944f2",
+      "meaning": "ClientCharacterBreakthrough parameter registration"
+    },
+    {
+      "va": "0x14ea9a6e0",
+      "size": 56,
+      "sha256": "d846401def31beb80870de17322ccc259804f32b56e05bb7f8ad5e4013ab7306",
+      "meaning": "ClientCharacterBreakthrough.TheUniqueId"
+    },
+    {
+      "va": "0x14ea9a780",
+      "size": 56,
+      "sha256": "974f2dcdd9df11cab09bd17b5ec89e03083d76488b12450650fd0b0e17f9eaf2",
+      "meaning": "ClientCharacterBreakthrough.OldTupoLevel"
+    },
+    {
+      "va": "0x14ea9a7e0",
+      "size": 56,
+      "sha256": "03801cd032291e22238ae806c44397370347b61c31301fddeb1fa40fef84a87f",
+      "meaning": "ClientCharacterBreakthrough.NewTupoLevel"
+    },
+    {
+      "va": "0x1501a03c0",
+      "size": 56,
+      "sha256": "ad67206b6d6005fb1a4858ba8830fa72e9f01e55a389c2705480af55a6b68354",
+      "meaning": "ClientCharacterAwaken parameter registration"
+    },
+    {
+      "va": "0x14ea970a0",
+      "size": 56,
+      "sha256": "d846401def31beb80870de17322ccc259804f32b56e05bb7f8ad5e4013ab7306",
+      "meaning": "ClientCharacterAwaken.TheUniqueId"
+    },
+    {
+      "va": "0x14ea97108",
+      "size": 56,
+      "sha256": "94783406768d40bc96c8863847c1cd838269dc4fc150bdc306b0f4ad8359348a",
+      "meaning": "ClientCharacterAwaken.NewLevel"
+    },
+    {
+      "va": "0x14ea971c8",
+      "size": 56,
+      "sha256": "36b0b25a90c4eeab291b900dad727279963081ff7643752f3c8a1da0821f73d9",
+      "meaning": "ClientCharacterAwaken.NewEffectID"
+    },
+    {
+      "va": "0x14ea972f8",
+      "size": 56,
+      "sha256": "f7d74cda7c9e45a4109b71d3bf164f8089dd0e415638773405644812e09b1ec7",
+      "meaning": "ClientCharacterAwaken.Awards"
+    },
+    {
+      "va": "0x14e523dd0",
+      "size": 24,
+      "sha256": "d6ab588a6c8a031ac4a4518ded0b46a4d45b7b9491a3d047f573712d29d616bd",
+      "meaning": "SkillLevelData ordered property pointers"
+    },
+    {
+      "va": "0x14e523c30",
+      "size": 56,
+      "sha256": "57efb73d8a7103780ceb1fdf93fe8d3cbe33904b6e1ae290a5c37cc93a4b4122",
+      "meaning": "SkillLevelData.SkillID"
+    },
+    {
+      "va": "0x14e523d08",
+      "size": 56,
+      "sha256": "0d33de51dfeda5274f2bd51098c5948a27cb9d313a8d3f9062981b0446a57dd7",
+      "meaning": "SkillLevelData.SkillTag"
+    },
+    {
+      "va": "0x14e523d88",
+      "size": 56,
+      "sha256": "e7937d73723225db574a50cc5959abb8a6ceb24042ef67c3907a2dbfe7b14b94",
+      "meaning": "SkillLevelData.SkillLevel"
+    },
+    {
+      "va": "0x14e5636b0",
+      "size": 16,
+      "sha256": "bd05bec0aaf6e7cfcf7e2127ec7ff6355ec8a83679d43c82506bb86ac9e148df",
+      "meaning": "AwakenEffectData ordered property pointers"
+    },
+    {
+      "va": "0x14e5635d0",
+      "size": 56,
+      "sha256": "ccffda8430bdda1cd403760835fb3072076415c1bfaf7bbb9fdba6adb6133faa",
+      "meaning": "AwakenEffectData.Unlocked"
+    },
+    {
+      "va": "0x14e563638",
+      "size": 56,
+      "sha256": "532e5cea17d0a657807872facc5c86a30d9a727b115baca39473e543a96e30ef",
+      "meaning": "AwakenEffectData.EffectID"
+    },
+    {
+      "va": "0x14e5254b0",
+      "size": 16,
+      "sha256": "e4db8a5d7441d0a27c44b05edce062d637dd76ec572cbd20f30d326bb853a978",
+      "meaning": "CityAbilityLevelData ordered property pointers"
+    },
+    {
+      "va": "0x14e5253a0",
+      "size": 56,
+      "sha256": "bbbadd0d4d2be855efd4f9e298d9a9288e9b7db35a19ad3f58220f3f723aedfc",
+      "meaning": "CityAbilityLevelData.CityAbilityId"
+    },
+    {
+      "va": "0x14e525420",
+      "size": 56,
+      "sha256": "aa29feb3826c3c1bfb51ed71932ef65f83cf968fcfb9243619fba28b7091b1ae",
+      "meaning": "CityAbilityLevelData.CityAbilityLevel"
+    },
+    {
+      "va": "0x14e5f8e90",
+      "size": 16,
+      "sha256": "9f6eea87ac8c5531107f8b00235750090d54f23732d48769c8b3e3b0c4805628",
+      "meaning": "CharacterUpgradeCostItem ordered property pointers"
+    },
+    {
+      "va": "0x14e5f8ce0",
+      "size": 56,
+      "sha256": "77bc4a6563d6b5b934d743f2bbf61aa134b274bae7a6e63392c1b8e34fc4293c",
+      "meaning": "CharacterUpgradeCostItem.UniqueId"
+    },
+    {
+      "va": "0x14e5f8d40",
+      "size": 56,
+      "sha256": "f5d57be1df6cc1b0d9be9efe73f6ce42bb4bc002d06adad3a4717c285ea2969e",
+      "meaning": "CharacterUpgradeCostItem.ItemAmount"
+    },
+    {
+      "va": "0x1499872d0",
+      "size": 448,
+      "sha256": "690ef90625f85676a61afa7e5c9bfb8722ca3d0e66ff286223a8be636beb682d",
+      "meaning": "offline native 0x1499872d0"
+    },
+    {
+      "va": "0x149987490",
+      "size": 44,
+      "sha256": "b9c910022f5b8d64f6ef542ec41ce8150ae76d9a88dfa7b0b25123870347afab",
+      "meaning": "offline native 0x149987490"
+    },
+    {
+      "va": "0x149987660",
+      "size": 468,
+      "sha256": "b3e2f919295f48df0ccd69c1a2c6e6da0117e8572791de7829c9efa577023f81",
+      "meaning": "offline native 0x149987660"
+    },
+    {
+      "va": "0x14838c3b0",
+      "size": 252,
+      "sha256": "4c2a3e14bf5fcbeccff3d66a222ff7ed4112a30e7b731abe351b866ced49e946",
+      "meaning": "offline native 0x14838c3b0"
+    },
+    {
+      "va": "0x14838c2a0",
+      "size": 261,
+      "sha256": "7597ed92e0f1c1e8479064257a9854c7306ac40324ff8a567596872a45b5ff7a",
+      "meaning": "offline native 0x14838c2a0"
+    },
+    {
+      "va": "0x1483904a0",
+      "size": 1269,
+      "sha256": "dce4bc730b409ad87e948255f3d8d923a77a25e2105a9c04dc800d8c1d8f2daa",
+      "meaning": "offline native 0x1483904a0"
+    },
+    {
+      "va": "0x148390060",
+      "size": 1085,
+      "sha256": "8ceafeadd1dfc67d766685044f7896df48bb4191f22883aeaa3bfb5afff9640d",
+      "meaning": "offline native 0x148390060"
+    },
+    {
+      "va": "0x147b6b7e0",
+      "size": 496,
+      "sha256": "771b6dfff45d6a651edddc4e63a56d5913608af9ae6a9d7b64a212f069841427",
+      "meaning": "offline native 0x147b6b7e0"
+    },
+    {
+      "va": "0x147b68df0",
+      "size": 925,
+      "sha256": "b5fcfbb2b4c7245be67ac8ad28705bf54d63e7353ddf2442247f56c2396496ef",
+      "meaning": "offline native 0x147b68df0"
+    },
+    {
+      "va": "0x147b68ae0",
+      "size": 781,
+      "sha256": "61f68b7ae8445fa78dd2c2164d33d7c7f7705ed6eb4b4311acc0af679e1832f6",
+      "meaning": "offline native 0x147b68ae0"
+    }
+  ],
+  "packet_verified": false,
+  "rules": {
+    "skill_cost_rows": "current <= row.Level < target",
+    "material_identity": "slot=low32(instance), serial=high32(instance)|0x80000000",
+    "unknown_inputs": "reject before mutation"
+  },
+  "gaps": [
+    "native base attribute table absent",
+    "experience materials/currency/index/overflow rules absent",
+    "skill cost maps unresolved",
+    "complex awaken buffs and award drops unresolved",
+    "no live-client acceptance"
+  ]
+}

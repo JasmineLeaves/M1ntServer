@@ -1,0 +1,210 @@
+{
+  "format": "nte-inventory-notify-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "evidence_kind": "offline_native_and_saved_reflection",
+  "client_verified": false,
+  "rpc_path": "/Script/HTGame.HTPlayerController.ClientInventoryNotifyMessage",
+  "rpc_index": 133,
+  "notify_type": 3,
+  "notify_type_bits": 7,
+  "item_has_netserialize": false,
+  "item_fields": [
+    {
+      "name": "ItemID",
+      "kind": "NameProperty",
+      "offset": 0
+    },
+    {
+      "name": "UniqueID",
+      "kind": "StructProperty",
+      "offset": 8
+    },
+    {
+      "name": "Amount",
+      "kind": "Int64Property",
+      "offset": 16
+    },
+    {
+      "name": "Durable",
+      "kind": "IntProperty",
+      "offset": 24
+    },
+    {
+      "name": "CreateTime",
+      "kind": "Int64Property",
+      "offset": 32
+    },
+    {
+      "name": "ExpireTime",
+      "kind": "Int64Property",
+      "offset": 40
+    },
+    {
+      "name": "CharacterNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 48
+    },
+    {
+      "name": "ForkNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 64
+    },
+    {
+      "name": "EquipmentNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 80
+    },
+    {
+      "name": "FishNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 96
+    },
+    {
+      "name": "RandomModifyBaseData",
+      "kind": "ArrayProperty",
+      "offset": 112
+    },
+    {
+      "name": "RandomModifyData",
+      "kind": "ArrayProperty",
+      "offset": 128
+    },
+    {
+      "name": "ShortcutUseTimer",
+      "kind": "DoubleProperty",
+      "offset": 144
+    },
+    {
+      "name": "CanUseUtcTimeTicks",
+      "kind": "Int64Property",
+      "offset": 152
+    },
+    {
+      "name": "bIsTemporary",
+      "kind": "BoolProperty",
+      "offset": 160
+    },
+    {
+      "name": "IsEquiped",
+      "kind": "IntProperty",
+      "offset": 164
+    },
+    {
+      "name": "ExtraJsonData",
+      "kind": "StrProperty",
+      "offset": 168
+    }
+  ],
+  "regions": [
+    {
+      "name": "controller_notify_vtable_slot",
+      "va": "0x14ea404e0",
+      "length": 8,
+      "sha256": "7005c542b775f9e592c33612bc6c8126133b4eb506f7e0981ca12b5d21fc0768",
+      "prefix": "9026914901000000"
+    },
+    {
+      "name": "controller_inventory_exec",
+      "va": "0x149938680",
+      "length": 370,
+      "sha256": "0d2b2c3df63f0759832e0b40d3bccb8d39357edec98d5cfa6f1a2fe6735934cf",
+      "prefix": "48895c2418555657488bec4883ec6033"
+    },
+    {
+      "name": "inventory_init_cases",
+      "va": "0x149912a1c",
+      "length": 114,
+      "sha256": "d30d04efe0ee8143b7a12530119fdb154bc24d5e76ca3fba78d6d8a0bd5181a3",
+      "prefix": "418d47ff83f8490f87631d000048984c"
+    },
+    {
+      "name": "inventory_init_case_table",
+      "va": "0x1499147b8",
+      "length": 12,
+      "sha256": "32703899cc60d58d9b0d417d375c74a19ff1b99a30d7b35722eb860bc4f0ae53",
+      "prefix": "3f2a91098f2a91093f2a9109"
+    },
+    {
+      "name": "inventory_add_item",
+      "va": "0x147a41070",
+      "length": 128,
+      "sha256": "7b343633d3bae1e7f7a79e9f5936c2b3a0c421f5452b986c08cc73a31853a583",
+      "prefix": "48895c240848896c2410488974241857"
+    },
+    {
+      "name": "inventory_registry_add",
+      "va": "0x147a443df",
+      "length": 64,
+      "sha256": "3f28a36776ab03400d6eac217af2820529db0cccf06b779a61904512d34ac6ce",
+      "prefix": "488d45504533c94c8d6330488945e04c"
+    },
+    {
+      "name": "character_item_ctor",
+      "va": "0x146ef4770",
+      "length": 31,
+      "sha256": "e844aaafd719abaff2d54d19fa8526f9bba7dc4a8024a5bbf7bc1f8adc49644c",
+      "prefix": "40534883ec20488bd9e8b2ce7b01488d"
+    },
+    {
+      "name": "character_item_load_slot",
+      "va": "0x14d490630",
+      "length": 8,
+      "sha256": "8aa828aab9aad56a444aa6c25088b7f05b5ceb3b3bbf4523124d92a77ad9daa7",
+      "prefix": "a07a684801000000"
+    },
+    {
+      "name": "character_item_load_header",
+      "va": "0x148687aa0",
+      "length": 47,
+      "sha256": "6c01049e36e1687fbf8a6ff80f7c98b79b614d53f1ad379e0880045a633383ff",
+      "prefix": "48895c2408574883ec2048833a00488b"
+    },
+    {
+      "name": "item_load_identity",
+      "va": "0x1486d0350",
+      "length": 41,
+      "sha256": "75aee5d33f50a0f136883bd868680529ea3288b2bc0a00315eff67c62d9b4240",
+      "prefix": "48895c2408574883ec20488b02488bda"
+    },
+    {
+      "name": "item_net_info_ops_ctor",
+      "va": "0x14765ae30",
+      "length": 53,
+      "sha256": "75885b70218ed3022feb7a0e3650321406d6f58f956cbeeeb59077a0fe5dde70",
+      "prefix": "4883ec28b910000000e822e24a014885"
+    },
+    {
+      "name": "item_ops_netserialize_slots",
+      "va": "0x14e593ee0",
+      "length": 16,
+      "sha256": "832ce5fdbde0db2027c84ea3193285086c366e80c5dc436f1eac0cf0c4910a75",
+      "prefix": "40c64a410100000040c64a4101000000"
+    },
+    {
+      "name": "enum_property_netserialize_slot",
+      "va": "0x14b9d4508",
+      "length": 8,
+      "sha256": "e2883a2a311cc01744f2e5923dd96f73568d22221bb89d6bb8592ba4e63f68c2",
+      "prefix": "e01b7d4101000000"
+    },
+    {
+      "name": "enum_netserialize",
+      "va": "0x1417d1be0",
+      "length": 247,
+      "sha256": "8f8c149dbe462a4858d8cbb85a3eacb23cee3828996c44839fb77e22a44ab3dc",
+      "prefix": "48896c2410488974241848897c242041"
+    }
+  ],
+  "claims": [
+    "RPC 133 is independently present in the current SDK class cache.",
+    "ENotifyItemType max 75 uses 7 bits in both native enum serializer version branches; initialization is value 3.",
+    "Notify type 3 follows add-item factory and registry insertion, using HTItemNetID as key.",
+    "HTCharacterItem calls the base identity loader before testing CharacterNetInfo length, so an empty character detail array still loads ItemID and UniqueID.",
+    "This projection initializes item identity only; six detail arrays and extra JSON remain empty, and native fields use explicit defaults."
+  ],
+  "unresolved": [
+    "Client acceptance of the new inventory notification and elimination of the strict loading timeout requires a real-client retest.",
+    "Nonempty CharacterItemNetInfo, weapon and general inventory detail synchronization remain outside this identity-only codec."
+  ]
+}

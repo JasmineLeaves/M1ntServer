@@ -1,0 +1,469 @@
+{
+  "format": "nte-static-registration-evidence-v1",
+  "input": "G:\\EbonCore\\.local\\client-protocol-analysis\\64ed3cae0b5f\\HTGame.exe",
+  "sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "size": 282292320,
+  "image_base": "0x140000000",
+  "classes": [
+    {
+      "registration": {
+        "name": "ACharacter",
+        "static_class_va": "0x144026470",
+        "registration_va": "0x14c39b8b8"
+      },
+      "constructor_va": "0x1440253c0",
+      "registered_function_count": 48,
+      "net_function_count": 17,
+      "selected_functions": [
+        {
+          "name": "ServerMovePacked",
+          "owner_constructor_va": "0x1440253c0",
+          "metadata_va": "0x14ff4d708",
+          "flags": "0x80220c42",
+          "is_net": true,
+          "direction": "server",
+          "parameter_size": 280,
+          "registered_properties": [
+            {
+              "name": "PackedBits",
+              "metadata_va": "0x14c39a0b0",
+              "flags": "0x10000008000082",
+              "type_tag": "0x19",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        }
+      ],
+      "maximum_net_index": null
+    },
+    {
+      "registration": {
+        "name": "APlayerController",
+        "static_class_va": "0x144056200",
+        "registration_va": "0x14c5ef850"
+      },
+      "constructor_va": "0x1447212d0",
+      "registered_function_count": 161,
+      "net_function_count": 77,
+      "selected_functions": [
+        {
+          "name": "ClientRestart",
+          "owner_constructor_va": "0x1447212d0",
+          "metadata_va": "0x14ff7a850",
+          "flags": "0x1020cc2",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 8,
+          "registered_properties": [
+            {
+              "name": "NewPawn",
+              "metadata_va": "0x14c5e8bd0",
+              "flags": "0x10000000000080",
+              "type_tag": "0x12",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "ClientRetryClientRestart",
+          "owner_constructor_va": "0x1447212d0",
+          "metadata_va": "0x14ff7a880",
+          "flags": "0x1020cc2",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 8,
+          "registered_properties": [
+            {
+              "name": "NewPawn",
+              "metadata_va": "0x14c5e8c80",
+              "flags": "0x10000000000080",
+              "type_tag": "0x12",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "ClientSetHUD",
+          "owner_constructor_va": "0x1447212d0",
+          "metadata_va": "0x14ff7a9d0",
+          "flags": "0x5020cc2",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 8,
+          "registered_properties": [
+            {
+              "name": "NewHUDClass",
+              "metadata_va": "0x14c5ea630",
+              "flags": "0x14000000000080",
+              "type_tag": "0x11",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "ServerAcknowledgePossession",
+          "owner_constructor_va": "0x1447212d0",
+          "metadata_va": "0x14ff7b660",
+          "flags": "0x80220cc2",
+          "is_net": true,
+          "direction": "server",
+          "parameter_size": 8,
+          "registered_properties": [
+            {
+              "name": "P",
+              "metadata_va": "0x14c5f5a50",
+              "flags": "0x10000000000080",
+              "type_tag": "0x12",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        }
+      ],
+      "maximum_net_index": null
+    },
+    {
+      "registration": {
+        "name": "UHTInventoryComponent",
+        "static_class_va": "0x146fa65e0",
+        "registration_va": "0x14d610e90"
+      },
+      "constructor_va": "0x146fa7250",
+      "registered_function_count": 17,
+      "net_function_count": 9,
+      "selected_functions": [
+        {
+          "name": "Client_SetCharacterItems",
+          "owner_constructor_va": "0x146fa7250",
+          "metadata_va": "0x150061130",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 16,
+          "registered_properties": [
+            {
+              "name": "InCharacterItems",
+              "metadata_va": "0x14d60d1b0",
+              "flags": "0x0",
+              "type_tag": "0x19",
+              "is_parameter": false,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            },
+            {
+              "name": "InCharacterItems",
+              "metadata_va": "0x14d60d230",
+              "flags": "0x10000008000082",
+              "type_tag": "0x16",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        }
+      ],
+      "maximum_net_index": null
+    },
+    {
+      "registration": {
+        "name": "AHTPlayerController",
+        "static_class_va": "0x147594f80",
+        "registration_va": "0x14ea34d88"
+      },
+      "constructor_va": "0x149902a20",
+      "registered_function_count": 362,
+      "net_function_count": 123,
+      "selected_functions": [
+        {
+          "name": "ServerRequestActorItems",
+          "owner_constructor_va": "0x149902a20",
+          "metadata_va": "0x150196770",
+          "flags": "0x80220cc0",
+          "is_net": true,
+          "direction": "server",
+          "parameter_size": 0,
+          "registered_properties": [],
+          "rpc_index": null
+        },
+        {
+          "name": "ServerSetLockDirectionType",
+          "owner_constructor_va": "0x149902a20",
+          "metadata_va": "0x150196890",
+          "flags": "0x80220cc0",
+          "is_net": true,
+          "direction": "server",
+          "parameter_size": 1,
+          "registered_properties": [
+            {
+              "name": "UnderlyingType",
+              "metadata_va": "0x14ea3b490",
+              "flags": "0x0",
+              "type_tag": "0x0",
+              "is_parameter": false,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            },
+            {
+              "name": "LockType",
+              "metadata_va": "0x14ea3b4d0",
+              "flags": "0x10000000000080",
+              "type_tag": "0x1e",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        }
+      ],
+      "maximum_net_index": null
+    },
+    {
+      "registration": {
+        "name": "AHTPlayerState",
+        "static_class_va": "0x1470523e0",
+        "registration_va": "0x14ea80578"
+      },
+      "constructor_va": "0x149953c20",
+      "registered_function_count": 2003,
+      "net_function_count": 730,
+      "selected_functions": [
+        {
+          "name": "ClientDataLayerRPC",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x1501a09f0",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 32,
+          "registered_properties": [
+            {
+              "name": "InMessage",
+              "metadata_va": "0x14eac8b20",
+              "flags": "0x10000008000082",
+              "type_tag": "0x19",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "ClientReliableQuestInfo",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x1501a1fe0",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 56,
+          "registered_properties": [
+            {
+              "name": "QuestsInProgress",
+              "metadata_va": "0x14ea77c20",
+              "flags": "0x0",
+              "type_tag": "0x19",
+              "is_parameter": false,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            },
+            {
+              "name": "QuestsInProgress",
+              "metadata_va": "0x14ea77cb0",
+              "flags": "0x10000008000082",
+              "type_tag": "0x16",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            },
+            {
+              "name": "TrackingQuest",
+              "metadata_va": "0x14ea77d58",
+              "flags": "0x10000008000082",
+              "type_tag": "0x14",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 16
+            },
+            {
+              "name": "InRadarVision",
+              "metadata_va": "0x14ea77dd0",
+              "flags": "0x10000008000082",
+              "type_tag": "0x14",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 24
+            },
+            {
+              "name": "InTrackDown",
+              "metadata_va": "0x14ea77e90",
+              "flags": "0x10000008000082",
+              "type_tag": "0x14",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 32
+            },
+            {
+              "name": "InRacingTrack",
+              "metadata_va": "0x14ea77ed0",
+              "flags": "0x10000008000082",
+              "type_tag": "0x14",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 40
+            },
+            {
+              "name": "bFromGM",
+              "metadata_va": "0x14ea78000",
+              "flags": "0x10000000000080",
+              "type_tag": "0x4c",
+              "is_parameter": true,
+              "replication_handle": null,
+              "setter_va": "0x14183a8b0",
+              "setter_file_prefix_all_zero": true
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "ClientReliableSubmittedQuest",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x1501a2010",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 16,
+          "registered_properties": [
+            {
+              "name": "QuestsSubmitted",
+              "metadata_va": "0x14ea79650",
+              "flags": "0x0",
+              "type_tag": "0x14",
+              "is_parameter": false,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            },
+            {
+              "name": "QuestsSubmitted",
+              "metadata_va": "0x14ea796e8",
+              "flags": "0x10000008000082",
+              "type_tag": "0x16",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "Client_HeartbeatResponse",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x15019f760",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 0,
+          "registered_properties": [],
+          "rpc_index": null
+        },
+        {
+          "name": "Client_InitialRPCsFinished",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x15019f790",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 0,
+          "registered_properties": [],
+          "rpc_index": null
+        },
+        {
+          "name": "SendReplicatedObjectPropertyArrayToClient",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x1501ae700",
+          "flags": "0x1020cc0",
+          "is_net": true,
+          "direction": "client",
+          "parameter_size": 16,
+          "registered_properties": [
+            {
+              "name": "InObjectPropertyContainerArray",
+              "metadata_va": "0x14eabafa0",
+              "flags": "0x0",
+              "type_tag": "0x19",
+              "is_parameter": false,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            },
+            {
+              "name": "InObjectPropertyContainerArray",
+              "metadata_va": "0x14eabb080",
+              "flags": "0x10000008000082",
+              "type_tag": "0x16",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "ServerPlayerRename",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x1501b1160",
+          "flags": "0x220cc0",
+          "is_net": true,
+          "direction": "server",
+          "parameter_size": 16,
+          "registered_properties": [
+            {
+              "name": "InputName",
+              "metadata_va": "0x14ea732d8",
+              "flags": "0x10000000000080",
+              "type_tag": "0x15",
+              "is_parameter": true,
+              "replication_handle": null,
+              "member_offset_candidate": 0
+            }
+          ],
+          "rpc_index": null
+        },
+        {
+          "name": "Server_Heartbeat",
+          "owner_constructor_va": "0x149953c20",
+          "metadata_va": "0x1501ae940",
+          "flags": "0x220cc0",
+          "is_net": true,
+          "direction": "server",
+          "parameter_size": 0,
+          "registered_properties": [],
+          "rpc_index": null
+        }
+      ],
+      "maximum_net_index": null
+    }
+  ],
+  "missing_anchors": [],
+  "runtime_profile_ready": false,
+  "unresolved": [
+    "Runtime FClassNetCache indices and inclusive maximum indices are not stored here.",
+    "Static registration order must not be substituted for runtime RPC indices.",
+    "Replication handles require an independently validated layout / reflection snapshot.",
+    "GameSDK serialization fields and client network version are not inferred from names."
+  ]
+}

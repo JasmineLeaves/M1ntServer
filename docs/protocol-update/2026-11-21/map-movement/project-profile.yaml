@@ -1,0 +1,12 @@
+project: MintServer
+workspace: G:/MintServer
+client_version: 1.5.6
+module_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+method:
+  selected: [M1, M4]
+  inputs: [existing_CSharp_source, saved_SDK_parameters, saved_movement_serializer_evidence, captured_resource_manifest]
+  goal: verified_based_movement_and_configured_streamed_scene_transitions
+  constraints: preserve_dirty_worktree_no_client_operations_no_guessed_official_data
+baseline: .local/map-movement-20261121/baseline.json
+protocol_spec: protocol.spec.yaml
+client_execution: false

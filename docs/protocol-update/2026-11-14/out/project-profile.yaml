@@ -1,0 +1,49 @@
+project: EbonCore
+target: Neverness to Everness PC
+analysis_date: 2026-11-14
+baseline:
+  profile: "1.3.10"
+  network_version: 2566650454
+  source: fadia-rs
+client:
+  path: 'C:\Program Files\Neverness To Everness\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe'
+  sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+  size: 282292320
+  pe_machine: amd64
+  resource_version: UE5-CL-0
+  game_version: null
+  identity: local-client-64ed3cae0b5f
+method:
+  selected: [M1-static-native, M4-supplied-cpp-sdk, M8-reference-comparison, authorized-readonly-code-snapshot]
+  reason: Matching native metadata, a user-supplied C++ reflection SDK and an authorized code-section snapshot are available; the latest supplied Network.hpp and offline runtime_mapping.json provide partial runtime indices and handles, while critical layouts and custom serialization remain incomplete.
+  tools: [IDA-9.5-idalib, PE-metadata, static-cross-references, read-only-main-module-code-snapshot]
+sdk:
+  path: 'G:\EbonCore-Dumper\out\sdk\CppSDK'
+  format: 2
+  source_build_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+  evidence: E15
+  report: out/cpp-sdk-evidence.json
+  compiled_or_executed: false
+  network_evidence: E17
+  network_header: Network.hpp
+  network_import_method: parse_supplied_header_and_cross_check_manifest_counts_without_sdk_execution
+  observed_wire_mapping: true
+  observed_runtime_mapping: true
+  packet_mapping_verified: false
+  runtime_mapping_source: 'G:\EbonCore-Dumper\out\reflection\injected_20261114_195359_36276\network_snapshot_1\runtime_mapping.json'
+  migration_report: out/runtime-profile-migration.json
+boundaries:
+  input: read_only
+  analysis_copy: .local/client-protocol-analysis/64ed3cae0b5f/
+  client_execution: false
+  process_memory_read: true
+  process_memory_scope: main-module-executable-sections-only
+  snapshot_sha256: 7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc
+  snapshot_use: offline-analysis-only-do-not-launch
+  installation_changes: false
+  reference_changes: false
+missing:
+  - Client build/version identity beyond the executable fingerprint
+  - Complete startup-class replication layouts and derived blueprint RPC bounds beyond the partial E17 mapping
+  - Current network handshake version
+  - Current GameSDK field layout evidence

@@ -1,0 +1,43 @@
+{
+  "target_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "phase": "expanded_layouts_and_native_codec_migration",
+  "runtime_layouts": 21,
+  "projected_layouts": 18,
+  "projected_fields": 172,
+  "missing_field_bindings": 0,
+  "type_changes": {
+    "PlayerState.PlayTimeSeconds": "double",
+    "PlayerState.PlayerWorldTimeSecondsDelta": "double",
+    "AbilitySystem.SatietyChangeTime": "double",
+    "GameState.HottaServerDateTime": "int64",
+    "GameplayAbilitySpec.SourceObject": "weak object via PackageMap"
+  },
+  "initialization_changes": {
+    "HottaContainerFlags": 2,
+    "Quest_bFromGM_bits": 1,
+    "DataLayer_SetActiveDataLayers": 43,
+    "inventory": "uint16 count then FName + UInt32 slot + UInt32 serial"
+  },
+  "evidence": [
+    "cpp-sdk-layout-evidence.json",
+    "expanded-layout-evidence.json",
+    "custom-wire-evidence.json",
+    "local-network-version-evidence.json"
+  ],
+  "client_acceptance": "not_run",
+  "runtime_profile_ready": true,
+  "available_for_cli_selection": true,
+  "validated_startup_character": "player_033_adler",
+  "fast_array_mode": "classic_fresh_initialization_false_support_flag",
+  "remaining_acceptance": "real_client_scene_entry_not_run",
+  "network_version": {
+    "observed_client_local": 1039291632,
+    "observed_client_local_hex": "0x3DF254F0",
+    "client_local_verified": true,
+    "current_server_advertised": 0,
+    "server_version_verified": false,
+    "client_server_roundtrip_verified": false,
+    "evidence": "local-network-version-evidence.json",
+    "interpretation": "Initialized cache precedes override delegate; static zero-return delegate does not establish observed client local version."
+  }
+}

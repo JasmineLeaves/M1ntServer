@@ -1,0 +1,47 @@
+{
+  "format": "mintserver-formations-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "source_report": "../../2026-11-14/out/cpp-sdk-evidence.json",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "static_sdk_files": {
+    "Network.hpp": "824170867cc2b4280c5206918a4f60b1ee2608d32a07055155136f146e4954e8",
+    "Parameters.hpp": "e80fc8af88f4194b2dc168fa688653b86e6aa5b35672b5e7617cf657250585d0",
+    "Types.hpp": "a4c0c83face95c50c9e9018602b16c8249e4ef26d8439884e9238b415167e2de"
+  },
+  "rpc_bindings": [
+    { "name": "ClientSetCharacterFormations", "path": "/Script/HTGame.HTInventoryComponent.Client_SetCharacterFormations", "owner": "/Script/HTGame.HTInventoryComponent", "layout": "InventoryComponent", "index": 5, "checksum": 1231349800, "server": false },
+    { "name": "ClientSetCharacterEquipedFormation", "path": "/Script/HTGame.HTInventoryComponent.Client_SetCharacterEquipedFormation", "owner": "/Script/HTGame.HTInventoryComponent", "layout": "InventoryComponent", "index": 4, "checksum": 2810357411, "server": false },
+    { "name": "ClientSetCurrCharacterFormationIndex", "path": "/Script/HTGame.HTInventoryComponent.Client_SetCurrCharacterFormationIndex", "owner": "/Script/HTGame.HTInventoryComponent", "layout": "InventoryComponent", "index": 8, "checksum": 3830367357, "server": false },
+    { "name": "ServerActiveCharacterFormation", "path": "/Script/HTGame.HTPlayerState.ServerActiveCharacterFormation", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 540, "checksum": 2762159215, "server": true },
+    { "name": "ServerChangeFormationAll", "path": "/Script/HTGame.HTPlayerState.ServerChangeFormationAll", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 568, "checksum": 346858755, "server": true },
+    { "name": "ServerCharacterChangeFormation", "path": "/Script/HTGame.HTPlayerState.ServerCharacterChangeFormation", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 574, "checksum": 2254890569, "server": true },
+    { "name": "ServerCharacterEquipFormation", "path": "/Script/HTGame.HTPlayerState.ServerCharacterEquipFormation", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 576, "checksum": 3532845137, "server": true },
+    { "name": "ServerCharacterUnEquipFormation", "path": "/Script/HTGame.HTPlayerState.ServerCharacterUnEquipFormation", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 582, "checksum": 3113424771, "server": true },
+    { "name": "ServerFormationExchangeCharacter", "path": "/Script/HTGame.HTPlayerState.ServerFormationExchangeCharacter", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 659, "checksum": 3267001307, "server": true },
+    { "name": "ServerSetFormationName", "path": "/Script/HTGame.HTPlayerState.ServerSetFormationName", "owner": "/Script/HTGame.HTPlayerState", "layout": "PlayerState", "index": 801, "checksum": 3708499717, "server": true }
+  ],
+  "character_formation_fields": [
+    { "name": "FormationName", "kind": "StringProperty" },
+    { "name": "UgcId", "kind": "StringProperty" },
+    { "name": "FormationItems", "kind": "ArrayProperty<FFormationItemInfo>" }
+  ],
+  "formation_item_fields": [
+    { "name": "ItemID", "kind": "NameProperty" },
+    { "name": "UniqueID.solt", "kind": "UInt32" },
+    { "name": "UniqueID.serial", "kind": "UInt32" }
+  ],
+  "rpc_signatures": {
+    "ClientSetCharacterFormations": ["TArray<FCharacterFormationData>"],
+    "ClientSetCharacterEquipedFormation": ["FName CharacterID", "int32 FormationIndex"],
+    "ClientSetCurrCharacterFormationIndex": ["int32 OldFormationIndex", "int32 NewFormationIndex"],
+    "ServerActiveCharacterFormation": ["int32 FormationIndex"],
+    "ServerChangeFormationAll": ["int32 FormationIndex", "TArray<FFormationItemInfo> MultiSelectionItems"],
+    "ServerCharacterChangeFormation": ["FHTItemNetID CharacterNetID", "int32 FormationIndex", "int32 MemberIndex"],
+    "ServerCharacterEquipFormation": ["FHTItemNetID CharacterNetID", "int32 FormationIndex"],
+    "ServerCharacterUnEquipFormation": ["int32 FormationIndex", "int32 MemberIndex"],
+    "ServerFormationExchangeCharacter": ["int32 FormationIndex", "int32 DragIndex", "int32 ExchangeIndex"],
+    "ServerSetFormationName": ["int32 FormationIndex", "FString InFormationName"]
+  },
+  "layout": { "default_formations": 6, "slots_per_formation": 4 },
+  "verification": { "implemented": true, "automated": true, "client_accepted": false }
+}

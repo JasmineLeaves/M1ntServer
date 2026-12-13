@@ -1,0 +1,410 @@
+{
+  "format": "mintserver-character-switch-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "imported_manifest_sha256": "cfd516d4ccb19778753fd7c2a9ebf04a0b53c4cdaad8ea34bb70b81cb7d27506",
+  "sources": [
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Player_019_Mint_C_2147479191.jsonl",
+      "sha256": "e72408493b6b817909e5885b033d98f0de4c6e64eba1363ca876550507740f23",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.Player_019_Mint_C_2147479191.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Player_019_Mint_C_2147479191",
+      "class": "/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Player_020_Haniel_C_2147478722.jsonl",
+      "sha256": "c763b44cbe49400a4402d8cab8161d2ba081a0d4d46c87946cb15d77588c77b6",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.Player_020_Haniel_C_2147478722.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Player_020_Haniel_C_2147478722",
+      "class": "/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Weapon_Female051_Player_C_2147476988.jsonl",
+      "sha256": "72fe215869c581dc02de9142eee9543a408b57d2d36b5b4e4b60b6eb61d4a022",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.Weapon_Female051_Player_C_2147476988.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Female051_Player_C_2147476988",
+      "class": "/Game/Blueprints/Weapon/Player/Weapon_Female051_Player.Weapon_Female051_Player_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Weapon_Player_Adler_C_2147476994.jsonl",
+      "sha256": "91eae1214361f63f2e2af57c79712d583958fd3a30d1466c34dcdf2fd85404b0",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.Weapon_Player_Adler_C_2147476994.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Player_Adler_C_2147476994",
+      "class": "/Game/Blueprints/Weapon/Player/Weapon_Player_Adler.Weapon_Player_Adler_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Weapon_Player_Haniel_2_C_2147476991.jsonl",
+      "sha256": "31ac6ef7c9645cbb48806c57edc8d5e5eca98bb85daab38aa08f1945ad856555",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.Weapon_Player_Haniel_2_C_2147476991.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Player_Haniel_2_C_2147476991",
+      "class": "/Game/sequence_pack/SkillsAnimation_Live/haniel/Weapon_Player_Haniel_2.Weapon_Player_Haniel_2_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Weapon_Player_Mint_2_C_2147476993.jsonl",
+      "sha256": "6b294f404f9f7295b03f80e8094b09b8b4a24b4e80e247e513eda5d5f81b29e5",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.Weapon_Player_Mint_2_C_2147476993.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Player_Mint_2_C_2147476993",
+      "class": "/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.player_033_adler_C_2147478578.jsonl",
+      "sha256": "620ca91561b1f0a6781a1e9e6d349bd4be9e03e7dcd69ee0765b11249bbf8204",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.player_033_adler_C_2147478578.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.player_033_adler_C_2147478578",
+      "class": "/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C"
+    },
+    {
+      "file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.player_046_male_C_2147479241.jsonl",
+      "sha256": "15326e338fed1e4c78cf26e43f12497ed63da6499e3c9a2873b59572bf592539",
+      "capture_file": "G:\\EbonCore-Dumper\\out\\reflection\\retry_20261121_004626\\resources\\res_2\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.player_046_male_C_2147479241.jsonl",
+      "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.player_046_male_C_2147479241",
+      "class": "/Game/Blueprints/Character/Player/player_046_male.player_046_male_C"
+    }
+  ],
+  "actors": {
+    "Player_019_Mint": {
+      "character_id": "1019",
+      "class": "/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C",
+      "source_file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Player_019_Mint_C_2147479191.jsonl",
+      "granted_count": 4,
+      "passive_count": 4,
+      "default_weapons": [
+        {
+          "asset_path": "/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C",
+          "value": {
+            "AssetPath": {
+              "PackageName": "/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2",
+              "AssetName": "Weapon_Player_Mint_2_C"
+            },
+            "SubPathString": ""
+          }
+        }
+      ],
+      "current_weapon": {
+        "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Player_Mint_2_C_2147476993",
+        "index": 375702
+      },
+      "hidden": false,
+      "controlled": true,
+      "resolved_weapon_class": "/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C",
+      "matching_reciprocal_owners": true,
+      "runtime_layout_available": true
+    },
+    "Player_020_Haniel": {
+      "character_id": "1020",
+      "class": "/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C",
+      "source_file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.Player_020_Haniel_C_2147478722.jsonl",
+      "granted_count": 4,
+      "passive_count": 4,
+      "default_weapons": [
+        {
+          "asset_path": "/Game/sequence_pack/SkillsAnimation_Live/haniel/Weapon_Player_Haniel_2.Weapon_Player_Haniel_2_C",
+          "value": {
+            "AssetPath": {
+              "PackageName": "/Game/sequence_pack/SkillsAnimation_Live/haniel/Weapon_Player_Haniel_2",
+              "AssetName": "Weapon_Player_Haniel_2_C"
+            },
+            "SubPathString": ""
+          }
+        }
+      ],
+      "current_weapon": {
+        "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Player_Haniel_2_C_2147476991",
+        "index": 375710
+      },
+      "hidden": true,
+      "controlled": false,
+      "resolved_weapon_class": "/Game/sequence_pack/SkillsAnimation_Live/haniel/Weapon_Player_Haniel_2.Weapon_Player_Haniel_2_C",
+      "matching_reciprocal_owners": true,
+      "runtime_layout_available": true
+    },
+    "player_033_adler": {
+      "character_id": "1033",
+      "class": "/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C",
+      "source_file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.player_033_adler_C_2147478578.jsonl",
+      "granted_count": 4,
+      "passive_count": 4,
+      "default_weapons": [],
+      "current_weapon": {
+        "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Player_Adler_C_2147476994",
+        "index": 375696
+      },
+      "hidden": true,
+      "controlled": false,
+      "resolved_weapon_class": "/Game/Blueprints/Weapon/Player/Weapon_Player_Adler.Weapon_Player_Adler_C",
+      "matching_reciprocal_owners": true,
+      "runtime_layout_available": true
+    },
+    "player_046_male": {
+      "character_id": "1046",
+      "class": "/Game/Blueprints/Character/Player/player_046_male.player_046_male_C",
+      "source_file": "Resources/data/Maps/Map_bigworld/XL_map_bigworld_test.PersistentLevel.player_046_male_C_2147479241.jsonl",
+      "granted_count": 4,
+      "passive_count": 4,
+      "default_weapons": [
+        {
+          "asset_path": "/Game/Blueprints/Weapon/Player/Weapon_Female051_Player.Weapon_Female051_Player_C",
+          "value": {
+            "AssetPath": {
+              "PackageName": "/Game/Blueprints/Weapon/Player/Weapon_Female051_Player",
+              "AssetName": "Weapon_Female051_Player_C"
+            },
+            "SubPathString": ""
+          }
+        }
+      ],
+      "current_weapon": {
+        "object": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.Weapon_Female051_Player_C_2147476988",
+        "index": 375730
+      },
+      "hidden": true,
+      "controlled": false,
+      "resolved_weapon_class": "/Game/Blueprints/Weapon/Player/Weapon_Female051_Player.Weapon_Female051_Player_C",
+      "matching_reciprocal_owners": true,
+      "runtime_layout_available": true
+    }
+  },
+  "other_imported_characters": [
+    {
+      "character_id": "1003",
+      "key": "Player_003_Sagiri",
+      "class": "/Game/Blueprints/Character/Player/Player_003_Sagiri.Player_003_Sagiri_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1004",
+      "key": "Player_004_Lacrimosa",
+      "class": "/Game/Blueprints/Character/Player/Player_004_Lacrimosa.Player_004_Lacrimosa_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1008",
+      "key": "player_008_Skia",
+      "class": "/Game/Blueprints/Character/Player/player_008_Skia.player_008_Skia_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1010",
+      "key": "player_010_nanally",
+      "class": "/Game/Blueprints/Character/Player/player_010_nanally.player_010_nanally_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1021",
+      "key": "player_021_edgar",
+      "class": "/Game/Blueprints/Character/Player/player_021_edgar.player_021_edgar_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1023",
+      "key": "player_023_Cang",
+      "class": "/Game/Blueprints/Character/Player/player_023_Cang.player_023_Cang_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1025",
+      "key": "player_025_hathor",
+      "class": "/Game/Blueprints/Character/Player/player_025_hathor.player_025_hathor_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1036",
+      "key": "player_036_zankou",
+      "class": "/Game/Blueprints/Character/Player/player_036_zankou.player_036_zankou_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1039",
+      "key": "Player_039_Fadia",
+      "class": "/Game/Blueprints/Character/Player/Player_039_Fadia.Player_039_Fadia_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1042",
+      "key": "Player_042_BlackBird",
+      "class": "/Game/Blueprints/Character/Player/Player_042_BlackBird.Player_042_BlackBird_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1051",
+      "key": "Player_051_Female",
+      "class": "/Game/Blueprints/Character/Player/Player_051_Female.Player_051_Female_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1052",
+      "key": "Player_052_Jin",
+      "class": "/Game/Blueprints/Character/Player/player_052_Jin.Player_052_Jin_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1054",
+      "key": "player_054_daffodill",
+      "class": "/Game/Blueprints/Character/Player/player_054_daffodill.player_054_daffodill_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1055",
+      "key": "player_055_kuhara",
+      "class": "/Game/Blueprints/Character/Player/player_055_kuhara.player_055_kuhara_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1056",
+      "key": "Player_056_bat",
+      "class": "/Game/Blueprints/Character/Player/Player_056_bat.Player_056_bat_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1070",
+      "key": "Player_070_Mitsuki",
+      "class": "/Game/Blueprints/Character/Player/Player_070_Mitsuki.Player_070_Mitsuki_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1072",
+      "key": "Player_072_radio",
+      "class": "/Game/Blueprints/Character/Player/Player_072_radio.Player_072_radio_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1073",
+      "key": "Player_073_Chiichan",
+      "class": "/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1075",
+      "key": "Player_075_Oneiroi",
+      "class": "/Game/Blueprints/Character/Player/Player_075_Oneiroi.Player_075_Oneiroi_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1071",
+      "key": "player_071_Chaos",
+      "class": "/Game/Blueprints/Character/Player/player_071_Chaos.player_071_Chaos_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1076",
+      "key": "player_076_shinku",
+      "class": "/Game/Blueprints/Character/Player/player_076_shinku.player_076_shinku_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1091",
+      "key": "Player_091_radio",
+      "class": "/Game/Blueprints/Character/Player/Player_091_radio.Player_091_radio_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1057",
+      "key": "Player_057_Akane",
+      "class": "/Game/Blueprints/Character/Player/Player_057_Akane.Player_057_Akane_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1074",
+      "key": "player_074_exe",
+      "class": "/Game/Blueprints/Character/Player/player_074_exe.player_074_exe_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1090",
+      "key": "player_090_elyms",
+      "class": "/Game/Blueprints/Character/Player/player_090_elyms.player_090_elyms_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    },
+    {
+      "character_id": "1999",
+      "key": "Player_1999_npc",
+      "class": "/Game/Blueprints/Character/Player/Player_1999_npc.Player_1999_npc_C",
+      "runtime_layout_available": false,
+      "imported_actor_abilities": false
+    }
+  ],
+  "additional_female_defaults": {
+    "file": "G:\\EbonCore-Dumper\\out\\reflection\\injected_20261121_212921_27912\\resources\\res_1\\data\\Blueprints\\Character\\Player\\Player_051_Female.Default__Player_051_Female_C.jsonl",
+    "sha256": "575115785fb19921e3764c1a3d7be07c45940d4883ca245afc6e6bf0d7e22c2f",
+    "class": "/Game/Blueprints/Character/Player/Player_051_Female.Player_051_Female_C",
+    "granted_count": 4,
+    "passive_count": 4,
+    "default_weapons": [
+      {
+        "asset_path": "/Game/Blueprints/Weapon/Player/Weapon_Female051_Player.Weapon_Female051_Player_C",
+        "value": {
+          "AssetPath": {
+            "PackageName": "/Game/Blueprints/Weapon/Player/Weapon_Female051_Player",
+            "AssetName": "Weapon_Female051_Player_C"
+          },
+          "SubPathString": ""
+        }
+      }
+    ],
+    "runtime_layout_available": false
+  },
+  "latest_mapping": {
+    "file": "G:\\EbonCore-Dumper\\out\\reflection\\injected_20261122_165347_20368\\runtime_mapping.json",
+    "sha256": "f9607e84b04f965ce6785cf819ece06eded690b3b4cfd021107bb9eaef219db5",
+    "player_classes": [
+      "/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C",
+      "/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C",
+      "/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C",
+      "/Game/Blueprints/Character/Player/player_046_male.player_046_male_C"
+    ]
+  },
+  "wire_evidence": [
+    {
+      "file": "docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json",
+      "sha256": "1e61bcf78e41d1a7a82de1a766edf7a3c9c9bb6412410921e42f347f525973c0"
+    },
+    {
+      "file": "docs/protocol-update/2026-11-21/combat/protocol.spec.json",
+      "sha256": "67d23aee24651ea514d4e86eabddc4a1ec7949a93a66375d700f237fc7f92ac1"
+    },
+    {
+      "file": "docs/protocol-update/2026-11-22/formation-display/protocol.spec.json",
+      "sha256": "4593b578503fb5e487bbe9cf33713da418c546bb757f3baeb4f0ac023e99ec85"
+    },
+    {
+      "file": "docs/protocol-update/2026-11-21/map-teleport.spec.json",
+      "sha256": "56b8a91ff2974d6dbee62a20a1b9bef4984a10acddf022ca88da228e14bc7c02"
+    }
+  ],
+  "wire": {
+    "server_change": 188,
+    "client_change": 119,
+    "client_restart": 42,
+    "acknowledge_possession": 69,
+    "client_set_location": 13,
+    "location_rotation": "zero_default_only"
+  },
+  "validation": {
+    "original_client": "not_run",
+    "isolated_switch_udp_checks": 103
+  }
+}

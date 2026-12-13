@@ -1,0 +1,53 @@
+project:
+  root: G:/MintServer
+  client_build_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+  method: M4 existing SDK artifacts, M8 existing C# account implementation
+  scope: server source, documentation, isolated command-line tests
+evidence:
+  E1:
+    source: G:/EbonCore-Dumper/out/sdk/CppSDK_NetworkLayouts_20261115_004927/Parameters.hpp
+    finding: Client_Friend_RPC and Server_Friend_RPC each take one FHottaRpcMessage
+    confidence: confirmed by static analysis
+  E2:
+    source: G:/EbonCore-Dumper/out/sdk/CppSDK_NetworkLayouts_20261115_004927/Types.hpp
+    finding: FHTFriendInfo is an opaque 0x270-byte struct; FHottaRpcMessage contains Type and ParameterWrappers
+    confidence: confirmed by static analysis
+  E3:
+    source: G:/EbonCore-Dumper/out/sdk/CppSDK_NetworkLayouts_20261115_004927/Types.hpp
+    finding: ChatSDKWrapper.SendTextMessage delegates to a separate chat SDK; UObject layouts do not establish its network protocol
+    confidence: confirmed by static analysis
+  E4:
+    source: WebServer/MintServer/NativeAuthentication.cs
+    finding: local SSO authenticates uppercase account identity and PBKDF2-SHA256 password against the shared SQLite database
+    confidence: confirmed by source
+server_contract:
+  transport: existing administrator console only; no new game RPC or public HTTP endpoint
+  target: terminal player commands require final @UID; shared in-game parsing defaults to authenticated sender
+  command_catalog: Command/Command/Cmd/Command*.cs
+  storage: SQLite schema 2, transactional migration from schema 1
+  accounts:
+    command: /account create <name> <password> @UID
+    password: UTF-8, 1..245 bytes, random 16-byte salt, PBKDF2-SHA256 600000 iterations
+    identity: uppercase invariant, unique, 1..254 characters, no surrounding whitespace
+    id: 1..9007199254740991, no replacement of an existing account
+  friends:
+    commands: list, requests, request, accept, reject, remove, block, unblock
+    default_friend: virtual GM with ID 0; no login credentials or real account reserved
+    limits: 200 friends and blocks, 100 inbound requests
+    accept: reciprocal links and request removal commit atomically
+    block: remove reciprocal links and pending requests atomically; prevent messages in both directions
+  chat:
+    commands: send, history
+    text: 1..500 characters, at most 2000 UTF-8 bytes, no control characters
+    delivery: persistent conversation history; no client push until protocol is known
+    history: account-scoped, maximum 100 rows, descending-ID pagination
+    gm: help and informational replies; account creation remains administrator-console-only
+unresolved:
+  - friend submessage IDs, parameter tags, and binary serialization
+  - FHTFriendInfo member layout and serialization
+  - ChatSDK endpoints, authentication, envelopes, history and push protocol
+  - native UI display of GM and normal friends, native sending/receiving of text
+acceptance:
+  server: account login round-trip, transactional friendship/blocking, persistent Unicode chat and GM history
+  automated: isolated temporary SQLite files and console/HTTP/TCP/UDP tests
+  client: not performed; native friends/chat support must not be claimed

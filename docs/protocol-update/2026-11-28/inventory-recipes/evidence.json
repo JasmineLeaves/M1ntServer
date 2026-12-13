@@ -1,0 +1,30 @@
+{
+  "format": "mintserver-inventory-recipes-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "rpc_bindings": [
+    {"path": "/Script/HTGame.HTPlayerState.ServerComposeRPC", "index": 601, "checksum": 2855068536},
+    {"path": "/Script/HTGame.HTPlayerState.ClientComposeRPC", "index": 257, "checksum": 2283407652}
+  ],
+  "observed": {
+    "compose_request": 97,
+    "decompose_request": 98,
+    "request_arguments": ["item name read by FString/FName archive helper", "positive int32 batch count"],
+    "ordinary_success_response": 113,
+    "response_wrapper_type": 36,
+    "response_custom_type_name": "FAwardInfo",
+    "zero_amount": "SETAMOUNT(0) dispatches item removal before the next notification."
+  },
+  "pending": ["FAwardInfo inner field archive and byte vectors", "native Capital Gold balance synchronization", "real client UI"],
+  "native_regions": [
+    {"va": "0x14814ff10", "size": 6129, "sha256": "ef361876e3dc579e1e760f208d330c53910cf7362af4f7abd84032983d6cd329", "meaning": "PlayerState server dispatcher for types 97 and 98 decodes the item name and positive count, then emits type 113 on success."},
+    {"va": "0x1481341a0", "size": 440, "sha256": "f48a28b1411b722db1602b58cafdc2e3be2c0314a8eacc07174cee74b87f2ba2", "meaning": "PlayerState client dispatcher reads the award array and refreshes the compose form for type 113."},
+    {"va": "0x1479c27d0", "size": 369, "sha256": "47676db9aed82cb54c5cfc08d209e1c10e1cd19a6ca0c8fff5c471fd443bc867", "meaning": "Reads a string-like wrapper and converts it into a name."},
+    {"va": "0x147947ac0", "size": 317, "sha256": "a2723cc531ca90bc026621b8297b95da46cbddfc0d99a521779cab4fc81c3943", "meaning": "Reads an int32 wrapper."},
+    {"va": "0x1480ca480", "size": 487, "sha256": "c288910dbb217aad7086a93abc06b058d93db560a92b65c1266ae2df4a8ca7cb", "meaning": "Writes array count, serializes each reflected struct, and sets wrapper type 36 and reflected name prefixed with F."},
+    {"va": "0x148127f00", "size": 829, "sha256": "b72a668f3ce78fb7e364e0b49ecaf94b40518622d55a0952b77c145e7f601138", "meaning": "Checks the array wrapper type and custom name and deserializes the reflected structs."},
+    {"va": "0x14767ee60", "size": 55, "sha256": "6bac02a3101b2cd1d99f57441f03f81db1c86497e3570513891539ed2bc073d2", "meaning": "Resolves the AwardInfo reflected struct."},
+    {"va": "0x1486df0f0", "size": 664, "sha256": "c24ce111f089f110df57b3e777cb7c9e757a942b2e2fd120e164efc4f591a28b", "meaning": "The absolute amount setter dispatches item removal for a nonpositive count."},
+    {"va": "0x147a65f30", "size": 1099, "sha256": "a474e7d11ca5f7b7740e6c19c2af02788f64a7d5c0c8c93ba60d8ed901bf606d", "meaning": "Inventory removal finds the instance by its native identity and updates the container."}
+  ]
+}

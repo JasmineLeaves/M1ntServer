@@ -1,0 +1,72 @@
+{
+  "format": "nte-character-page-sync-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "client_verified": false,
+  "rpc_index": 133,
+  "notify_type_bits": 7,
+  "initial_notify_type": 3,
+  "reload_notify_type": 43,
+  "regions": [
+    {
+      "name": "inventory_notify_switch",
+      "va": "0x149912a1c",
+      "length": 35,
+      "sha256": "eb8e0a770971376d14a01d572be0dbb9ca15ec1fde5af61eb26a028db81c7e55",
+      "prefix": "418d47ff83f8490f87631d000048984c"
+    },
+    {
+      "name": "inventory_notify_jump_table",
+      "va": "0x1499147b8",
+      "length": 296,
+      "sha256": "0672ceb6e6b092969968568723633021cdd88e4a4a87942fd98f27849b0a237a",
+      "prefix": "3f2a91098f2a91093f2a91098c479109"
+    },
+    {
+      "name": "inventory_reload_case",
+      "va": "0x149912b4f",
+      "length": 50,
+      "sha256": "34bf0b427965af137a6578b6434e0d63392a91e268d9ff62e055c90f663f1bc9",
+      "prefix": "488b1e4869f2b80000004803f3483bde"
+    },
+    {
+      "name": "inventory_add_skips_existing",
+      "va": "0x147a41070",
+      "length": 128,
+      "sha256": "7b343633d3bae1e7f7a79e9f5936c2b3a0c421f5452b986c08cc73a31853a583",
+      "prefix": "48895c240848896c2410488974241857"
+    },
+    {
+      "name": "inventory_reload_existing",
+      "va": "0x147a5daa0",
+      "length": 64,
+      "sha256": "8d08c8fed03bc2424b11f4e6ce8741474bd850e97122efb2bae888dd109a12ed",
+      "prefix": "48895c2408574883ec20488bda488bf9"
+    },
+    {
+      "name": "character_item_loader_slot",
+      "va": "0x14d490630",
+      "length": 8,
+      "sha256": "8aa828aab9aad56a444aa6c25088b7f05b5ceb3b3bbf4523124d92a77ad9daa7",
+      "prefix": "a07a684801000000"
+    }
+  ],
+  "claims": [
+    "Type 3 calls the add-item helper, which skips the full loader when the identity already exists.",
+    "Type 7 maps to the default branch and does not reload details.",
+    "Type 43 iterates HTItemNetInfo records and invokes inventory_reload_existing.",
+    "inventory_reload_existing finds the registered UniqueID and calls its virtual full loader at slot 0x2B8; it does not register or remove items.",
+    "The character item virtual loader at slot 0x2B8 is 0x148687AA0, also used by initial construction."
+  ],
+  "sdk_sources": {
+    "Types.hpp": {
+      "sha256": "fc0d20d74d2f5a15c43178301f3bc7617b1979ea291a71ed9ee38ce309534bdd"
+    },
+    "Enums.hpp": {
+      "sha256": "d8425e83bd686c1b7a80bdab6110c955d3c19f327dd19bc8f69f4150c0a9941e"
+    },
+    "sdk_manifest.json": {
+      "sha256": "bd57752a9cc9e5ca0a7a5c66626244d2302aa28b773f34e1e74a886394f751f0"
+    }
+  }
+}

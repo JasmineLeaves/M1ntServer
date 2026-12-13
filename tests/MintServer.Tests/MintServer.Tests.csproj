@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>MintServer.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../GameServer/GameServer.csproj" />
+    <ProjectReference Include="../../WebServer/WebServer.csproj" />
+    <ProjectReference Include="../../Command/Command.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Fixtures/mintserver-wire.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

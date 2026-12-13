@@ -1,0 +1,88 @@
+{
+  "format": "nte-actor-channel-open-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_image_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "source_files": {
+    "objects.jsonl": {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\objects.jsonl",
+      "size": 98867029,
+      "sha256": "115f94f53a216740bbddf626a956edf701f2f408d2fc70d5581a96009a61f9b0"
+    },
+    "network_memory.json": {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\network_memory.json",
+      "size": 597616,
+      "sha256": "0c04de40b3e776dcfde046a795f7862a7350cc5584bf65a5cb9859d32d7de635"
+    },
+    "network_memory.bin": {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\network_memory.bin",
+      "size": 9575632,
+      "sha256": "22fc7edee04049baba368d1eb6ba713cc2623e126b8f48362df10cfdfc398262"
+    }
+  },
+  "runtime_actor": {
+    "index": 241827,
+    "address": "0x1f3980000",
+    "path": "/Game/Maps/Map_bigworld/XL_map_bigworld_test.XL_map_bigworld_test.PersistentLevel.BP_PlayerStateBase_C_2147480981",
+    "name": "BP_PlayerStateBase_C_2147480981",
+    "class": "BP_PlayerStateBase_C",
+    "memory_file_offset": 14360,
+    "vtable": "0x14eacfb20",
+    "vtable_bytes": "20fbac4e01000000",
+    "callback_slot": "0x490",
+    "callback_va": "0x1481f07b0"
+  },
+  "regions": [
+    {
+      "name": "player_state_channel_open",
+      "va": "0x1481f07b0",
+      "length": 77,
+      "sha256": "c12162d7e00ce697a00155616d8822b4066eafc8ac8e764e38726d70ba282b7a",
+      "prefix": "48895c2408574883ec20488b02488bda488bf9c644243800"
+    },
+    {
+      "name": "gameplay_manager_flag",
+      "va": "0x148709747",
+      "length": 32,
+      "sha256": "c6edc2b2e37e43bff492854addd12260f65dcb877ea0385bfad898d2a8939c13",
+      "prefix": "4084ff740e4180bd70010000037404b001eb0232c0488b7c"
+    },
+    {
+      "name": "actor_channel_open_dispatch",
+      "va": "0x1442239d2",
+      "length": 20,
+      "sha256": "f4f2992b19725a6b667d7835c11e0e4bc6a10a482affa09e1c059d12dc889336",
+      "prefix": "498b4f68498bd44d8b4728488b01ff9090040000"
+    },
+    {
+      "name": "player_state_callback_vtable",
+      "va": "0x14eacffb0",
+      "length": 8,
+      "sha256": "50058903e07790f8b62d818f3bb35804d7b4de3af51b159b9860aaddbba7bc40",
+      "prefix": "b0071f4801000000"
+    }
+  ],
+  "encoding": {
+    "layout": "PlayerState",
+    "position": "after SerializeNewActor and before first content block",
+    "bits": 1,
+    "value": true,
+    "consumer": "BP_PlayerStateBase_C.OnActorChannelOpen -> GameplayManager initialization",
+    "value_scope": "Current per-session PlayerState only. True preserves the initialization branch already observed when the pre-fix first Inventory HasRepLayout bit was misread.",
+    "reference_profile": "1.3.10 unchanged; no additional bit"
+  },
+  "client_observation": {
+    "date": "2026-11-15",
+    "times": [
+      "15:12:40.378",
+      "15:19:04.551"
+    ],
+    "channel": 5,
+    "actor": "BP_PlayerStateBase_C",
+    "reason": "ContentBlockHeaderNoSubObjectClass,ContentBlockHeaderFail,ContentBlockFail",
+    "status": "Observed with pre-fix server; post-fix game entry has not been retested"
+  },
+  "unresolved": [
+    "Native parameter name and detailed gameplay-authority semantics are not established.",
+    "Real-client game-entry acceptance after restarting the fixed binary remains pending."
+  ]
+}

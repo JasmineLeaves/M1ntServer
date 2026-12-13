@@ -1,0 +1,11 @@
+project: MintServer
+workspace: G:/MintServer
+client_version: 1.5.6
+method:
+  selected: [M1, M4]
+  inputs: [CSharp_source, saved_runtime_field_caches, exported_SDK, offline_native_disassembly, ability_asset_defaults]
+  goal: character_state_and_predicted_ability_lifecycle
+  constraints: preserve_existing_edits_and_single_receive_thread
+client_execution: false
+protocol_spec: protocol.spec.json
+evidence_inventory: evidence-inventory.md

@@ -1,0 +1,7 @@
+project: MintServer
+workspace: G:/MintServer
+method:
+  selected: [M1, M4]
+  inputs: [CSharp_source, saved_SDK, offline_native_copy, saved_resource_bodies]
+  goal: correct_input_and_switch_dispatch_with_server_combat_state
+client_execution: false

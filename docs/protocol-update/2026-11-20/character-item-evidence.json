@@ -1,0 +1,784 @@
+{
+  "format": "nte-character-item-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_image_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "evidence_kind": "offline_native_and_saved_sdk",
+  "client_verified": false,
+  "sdk_types_sha256": "a4c0c83face95c50c9e9018602b16c8249e4ef26d8439884e9238b415167e2de",
+  "struct_fields": {
+    "CharacterItemNetInfo": [
+      {
+        "name": "CharacterLevel",
+        "kind": "Int32",
+        "offset": 0,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "BreakthroughLevel",
+        "kind": "Int32",
+        "offset": 4,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "ForkItemNetId",
+        "kind": "Struct",
+        "offset": 8,
+        "cpp_type": "FHTItemNetID",
+        "struct": "HTItemNetID"
+      },
+      {
+        "name": "AwakenLevel",
+        "kind": "Int32",
+        "offset": 16,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "SaveHPPercent",
+        "kind": "Float",
+        "offset": 20,
+        "cpp_type": "float"
+      },
+      {
+        "name": "SaveHPMax",
+        "kind": "Float",
+        "offset": 24,
+        "cpp_type": "float"
+      },
+      {
+        "name": "SaveCharge",
+        "kind": "Float",
+        "offset": 28,
+        "cpp_type": "float"
+      },
+      {
+        "name": "SaveHeterochrome",
+        "kind": "Float",
+        "offset": 32,
+        "cpp_type": "float"
+      },
+      {
+        "name": "SaveSatiety",
+        "kind": "Float",
+        "offset": 36,
+        "cpp_type": "float"
+      },
+      {
+        "name": "SaveSatietyChangeTime",
+        "kind": "Double",
+        "offset": 40,
+        "cpp_type": "double"
+      },
+      {
+        "name": "SaveSatietyMaxValue",
+        "kind": "Float",
+        "offset": 48,
+        "cpp_type": "float"
+      },
+      {
+        "name": "SaveIsDead",
+        "kind": "Bool",
+        "offset": 52,
+        "cpp_type": "bool"
+      },
+      {
+        "name": "Exp",
+        "kind": "Int32",
+        "offset": 56,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "SkillLevelData",
+        "kind": "Array",
+        "offset": 64,
+        "cpp_type": "TArray<FSkillLevelData>",
+        "element": "FSkillLevelData"
+      },
+      {
+        "name": "EquipmentSlots",
+        "kind": "Array",
+        "offset": 80,
+        "cpp_type": "TArray<FEquipmentStruct>",
+        "element": "FEquipmentStruct"
+      },
+      {
+        "name": "EquipCoreSlots",
+        "kind": "Array",
+        "offset": 96,
+        "cpp_type": "TArray<FEquipmentSlotInfo>",
+        "element": "FEquipmentSlotInfo"
+      },
+      {
+        "name": "FileRead",
+        "kind": "Array",
+        "offset": 112,
+        "cpp_type": "TArray<FName>",
+        "element": "FName"
+      },
+      {
+        "name": "AwakenEffectDataLists",
+        "kind": "Array",
+        "offset": 128,
+        "cpp_type": "TArray<FAwakenEffectData>",
+        "element": "FAwakenEffectData"
+      },
+      {
+        "name": "PassiveSkillData",
+        "kind": "Array",
+        "offset": 144,
+        "cpp_type": "TArray<FName>",
+        "element": "FName"
+      },
+      {
+        "name": "StolenAbility",
+        "kind": "Struct",
+        "offset": 160,
+        "cpp_type": "FStolenAbility",
+        "struct": "StolenAbility"
+      },
+      {
+        "name": "CityAbilityLevelData",
+        "kind": "Array",
+        "offset": 192,
+        "cpp_type": "TArray<FCityAbilityLevelData>",
+        "element": "FCityAbilityLevelData"
+      },
+      {
+        "name": "AppearanceEquipData",
+        "kind": "Array",
+        "offset": 208,
+        "cpp_type": "TArray<FName>",
+        "element": "FName"
+      },
+      {
+        "name": "FashionDyeDataArray",
+        "kind": "Array",
+        "offset": 224,
+        "cpp_type": "TArray<FCharacterItemFashionDyeData>",
+        "element": "FCharacterItemFashionDyeData"
+      },
+      {
+        "name": "DecorationEquipData",
+        "kind": "Array",
+        "offset": 240,
+        "cpp_type": "TArray<FDecorationEquipData>",
+        "element": "FDecorationEquipData"
+      },
+      {
+        "name": "BreakRewardGetLevels",
+        "kind": "Array",
+        "offset": 256,
+        "cpp_type": "TArray<std::int32_t>",
+        "element": "std::int32_t"
+      },
+      {
+        "name": "ChiichanRewardCount",
+        "kind": "Int32",
+        "offset": 272,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "ChiichanDailyMaxFons",
+        "kind": "Int32",
+        "offset": 276,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "HanielUIStack",
+        "kind": "Int32",
+        "offset": 280,
+        "cpp_type": "std::int32_t"
+      },
+      {
+        "name": "ChaosSinsCore",
+        "kind": "Int32",
+        "offset": 284,
+        "cpp_type": "std::int32_t"
+      }
+    ],
+    "StolenAbility": [
+      {
+        "name": "AbilityCfg",
+        "kind": "Struct",
+        "offset": 0,
+        "cpp_type": "FStealableAbility",
+        "struct": "StealableAbility"
+      },
+      {
+        "name": "TargetAvatarClass",
+        "kind": "Class",
+        "offset": 16,
+        "cpp_type": "TSubclassOf<AHTAbilityCharacter>"
+      },
+      {
+        "name": "TargetAtk",
+        "kind": "Float",
+        "offset": 24,
+        "cpp_type": "float"
+      }
+    ],
+    "StealableAbility": [
+      {
+        "name": "AbilityClass",
+        "kind": "Class",
+        "offset": 0,
+        "cpp_type": "TSubclassOf<UHTGameplayAbility>"
+      },
+      {
+        "name": "InputID",
+        "kind": "Byte",
+        "offset": 8,
+        "cpp_type": "TEnumStorage<ESkillInputIDType, std::uint8_t>"
+      },
+      {
+        "name": "InheritLevelOfAbilityWithSameInputID",
+        "kind": "Byte",
+        "offset": 9,
+        "cpp_type": "TEnumStorage<ESkillInputIDType, std::uint8_t>"
+      },
+      {
+        "name": "ChangeAvatarCapsuleScale",
+        "kind": "Float",
+        "offset": 12,
+        "cpp_type": "float"
+      }
+    ],
+    "HTItemNetID": [
+      {
+        "name": "solt",
+        "kind": "UInt32",
+        "offset": 0,
+        "cpp_type": "std::uint32_t"
+      },
+      {
+        "name": "serial",
+        "kind": "UInt32",
+        "offset": 4,
+        "cpp_type": "std::uint32_t"
+      }
+    ],
+    "CharacterItemFashionDyeData": [
+      {
+        "name": "FashionID",
+        "kind": "Name",
+        "offset": 0,
+        "cpp_type": "FName"
+      },
+      {
+        "name": "CurrentDyeID",
+        "kind": "Int32",
+        "offset": 8,
+        "cpp_type": "std::int32_t"
+      }
+    ]
+  },
+  "regions": [
+    {
+      "name": "CharacterItemNetInfo.metadata.0",
+      "va": "0x14e5710c0",
+      "length": 56,
+      "sha256": "6e00583de533f6635a0799f91c82940011cc51549650584b7e545566cb12088f",
+      "prefix": "c8af2e4d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.1",
+      "va": "0x14e571150",
+      "length": 56,
+      "sha256": "645a2aa2de37ce3bbe539bee0b78ff6465771abfad089cac11a66baf8f804049",
+      "prefix": "b0a2484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.2",
+      "va": "0x14e5711f0",
+      "length": 56,
+      "sha256": "f932b959fc30ab213feb8ad75b9e1a9b02c9e2e55cac30f6f599387d1d421831",
+      "prefix": "60a6484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.3",
+      "va": "0x14e571278",
+      "length": 56,
+      "sha256": "b5c152b49db825b9b8b916ba892b168c56d7e4d18f939e417d46db0626a382af",
+      "prefix": "c8a2484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.4",
+      "va": "0x14e571378",
+      "length": 56,
+      "sha256": "01f3f8172fede8fa20cceb197e68338c2324148c38eebd195a10f37090447c50",
+      "prefix": "f0a2484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.5",
+      "va": "0x14e571440",
+      "length": 56,
+      "sha256": "f274856a35bfe11e529ef7f00d96c7126926053987e54649265dd9a0e7d2209c",
+      "prefix": "00a3484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.6",
+      "va": "0x14e571518",
+      "length": 56,
+      "sha256": "498063d45cab64fe58010f42638d366288d85f05e1600071c2961dbde5a2d80f",
+      "prefix": "50a3484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.7",
+      "va": "0x14e5715f8",
+      "length": 56,
+      "sha256": "8afa364c201f99686ef8b03902e1b8f6a995b9a79b10172b9343c836bc637033",
+      "prefix": "a0a3484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.8",
+      "va": "0x14e571678",
+      "length": 56,
+      "sha256": "97e608ee43331a0807eabde751ef3cd5b4286f0979e55ef4fe39293275e10e11",
+      "prefix": "10a5484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.9",
+      "va": "0x14e5716e0",
+      "length": 56,
+      "sha256": "e2d72bab1584eb8e930d2cabe75513f64b34661ca1d79da2afeece8f0c56d456",
+      "prefix": "60a5484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.10",
+      "va": "0x14e571758",
+      "length": 56,
+      "sha256": "89af5cd798adf95dc868c98f1dc6d334bc0c3a9252efbfa0fa02698b45fe0602",
+      "prefix": "00a6484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.11",
+      "va": "0x14e571850",
+      "length": 56,
+      "sha256": "b563a2252cccb3c2da8af876e76ac28f74856eb5613a11ac6a1cabc4697851c3",
+      "prefix": "c0a4484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.12",
+      "va": "0x14e5718d0",
+      "length": 56,
+      "sha256": "b0598a28225e021d354f6f3e6d19faff9ebba00ee0765174356c3e8f759e4d4e",
+      "prefix": "c0c6b94b010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.13",
+      "va": "0x14e571950",
+      "length": 56,
+      "sha256": "06ca254d1b4d035a18fd1ab0d620c61bd369caac0c22e2bd9d93c1b9d0c711ec",
+      "prefix": "18a7484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.14",
+      "va": "0x14e571a18",
+      "length": 56,
+      "sha256": "f95f14c008a56f57acf8bbe00dac0c1f654d88b1584115c83201b3a4f9f36c80",
+      "prefix": "18a7484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.15",
+      "va": "0x14e571b00",
+      "length": 56,
+      "sha256": "4a36f3fc2a90fe6fa5514b33cc652ec339e10af854ce87a5a935111423cb0d28",
+      "prefix": "186a2d4d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.16",
+      "va": "0x14e571bc0",
+      "length": 56,
+      "sha256": "9a941e63ffe756c902d54b3e913d17b31595c667334d2b252e0e4a3cba36a30c",
+      "prefix": "186a2d4d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.17",
+      "va": "0x14e571c60",
+      "length": 56,
+      "sha256": "7bb3d11a2a9dee918d5c96a822f718095b5de9a4845548c06f6880ffcabb9916",
+      "prefix": "90a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.18",
+      "va": "0x14e571cb8",
+      "length": 56,
+      "sha256": "9bb9d1b8c0bc3b9ebb0281f2c52a5141bb7fd469b2b72fa69011a40b75619d8a",
+      "prefix": "90a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.19",
+      "va": "0x14e571d48",
+      "length": 56,
+      "sha256": "eaa2a7708365d7ed298ff2d34b241c262e40b5e893e20469dcf42a2865ada738",
+      "prefix": "b8a7484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.20",
+      "va": "0x14e571dd0",
+      "length": 56,
+      "sha256": "1d393d5219058355766071c2f45f0faa84d7ab22a0ba3d323564b6f6aca1acf2",
+      "prefix": "b8a7484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.21",
+      "va": "0x14e571f40",
+      "length": 56,
+      "sha256": "863d08b3694394efa5fb8db4752c84aaebaa57226f8e1822449da3b19877baf7",
+      "prefix": "d8a2484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.22",
+      "va": "0x14e571fb8",
+      "length": 56,
+      "sha256": "bad618239b232d1e073f17b6097b2fbdf18dd032ecdf217c9ee6ebe947f3e823",
+      "prefix": "d8a2484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.23",
+      "va": "0x14e572020",
+      "length": 56,
+      "sha256": "4b0abeff650dbd9cf3ed56ee166e844ef9b2a2143f7168e7711d35df48e9c44d",
+      "prefix": "b0a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.24",
+      "va": "0x14e5720b0",
+      "length": 56,
+      "sha256": "eb8aa86895688218c5e6d7b06e35ad71064055c5a2718c16a31d50bb306034eb",
+      "prefix": "b0a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.25",
+      "va": "0x14e572160",
+      "length": 56,
+      "sha256": "2675dcc73a8bab73bfa187a33182acfc43df9610d3eb6df1a4c406e87ed5c0a6",
+      "prefix": "a0a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.26",
+      "va": "0x14e572260",
+      "length": 56,
+      "sha256": "e624fba06e0489f930b0be841921a7f5b91f0d7b0828aeb2fa814ba2fcb6c0f7",
+      "prefix": "c8a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.27",
+      "va": "0x14e572528",
+      "length": 56,
+      "sha256": "fac2446426f181a2a7b8f1daff1b099c3064df0d2e98ca2130f8ff1e1473f6af",
+      "prefix": "c8a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.28",
+      "va": "0x14e572638",
+      "length": 56,
+      "sha256": "67255b2db2b13203214722b98afa53806444c02b489e0ea2b2943381693bcab3",
+      "prefix": "e0a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.29",
+      "va": "0x14e5726f8",
+      "length": 56,
+      "sha256": "00900ab7c88bd9eb97bffd70b2aebcacc232ab49897ee806f7c6d6e5aa8f6210",
+      "prefix": "e0a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.30",
+      "va": "0x14e572780",
+      "length": 56,
+      "sha256": "2356200df1351cfc527e216b72f39b7d12fc183ded535cd103326b1189bd9e92",
+      "prefix": "f8a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.31",
+      "va": "0x14e572840",
+      "length": 56,
+      "sha256": "8a19fd46a18000832c4e4aae1263e2f92037cb4f5c8de3527624da7883dd0b8c",
+      "prefix": "f8a9484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.32",
+      "va": "0x14e5728d0",
+      "length": 56,
+      "sha256": "d4ac9b4b3d2212cae7c9bdc95a38483fbf724b6aedc1e61e3dfe0bc797d4f1eb",
+      "prefix": "10aa484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.33",
+      "va": "0x14e572960",
+      "length": 56,
+      "sha256": "2e12b682673859db35fa85d33aa37dfa3660184f85d51ab40385dc23d6547a1a",
+      "prefix": "10aa484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.34",
+      "va": "0x14e5729d0",
+      "length": 56,
+      "sha256": "81c8954401b683d3160998077387be7f2c23fb7c6ebb81795a670b52229aef4e",
+      "prefix": "b8aa484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.35",
+      "va": "0x14e572b20",
+      "length": 56,
+      "sha256": "f206b966bf8ea544557609476e9af7f81b434c4eae1c240651e55d00ee861fa0",
+      "prefix": "b8aa484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.36",
+      "va": "0x14e572bd8",
+      "length": 56,
+      "sha256": "e902f728ae5452fb3f37c8c6d017f8074f98d465d7ea04e564cdd7d58996c860",
+      "prefix": "d0aa484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.37",
+      "va": "0x14e572c70",
+      "length": 56,
+      "sha256": "aabc0c9159ff505f3591d86fcf02e545be75355d50d280e2cef931da3290b6fd",
+      "prefix": "e8aa484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.38",
+      "va": "0x14e572d30",
+      "length": 56,
+      "sha256": "824091cef01a7e650b148c6ca1852ae50f0af6ff87da45d944403c49b0a8f577",
+      "prefix": "18ab484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.metadata.39",
+      "va": "0x14e572ec8",
+      "length": 56,
+      "sha256": "e137b9a0dab7092f1a92ba3568f09b78d2b9de61e29039ac3f366d7900e097e1",
+      "prefix": "28ab484d010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.registration",
+      "va": "0x150157d60",
+      "length": 56,
+      "sha256": "b9e2b389dc9489151ec7528ad3d463f74fd0573ed716defe78c192eeccfa44b0",
+      "prefix": "000000000000000000b1644701000000"
+    },
+    {
+      "name": "CharacterItemNetInfo.property_array",
+      "va": "0x14e572fd0",
+      "length": 320,
+      "sha256": "331a429be9eb22935a30cf1f70241d4219787d0cb403c999725eb7c4839ee215",
+      "prefix": "c010574e010000005011574e01000000"
+    },
+    {
+      "name": "StolenAbility.metadata.0",
+      "va": "0x14e506510",
+      "length": 56,
+      "sha256": "94df628e00ddd5c47c29db4a17703c9b5ac2cd40ad270ce28bf1e23dd9f5e0a9",
+      "prefix": "0857234e010000000000000000000000"
+    },
+    {
+      "name": "StolenAbility.metadata.1",
+      "va": "0x14e506550",
+      "length": 56,
+      "sha256": "852f5cda40cd0c17a2a94a0c591fdc784ed02520e5783df61ee5c563652c8748",
+      "prefix": "1857234e010000000000000000000000"
+    },
+    {
+      "name": "StolenAbility.metadata.2",
+      "va": "0x14e506598",
+      "length": 56,
+      "sha256": "092712ce1115a36dd36c57475e85f4a502d113cae7be1784f981f464c8203eeb",
+      "prefix": "3057234e010000000000000000000000"
+    },
+    {
+      "name": "StolenAbility.registration",
+      "va": "0x150153348",
+      "length": 56,
+      "sha256": "663315dfc00fe82c66477403a66a0e239f3b3556f3b84206b9c96b1b0111f687",
+      "prefix": "00000000000000006021614701000000"
+    },
+    {
+      "name": "StolenAbility.property_array",
+      "va": "0x14e5065d0",
+      "length": 24,
+      "sha256": "9dbb02c8faf30820ab1e53b3a2d0f3e401014f20ea14a3918fa8f255b24796c3",
+      "prefix": "1065504e010000005065504e01000000"
+    },
+    {
+      "name": "StealableAbility.metadata.0",
+      "va": "0x14e505660",
+      "length": 56,
+      "sha256": "a7e85e634a5dc97fb64136fc604cb79ae45a2a59cdef503b98cffd0da101613b",
+      "prefix": "5815884c010000000000000000000000"
+    },
+    {
+      "name": "StealableAbility.metadata.1",
+      "va": "0x14e505790",
+      "length": 56,
+      "sha256": "a87c7a21b396a53b8b5d999dd3ede06163c13f54e3eec50920cad4feb9801c33",
+      "prefix": "d841874c010000000000000000000000"
+    },
+    {
+      "name": "StealableAbility.metadata.2",
+      "va": "0x14e5057f0",
+      "length": 56,
+      "sha256": "414e5b6cf259a0519d77f2c810823c03446aab682058656e63b4a596ee0f2ddf",
+      "prefix": "10aa234e010000000000000000000000"
+    },
+    {
+      "name": "StealableAbility.metadata.3",
+      "va": "0x14e505830",
+      "length": 56,
+      "sha256": "f6fec25d82094b9a02219be98ba99d6ea82f2c46526e31cc1ef0a4ff3d173feb",
+      "prefix": "38aa234e010000000000000000000000"
+    },
+    {
+      "name": "StealableAbility.registration",
+      "va": "0x150153310",
+      "length": 56,
+      "sha256": "0cd9970108bddc0152808afd3b6528521a5720c85cf577d6484d9e43bade8289",
+      "prefix": "00000000000000003017614701000000"
+    },
+    {
+      "name": "StealableAbility.property_array",
+      "va": "0x14e505890",
+      "length": 32,
+      "sha256": "18441ee9730dbcc5c456e9f66edb0d0f0e5b4c4e7cc5566814fbcd75efe11c50",
+      "prefix": "6056504e010000009057504e01000000"
+    },
+    {
+      "name": "HTItemNetID.metadata.0",
+      "va": "0x14e556ad8",
+      "length": 56,
+      "sha256": "caf3ca03090a9e59ff3e9e45963db7cdabc4a0ae4bbb3402a9adeccc3e4ba478",
+      "prefix": "1cbc584e010000000000000000000000"
+    },
+    {
+      "name": "HTItemNetID.metadata.1",
+      "va": "0x14e556b48",
+      "length": 56,
+      "sha256": "c32543b336ed164a0e0ef331e125c4cf6d200d33360e8468d56b3aecf854aac7",
+      "prefix": "68bc584e010000000000000000000000"
+    },
+    {
+      "name": "HTItemNetID.registration",
+      "va": "0x150157c10",
+      "length": 56,
+      "sha256": "d7c879ea0bd41ead177e44040e660e6a2194b404437952a954df6fc5f44b255a",
+      "prefix": "000000000000000070f1634701000000"
+    },
+    {
+      "name": "HTItemNetID.property_array",
+      "va": "0x14e556ba0",
+      "length": 16,
+      "sha256": "f01a27fcfba37cb739f06adeb68dfe9fb21c9a9905bf365ea36279ca78670e99",
+      "prefix": "d86a554e01000000486b554e01000000"
+    },
+    {
+      "name": "CharacterItemFashionDyeData.metadata.0",
+      "va": "0x14e5678e0",
+      "length": 56,
+      "sha256": "273565c557ccc36aef3671c52081971dbd4b8b42bb73d8a213e984593b253e50",
+      "prefix": "483cdd4c010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemFashionDyeData.metadata.1",
+      "va": "0x14e567988",
+      "length": 56,
+      "sha256": "c71a7d621ebe77334dba03a58fd4e65577657143990c2b32fe72e606d7efe546",
+      "prefix": "6824254e010000000000000000000000"
+    },
+    {
+      "name": "CharacterItemFashionDyeData.registration",
+      "va": "0x150157cf0",
+      "length": 56,
+      "sha256": "9f65ba40598534af2af6a76239118b7679a06e732767dd799ed66587238595f0",
+      "prefix": "000000000000000020c7354301000000"
+    },
+    {
+      "name": "CharacterItemFashionDyeData.property_array",
+      "va": "0x14e567af0",
+      "length": 16,
+      "sha256": "a7070ab693585b2e9c9124d143b61cfba791355e901bc0bc621035eab390243c",
+      "prefix": "e078564e010000008879564e01000000"
+    },
+    {
+      "name": "character_item_load_details",
+      "va": "0x148687aa0",
+      "length": 550,
+      "sha256": "45275690e372cc4b14671e8c7419cda32b32ce16b98a306bac1c3022ab4a3d36",
+      "prefix": "48895c2408574883ec2048833a00488b"
+    },
+    {
+      "name": "character_info_default_constructor",
+      "va": "0x1476856b0",
+      "length": 771,
+      "sha256": "1da4478df46dab16b858d0ac621efc9b319647288c4469f697122e9ddb6d7dbc",
+      "prefix": "48895c240848896c2410488974241857"
+    },
+    {
+      "name": "character_info_ops_ctor",
+      "va": "0x14764b100",
+      "length": 53,
+      "sha256": "26de83dae86ca1feba99b31fe95780e7214e20bb10639d9ebf3a2d0b182a78d3",
+      "prefix": "4883ec28b910000000e852df4b014885"
+    },
+    {
+      "name": "character_info_netserialize_slots",
+      "va": "0x14e576e28",
+      "length": 16,
+      "sha256": "832ce5fdbde0db2027c84ea3193285086c366e80c5dc436f1eac0cf0c4910a75",
+      "prefix": "40c64a410100000040c64a4101000000"
+    },
+    {
+      "name": "stolen_ability_netserialize_slots",
+      "va": "0x14e507210",
+      "length": 16,
+      "sha256": "832ce5fdbde0db2027c84ea3193285086c366e80c5dc436f1eac0cf0c4910a75",
+      "prefix": "40c64a410100000040c64a4101000000"
+    },
+    {
+      "name": "stealable_ability_netserialize_slots",
+      "va": "0x14e5061f0",
+      "length": 16,
+      "sha256": "832ce5fdbde0db2027c84ea3193285086c366e80c5dc436f1eac0cf0c4910a75",
+      "prefix": "40c64a410100000040c64a4101000000"
+    },
+    {
+      "name": "net_id_netserialize_slots",
+      "va": "0x14e55a408",
+      "length": 16,
+      "sha256": "832ce5fdbde0db2027c84ea3193285086c366e80c5dc436f1eac0cf0c4910a75",
+      "prefix": "40c64a410100000040c64a4101000000"
+    },
+    {
+      "name": "fashion_dye_netserialize_slots",
+      "va": "0x14bf061d8",
+      "length": 16,
+      "sha256": "832ce5fdbde0db2027c84ea3193285086c366e80c5dc436f1eac0cf0c4910a75",
+      "prefix": "40c64a410100000040c64a4101000000"
+    },
+    {
+      "name": "stealable_ability_defaults",
+      "va": "0x147611800",
+      "length": 20,
+      "sha256": "cc47f917173baa85365a3360c6e32900098576a1dc416d380941e3bf5fb01568",
+      "prefix": "33c0c742080f020000488902c7420c00"
+    },
+    {
+      "name": "false_struct_ops",
+      "va": "0x1414ac640",
+      "length": 3,
+      "sha256": "01cb47d078b4841b8408ec4fe278efa83115c6f6e101972987507d2b2b57dcf0",
+      "prefix": "32c0c3"
+    }
+  ],
+  "claims": [
+    "Empty CharacterNetInfo returns after base identity loading; one record loads all 29 character fields.",
+    "Native registrations include array element records; these are excluded from the wire field sequence.",
+    "All five projected structs have no custom NetSerialize.",
+    "Unsaved character combat fields default to zero except SaveSatietyMaxValue=100.",
+    "Default stolen ability has null classes, InputID=15, InheritLevel=2, scale=1 and TargetAtk=0."
+  ],
+  "unresolved": [
+    "Real-client character page rendering has not been retested.",
+    "Nonempty skills, equipped weapon items, breakthrough, awaken and combat persistence are not implemented."
+  ]
+}

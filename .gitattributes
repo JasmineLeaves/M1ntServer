@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Preserve bytes used by source fingerprints and protocol evidence.
+/Resources/** -text
+/symphonic/** -text
+/docs/protocol-update/** -text
+/tests/MintServer.Tests/Fixtures/** -text

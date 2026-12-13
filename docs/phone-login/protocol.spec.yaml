@@ -1,0 +1,42 @@
+meta:
+  sdk_sha256: af1c6d0dff6b466e9ed0e1e1565dc26f72c4a1149151a53e749832226ab4fb1f
+  evidence: static_code_qt_metadata_and_user_authorized_local_registration_policy
+  client_acceptance: not_run
+business:
+  password_page_query: hint_only_never_creates_account_or_token
+  first_valid_password_login: atomically_create_local_phone_account_then_issue_sdk_token
+  existing_account: verify_original_hash_never_overwrite_password_on_failed_login
+  sms: not_implemented_not_sent
+  phone_ownership: not_verified_local_identifier_only
+http:
+  method: POST
+  encoding: flat_application_x_www_form_urlencoded
+  endpoints:
+    /c/api/config/getV2:
+      result: {loginTypes: [7], clientPublicKey: bare_spki_der_base64}
+      complete_bootstrap: not_claimed
+    /c/api/phone/password/exist:
+      countryCode: opaque_aes128_ecb_pkcs7_base64
+      phoneNumber: opaque_aes128_ecb_pkcs7_base64
+      result: {exist: 1}
+      key: not_read_not_needed_for_hint_policy
+    /c/api/phone/login/password:
+      countryCode: plain_utf8_string
+      phoneNumber: plain_utf8_string
+      password: utf8_rsa_pkcs1_v1_5_base64
+      result: {uid: string, token: string, loginType: 7, username: string, isNewCreate: integer, avatar: string, thirdUsers: array}
+sdk:
+  login_opcode: 1106
+  travel_opcode: 1117
+  auth_type: 2
+  uid_slot: 1
+  token_slot: 2
+storage:
+  format: mintserver_native_phone_accounts_v1
+  separate_from_sso_and_sdk_bindings: true
+  credential: salted_pbkdf2_sha256
+  registration: exclusive_file_lease_read_latest_then_atomic_replace
+unresolved:
+  - Actual current SDK host and provider must be confirmed in live request evidence.
+  - Full configuration/bootstrap and real phone UI switch are not accepted by synthetic tests alone.
+  - Native gameplay persistence and shared worlds are not implemented by this account feature.

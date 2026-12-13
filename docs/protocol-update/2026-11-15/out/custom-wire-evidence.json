@@ -1,0 +1,1300 @@
+{
+  "format": "nte-custom-wire-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_image_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "evidence_kind": "offline_static_native_and_saved_runtime_metadata",
+  "packet_verified": false,
+  "codec_claims": {
+    "PropertyNativeBool": {
+      "confirmed": true,
+      "encoding": "one bit",
+      "native": "native_bool_netserialize",
+      "detail": "SerializeBits(value,1), independent of native bool mask 255."
+    },
+    "PropertyF64": {
+      "confirmed": true,
+      "encoding": "8 raw bytes IEEE754",
+      "native": [
+        "double_netserialize",
+        "double_serialize_item"
+      ]
+    },
+    "PropertyI64": {
+      "confirmed": true,
+      "encoding": "8 raw bytes signed integer; same bits as UInt64",
+      "detail": "Reflected Int64Property and generic property width; signedness retained in semantic mapping."
+    },
+    "PropertyClass": {
+      "confirmed": true,
+      "encoding": "PackageMap SerializeObject path; same network GUID route as ObjectProperty",
+      "vtable": "0x14b9d2f80",
+      "native": "object_class_weak_netserialize"
+    },
+    "PropertyWeakObject": {
+      "confirmed": true,
+      "encoding": "PackageMap SerializeObject path after property virtual getter resolves weak reference",
+      "vtable": "0x14ba1a090",
+      "native": "object_class_weak_netserialize"
+    },
+    "RpcArray": {
+      "confirmed": true,
+      "encoding": "uint16 element count followed by recursive element field serialization; no replication handles between RPC array elements",
+      "native": [
+        "rpc_array_serializer",
+        "rpc_command_serializer"
+      ]
+    },
+    "InventoryFormationItems": {
+      "confirmed": true,
+      "encoding": "RPC parameter presence bit, uint16 count; each ItemID FName, UniqueID.solt UInt32, UniqueID.serial UInt32",
+      "native": [
+        "formation_ops_ctor",
+        "netid_ops_ctor",
+        "rpc_parameter_serializer",
+        "rpc_array_serializer"
+      ],
+      "detail": "Both struct ops lack NetSerialize/NetDelta, reflected fields establish exact order.",
+      "struct_ops": {
+        "FormationItemInfo": {
+          "vtable": "0x14d60c230",
+          "has_netserialize": false,
+          "has_netdelta": false
+        },
+        "HTItemNetID": {
+          "vtable": "0x14e55a3b8",
+          "has_netserialize": false,
+          "has_netdelta": false
+        }
+      }
+    },
+    "QuestEmptyInitialization": {
+      "confirmed": true,
+      "encoding": "QuestsInProgress parameter presence + uint16 zero, four false optional FName presence bits, one false bFromGM value bit",
+      "native": [
+        "rpc_parameter_serializer",
+        "native_bool_netserialize"
+      ],
+      "detail": "RPC parameter serializer special-cases BoolProperty and skips its presence bit; new last bool still serializes one value bit."
+    },
+    "HottaPlayerProperties": {
+      "confirmed": true,
+      "encoding": "RPC parameter presence;uint16 array count;2bit container flags(0);uint32 bUseCharacterForNetID(0);owner object GUID;int32 property count;each FName + int32 byte count + bytes + uint32 bCompressed",
+      "native": [
+        "hotta_container_netserialize",
+        "hotta_property_array",
+        "hotta_property_item",
+        "byte_array_serializer"
+      ],
+      "detail": "Important current change: 2 container flag bits, not reference single false bit. Only flags0 owner branch implemented."
+    },
+    "ClientDataLayerRPC": {
+      "confirmed": true,
+      "encoding": "RPC parameter presence; generic HottaRpcMessage uint16 ParameterWrappers count0 + int32 ReadParameterIndex0 + int32 Type43",
+      "detail": "Current ECommonRPCMsgSToC.SetActiveDataLayers=43 from supplied runtime enum; HottaRpcMessage has no native NetSerialize; reflected order retained."
+    },
+    "EmptyGameplayTagContainer": {
+      "confirmed": true,
+      "encoding": "one true bit (empty flag); no following tag count",
+      "native": "gameplay_tags_netserialize"
+    },
+    "PlayerUniqueID": {
+      "confirmed": true,
+      "encoding": "flags byte0 followed by FString: accepted native unencoded/default-type path",
+      "native": [
+        "unique_id_netserialize",
+        "unique_id_string_decode"
+      ],
+      "condition": "Default online subsystem type hash resolves nonzero. No runtime packet acceptance observed."
+    },
+    "FastArrayGameplayAbilitySpec": {
+      "confirmed": true,
+      "custom_field_net_index": 7,
+      "items_replication_handle": 8,
+      "scope_cmd_index": 13,
+      "nested_handles": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "confirmed_header": "4 consecutive int32 fields: array key, base key, deleted count, changed count; followed by deleted IDs and changed IDs + item serializer callbacks",
+      "native": [
+        "ability_container_init",
+        "fastarray_base_ctor",
+        "receive_custom_delta_property",
+        "ability_netdelta_entry",
+        "ability_netdelta_dispatch",
+        "ability_netdelta_serialize",
+        "ability_delta_header_read",
+        "ability_delta_header_write",
+        "netserialize_struct_callback",
+        "receive_item_properties"
+      ],
+      "encoding": "one FALSE bSupportsFastArrayDelta bit; 4int32 {array key,base key,deleted count,changed count}; deleted IDs; each changed item uint32 ReplicationID + one ignored property checksum bit + scoped field handle stream + zero terminator",
+      "supported_mode": "fresh GameplayAbilitySpecContainer, normal non-InternalAck connection, classic item serialization selected on first receive by bSupportsFastArrayDelta=false",
+      "initial_container_flags": 2,
+      "limitations": "Existing containers already in delta mode, InternalAck/replay, nonempty tags and arbitrary update/deletion semantics outside current initial spawn are not claimed.",
+      "supports_fast_array_delta_struct_serialization": false
+    }
+  },
+  "regions": [
+    {
+      "name": "rpc_parameter_serializer",
+      "va": "0x1447f49a0",
+      "length": 576,
+      "sha256": "922c01632d92de3e8fb12b3074c768499f3c238e6afdca517665422d6ead0bb2",
+      "prefix": "4c8bdc57415541574881ec90000000f64120104d8be94d8bf8488bf90f851103"
+    },
+    {
+      "name": "rpc_array_serializer",
+      "va": "0x1447f7f80",
+      "length": 544,
+      "sha256": "4d974333e229ea5d2b2c1e0d5846be3b9d177ff6ad7764e93d15dea2c6681958",
+      "prefix": "488bc4448948204c89401848894808415641574881ecb80000004d63f94c8bf2"
+    },
+    {
+      "name": "rpc_command_serializer",
+      "va": "0x1447f81a0",
+      "length": 544,
+      "sha256": "f9ad6bcd47944edbd00096c6a9ad47344d158a0ea228a221dccc5b1804f0914b",
+      "prefix": "4c8bdc49894b0856415441574883ec60418bf14d8bf84c8be24c8bd1443b8c24"
+    },
+    {
+      "name": "native_bool_netserialize",
+      "va": "0x14189c690",
+      "length": 85,
+      "sha256": "977b75a02222cbd125d4599656cdbb144bf5bbd0352098712e90f527ddf9774d",
+      "prefix": "48895c2410574883ec200fb659714c8bd24903d9488bf941b8010000000fb603"
+    },
+    {
+      "name": "double_netserialize",
+      "va": "0x14186d770",
+      "length": 117,
+      "sha256": "ff152b85997746ec772cfd8ba3d35db07630779ea6af210c980807f5136db20e",
+      "prefix": "405356574881ecc0010000488b057ed49b0e4833c448898424b8010000488b01"
+    },
+    {
+      "name": "double_serialize_item",
+      "va": "0x1417a2e90",
+      "length": 76,
+      "sha256": "289a65142501de160d3120265c622801eb2badca91812a382eb01f87f83d4a62",
+      "prefix": "488b024d8bd04c8b4808498b4908488b11488d4208483b4108770f488b024989"
+    },
+    {
+      "name": "object_class_weak_netserialize",
+      "va": "0x14189c8f0",
+      "length": 272,
+      "sha256": "9c6fb3025494e6b1672f235aab15c812b9074f71955a294932e84b3c66270d5f",
+      "prefix": "48895c241048896c24184889742420574883ec40488b01488bda498bd1498be9"
+    },
+    {
+      "name": "formation_ops_ctor",
+      "va": "0x146fa5d90",
+      "length": 53,
+      "sha256": "a95e3e0b48d397cc405a40e2be57780253ca0586800eea352409c5cd5fe5410c",
+      "prefix": "4883ec28b910000000e8c232b6014885c0741d488d0d86646606c74008100000"
+    },
+    {
+      "name": "netid_ops_ctor",
+      "va": "0x14763f170",
+      "length": 53,
+      "sha256": "2bc77375f670e3049c86a15524bc36caed3eee6e057cfe8d81c294be90b32a81",
+      "prefix": "4883ec28b910000000e8e29e4c014885c0741d488d0d2eb2f106c74008080000"
+    },
+    {
+      "name": "hotta_container_ops_ctor",
+      "va": "0x14706b630",
+      "length": 53,
+      "sha256": "594240592ec235e0d77a3ffdc8fb349e16735a819a30dbe4991ddb3247c3c060",
+      "prefix": "4883ec28b910000000e822daa9014885c0741d488d0d362f7406c74008600000"
+    },
+    {
+      "name": "hotta_container_netserialize",
+      "va": "0x14870bf30",
+      "length": 368,
+      "sha256": "5032ca3b47bd0213641aa71eaa4feba1683e9de8041ca2d020d4f85ead44d0e6",
+      "prefix": "48895c241848896c2420565741564883ec2041c6010133db0fb642284d8bf1c6"
+    },
+    {
+      "name": "hotta_property_array",
+      "va": "0x1486efd80",
+      "length": 560,
+      "sha256": "3563cab23f916b3a1f82e8190029221bb9246575d661f4c13415c72f14c0c1be",
+      "prefix": "48895c2418555641564883ec304c63420c488d6a0c488b01488bda486352084c"
+    },
+    {
+      "name": "hotta_property_item",
+      "va": "0x1486f2470",
+      "length": 197,
+      "sha256": "436c8650cbcbda4553df815a4602016b635543e69c78d4a2a79a833938c948fb",
+      "prefix": "48895c2410574883ec20488b01488bfa488bd9ff9070010000488d5708488bcb"
+    },
+    {
+      "name": "byte_array_serializer",
+      "va": "0x14155c340",
+      "length": 288,
+      "sha256": "f4a78ef18fe9eb0b752deb11c84573a4da94cd8b04963cb45a4101b350b1e9bc",
+      "prefix": "48895c24104889742418574883ec40488b01488d720c4c6306488bfa48635208"
+    },
+    {
+      "name": "gameplay_tags_netserialize",
+      "va": "0x143cb5010",
+      "length": 464,
+      "sha256": "fcf7c251032fa90602519d9b1c6d48889307dd0e39fc66460f3dde2d0e5f8f94",
+      "prefix": "48895c2420555657415641574883ec30488b024c8d790841833f00488bf2498b"
+    },
+    {
+      "name": "unique_id_netserialize",
+      "va": "0x144597e90",
+      "length": 848,
+      "sha256": "0953218e0ce9032f64087aa055c2b9e00d5211f2c10c47b7b6a0cb1d6e9473e8",
+      "prefix": "405553565741564157488d6c24e84881ec1801000041c601004d8bf10fb64228"
+    },
+    {
+      "name": "unique_id_string_decode",
+      "va": "0x1445984e0",
+      "length": 608,
+      "sha256": "badf7b7574b7bf9d104d60b51959897594c4684b8a91a4b388826cea654b0635",
+      "prefix": "48895c240848896c2410488974241857415641574883ec40410fb6d84d8bf1c0"
+    },
+    {
+      "name": "ability_ops_ctor",
+      "va": "0x145010300",
+      "length": 53,
+      "sha256": "569a1acae68e076525e93d13725070a3000894d9117a94c3452f0be6515e30fb",
+      "prefix": "4883ec28b910000000e8528daf034885c0741d488d0db6d18507c74008200100"
+    },
+    {
+      "name": "ability_netdelta_entry",
+      "va": "0x1450103e0",
+      "length": 5,
+      "sha256": "d8dffaad39f9f91c9d82c8f7273f08bd5f9a58e00c078042172d5b4329ce63fa",
+      "prefix": "498bc8e968"
+    },
+    {
+      "name": "ability_netdelta_dispatch",
+      "va": "0x1450d4150",
+      "length": 21,
+      "sha256": "3b745d100065b80df3127abda7509d20a348d462d4f25118b8ee5c9c23a40168",
+      "prefix": "4c8bc14881c108010000e91121fdffcc4c894c2420"
+    },
+    {
+      "name": "ability_netdelta_serialize",
+      "va": "0x1450a6270",
+      "length": 336,
+      "sha256": "7086cc3d60478074fa20563907cc50b7841a95aaa2234891d627027df09fa018",
+      "prefix": "40555641544157488dac2438fdffff4881ecc8030000488b057349180b4833c4"
+    },
+    {
+      "name": "ability_delta_header_read",
+      "va": "0x1450dded0",
+      "length": 464,
+      "sha256": "a2f5f10a68ce8b05170df53e8a2a8dd489506fd7b1681ae9ea726190aa1cdd58",
+      "prefix": "40535741544155415641574883ec28488b41184c8bf24c8be9488b58084c8b43"
+    },
+    {
+      "name": "ability_delta_header_write",
+      "va": "0x1450e5a20",
+      "length": 592,
+      "sha256": "4f7e2c6c1fa473d1bb57cf6f9111f1f5f50f34b6fe5528a688775b9c5cb31779",
+      "prefix": "48895c2418555657415641574883ec30488b4118488bfa488b18488b4b08488b"
+    },
+    {
+      "name": "ability_container_init",
+      "va": "0x145010370",
+      "length": 37,
+      "sha256": "a0830c031f6cb0a3c072f6a3c69f186ca93ae810d0fac8bd74d8d22c73afb060",
+      "prefix": "40534883ec20488bca488bdae87f6c4cfd33c048898308010000488983100100"
+    },
+    {
+      "name": "fastarray_base_ctor",
+      "va": "0x1424d7000",
+      "length": 288,
+      "sha256": "65b41356d957a9796bf2626fb70b9ec5d965394015ed5ce8ae0726d53a122bc2",
+      "prefix": "33c0c7412c800000004889014889410848894120894128894134488941408941"
+    },
+    {
+      "name": "receive_custom_delta_property",
+      "va": "0x1447eac70",
+      "length": 991,
+      "sha256": "1d8b03c970c3c28165153ce3ade67c8f2ace3f276adf7adbdb9cac15d281669c",
+      "prefix": "4889542410535557415441564883ec504c8be1488d15d672aa0b498b4828498b"
+    },
+    {
+      "name": "netserialize_struct_callback",
+      "va": "0x144223610",
+      "length": 760,
+      "sha256": "33b6c72e36410aa8bcbfa6b62a9167438928e2c715b76ab618706472bae992c4",
+      "prefix": "48895c241048896c241856574154415641574881ec90000000488bf14533e448"
+    },
+    {
+      "name": "receive_item_properties",
+      "va": "0x1447eba30",
+      "length": 381,
+      "sha256": "8b394960ec66bbb1341112d9a046d4a12662b7292201bf041b785c00215ee232",
+      "prefix": "48895c240848896c2410488974241857415641574881ec90000000488bbc24d0"
+    },
+    {
+      "name": "struct_serialize_properties",
+      "va": "0x1447f7e30",
+      "length": 334,
+      "sha256": "0b520b34e4fa2a87d2851ac8acb4100af5c7bd5d152af417cb237374723f3f4b",
+      "prefix": "405557415541564883ec688b15874e2b0c488be965488b0425580000004d8be9"
+    },
+    {
+      "name": "gameplay_tags_ops_ctor",
+      "va": "0x143ca6d20",
+      "length": 53,
+      "sha256": "0030914662fcb53f6d010e5c3c0fffb132a18bcafb7fbe56fd5a201ea44ab8b0",
+      "prefix": "4883ec28b910000000e83223e6044885c0741d488d0d7e344b08c74008200000"
+    },
+    {
+      "name": "unique_id_ops_ctor",
+      "va": "0x14457cb50",
+      "length": 53,
+      "sha256": "e209b1b96be591c5172c243bf68ba0c78dad701e81571bbe9fee90a838483cae",
+      "prefix": "4883ec28b910000000e802c558044885c0741d488d0dfea40008c74008300000"
+    }
+  ],
+  "limits": [
+    "No client execution, process reads, fresh dump or network capture.",
+    "Only documented value subsets are established; nonempty GameplayTags and alternate Hotta container flags not reproduced.",
+    "FastArray initial support explicitly selects classic mode with first bit false; true selects a different native delta path and is not a Changed bit."
+  ],
+  "reflection_source": {
+    "path": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\types.jsonl",
+    "sha256": "09f9a5236a3f83acf4dee933b217ae94649b81b09c7a5426a9a10f7263de6dc5",
+    "size": 145946303
+  },
+  "selected_reflection": [
+    {
+      "kind": "struct",
+      "name": "GameplayAbilitySpec",
+      "path": "/Script/GameplayAbilities.GameplayAbilitySpec",
+      "address": "0x7ff4de2d4d48",
+      "size": 240,
+      "alignment": null,
+      "parameter_size": null,
+      "super": "/Script/NetCore.FastArraySerializerItem",
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "Handle",
+          "address": "0x11d288580",
+          "type": "StructProperty",
+          "offset": 12,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001000000000",
+          "target": "/Script/GameplayAbilities.GameplayAbilitySpecHandle",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 4,
+            "address": "0x11d288580",
+            "offset": 12,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001000000000",
+            "target": "/Script/GameplayAbilities.GameplayAbilitySpecHandle",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "Ability",
+          "address": "0x11d288600",
+          "type": "ObjectProperty",
+          "offset": 16,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x11c001000000200",
+          "target": "/Script/GameplayAbilities.GameplayAbility",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ObjectProperty",
+            "size": 8,
+            "address": "0x11d288600",
+            "offset": 16,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x11c001000000200",
+            "target": "/Script/GameplayAbilities.GameplayAbility",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "Level",
+          "address": "0x11d20e6a0",
+          "type": "IntProperty",
+          "offset": 24,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001040000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11d20e6a0",
+            "offset": 24,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001040000200"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "InputID",
+          "address": "0x11d20ca30",
+          "type": "IntProperty",
+          "offset": 28,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001040000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11d20ca30",
+            "offset": 28,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001040000200"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "SourceObject",
+          "address": "0x11d288680",
+          "type": "WeakObjectProperty",
+          "offset": 32,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x1c001040000200",
+          "target": "/Script/CoreUObject.Object",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "WeakObjectProperty",
+            "size": 8,
+            "address": "0x11d288680",
+            "offset": 32,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x1c001040000200",
+            "target": "/Script/CoreUObject.Object",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "ActiveCount",
+          "address": "0x11d288700",
+          "type": "ByteProperty",
+          "offset": 40,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x180010c0000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ByteProperty",
+            "size": 1,
+            "address": "0x11d288700",
+            "offset": 40,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x180010c0000200"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "InputPressed",
+          "address": "0x11d288780",
+          "type": "BoolProperty",
+          "offset": 41,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001080000000",
+          "target": null,
+          "role": "member",
+          "bool_mask": 1,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11d288780",
+            "offset": 41,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001080000000",
+            "bool_mask": 1,
+            "byte_mask": 1,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "RemoveAfterActivation",
+          "address": "0x11d288800",
+          "type": "BoolProperty",
+          "offset": 41,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001080000000",
+          "target": null,
+          "role": "member",
+          "bool_mask": 2,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11d288800",
+            "offset": 41,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001080000000",
+            "bool_mask": 2,
+            "byte_mask": 2,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "PendingRemove",
+          "address": "0x11d288880",
+          "type": "BoolProperty",
+          "offset": 41,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001080000000",
+          "target": null,
+          "role": "member",
+          "bool_mask": 4,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11d288880",
+            "offset": 41,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001080000000",
+            "bool_mask": 4,
+            "byte_mask": 4,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "bActivateOnce",
+          "address": "0x11d288900",
+          "type": "BoolProperty",
+          "offset": 41,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001080000000",
+          "target": null,
+          "role": "member",
+          "bool_mask": 8,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11d288900",
+            "offset": 41,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001080000000",
+            "bool_mask": 8,
+            "byte_mask": 8,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "ActivationInfo",
+          "address": "0x11d288980",
+          "type": "StructProperty",
+          "offset": 64,
+          "element_size": 20,
+          "array_dim": 1,
+          "size": 20,
+          "flags": "0x10001080000000",
+          "target": "/Script/GameplayAbilities.GameplayAbilityActivationInfo",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 20,
+            "address": "0x11d288980",
+            "offset": 64,
+            "element_size": 20,
+            "array_dim": 1,
+            "flags": "0x10001080000000",
+            "target": "/Script/GameplayAbilities.GameplayAbilityActivationInfo",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "DynamicAbilityTags",
+          "address": "0x11d288a00",
+          "type": "StructProperty",
+          "offset": 88,
+          "element_size": 32,
+          "array_dim": 1,
+          "size": 32,
+          "flags": "0x10000000000000",
+          "target": "/Script/GameplayTags.GameplayTagContainer",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 32,
+            "address": "0x11d288a00",
+            "offset": 88,
+            "element_size": 32,
+            "array_dim": 1,
+            "flags": "0x10000000000000",
+            "target": "/Script/GameplayTags.GameplayTagContainer",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "NonReplicatedInstances",
+          "address": "0x11d288b00",
+          "type": "ArrayProperty",
+          "offset": 120,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x114000080000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ArrayProperty",
+            "size": 16,
+            "address": "0x11d288b00",
+            "offset": 120,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x114000080000200",
+            "inner_offset": 120,
+            "inner": {
+              "type": "ObjectProperty",
+              "size": 8,
+              "address": "0x11d288a80",
+              "offset": 0,
+              "element_size": 8,
+              "array_dim": 1,
+              "flags": "0x10c001000000200",
+              "target": "/Script/GameplayAbilities.GameplayAbility",
+              "target_offset": 112
+            }
+          }
+        },
+        {
+          "kind": "property",
+          "name": "ReplicatedInstances",
+          "address": "0x11d288c00",
+          "type": "ArrayProperty",
+          "offset": 136,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x114000000000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ArrayProperty",
+            "size": 16,
+            "address": "0x11d288c00",
+            "offset": 136,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x114000000000200",
+            "inner_offset": 120,
+            "inner": {
+              "type": "ObjectProperty",
+              "size": 8,
+              "address": "0x11d288b80",
+              "offset": 0,
+              "element_size": 8,
+              "array_dim": 1,
+              "flags": "0x10c001000000200",
+              "target": "/Script/GameplayAbilities.GameplayAbility",
+              "target_offset": 112
+            }
+          }
+        },
+        {
+          "kind": "property",
+          "name": "GameplayEffectHandle",
+          "address": "0x11d288c80",
+          "type": "StructProperty",
+          "offset": 152,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001080000000",
+          "target": "/Script/GameplayAbilities.ActiveGameplayEffectHandle",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 8,
+            "address": "0x11d288c80",
+            "offset": 152,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001080000000",
+            "target": "/Script/GameplayAbilities.ActiveGameplayEffectHandle",
+            "target_offset": 112
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    {
+      "kind": "struct",
+      "name": "ParameterWrapperArray",
+      "path": "/Script/HottaFramework.ParameterWrapperArray",
+      "address": "0x7ff4de314478",
+      "size": 24,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "ParameterWrappers",
+          "address": "0x11db45380",
+          "type": "ArrayProperty",
+          "offset": 0,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x10000001000205",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ArrayProperty",
+            "size": 16,
+            "address": "0x11db45380",
+            "offset": 0,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x10000001000205",
+            "inner_offset": 120,
+            "inner": {
+              "type": "StructProperty",
+              "size": 32,
+              "address": "0x11db45300",
+              "offset": 0,
+              "element_size": 32,
+              "array_dim": 1,
+              "flags": "0x0",
+              "target": "/Script/HottaFramework.ParameterWrapper",
+              "target_offset": 112
+            }
+          }
+        },
+        {
+          "kind": "property",
+          "name": "ReadParameterIndex",
+          "address": "0x11d98f970",
+          "type": "IntProperty",
+          "offset": 16,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001041000205",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11d98f970",
+            "offset": 16,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001041000205"
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    {
+      "kind": "struct",
+      "name": "HTItemNetID",
+      "path": "/Script/HTGame.HTItemNetID",
+      "address": "0x7ff4de3729b8",
+      "size": 8,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "solt",
+          "address": "0x11dcf79b0",
+          "type": "UInt32Property",
+          "offset": 0,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001041000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "UInt32Property",
+            "size": 4,
+            "address": "0x11dcf79b0",
+            "offset": 0,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001041000200"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "serial",
+          "address": "0x11dcf7a20",
+          "type": "UInt32Property",
+          "offset": 4,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001041000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "UInt32Property",
+            "size": 4,
+            "address": "0x11dcf7a20",
+            "offset": 4,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001041000200"
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    {
+      "kind": "struct",
+      "name": "HottaRpcMessage",
+      "path": "/Script/HottaFramework.HottaRpcMessage",
+      "address": "0x7ff4de39a168",
+      "size": 32,
+      "alignment": null,
+      "parameter_size": null,
+      "super": "/Script/HottaFramework.ParameterWrapperArray",
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "Type",
+          "address": "0x11dd48e40",
+          "type": "IntProperty",
+          "offset": 24,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001040000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11dd48e40",
+            "offset": 24,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001040000200"
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    {
+      "kind": "struct",
+      "name": "FormationItemInfo",
+      "path": "/Script/HTGame.FormationItemInfo",
+      "address": "0x7ff4de39bc30",
+      "size": 16,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "ItemID",
+          "address": "0x11dd49d90",
+          "type": "NameProperty",
+          "offset": 0,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001041000215",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "NameProperty",
+            "size": 8,
+            "address": "0x11dd49d90",
+            "offset": 0,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001041000215"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "UniqueID",
+          "address": "0x11dd56c80",
+          "type": "StructProperty",
+          "offset": 8,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001001000015",
+          "target": "/Script/HTGame.HTItemNetID",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 8,
+            "address": "0x11dd56c80",
+            "offset": 8,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001001000015",
+            "target": "/Script/HTGame.HTItemNetID",
+            "target_offset": 112
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    {
+      "kind": "function",
+      "name": "ClientReliableQuestInfo",
+      "path": "/Script/HTGame.HTPlayerState.ClientReliableQuestInfo",
+      "address": "0x7ff4de3a8940",
+      "size": 56,
+      "alignment": null,
+      "parameter_size": 49,
+      "super": null,
+      "flags": "0x1020cc0",
+      "rpc_id": 0,
+      "rpc_response_id": 0,
+      "native_rva": "0x99ecba0",
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "QuestsInProgress",
+          "address": "0x11dd70b80",
+          "type": "ArrayProperty",
+          "offset": 0,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x10000008000282",
+          "target": null,
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ArrayProperty",
+            "size": 16,
+            "address": "0x11dd70b80",
+            "offset": 0,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x10000008000282",
+            "inner_offset": 120,
+            "inner": {
+              "type": "StructProperty",
+              "size": 112,
+              "address": "0x11dd70b00",
+              "offset": 0,
+              "element_size": 112,
+              "array_dim": 1,
+              "flags": "0x0",
+              "target": "/Script/HTGame.QuestProgress",
+              "target_offset": 112
+            }
+          }
+        },
+        {
+          "kind": "property",
+          "name": "TrackingQuest",
+          "address": "0x11dd61740",
+          "type": "NameProperty",
+          "offset": 16,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001048000282",
+          "target": null,
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "NameProperty",
+            "size": 8,
+            "address": "0x11dd61740",
+            "offset": 16,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001048000282"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "InRadarVision",
+          "address": "0x11dd617b0",
+          "type": "NameProperty",
+          "offset": 24,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001048000282",
+          "target": null,
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "NameProperty",
+            "size": 8,
+            "address": "0x11dd617b0",
+            "offset": 24,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001048000282"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "InTrackDown",
+          "address": "0x11dd61820",
+          "type": "NameProperty",
+          "offset": 32,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001048000282",
+          "target": null,
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "NameProperty",
+            "size": 8,
+            "address": "0x11dd61820",
+            "offset": 32,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001048000282"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "InRacingTrack",
+          "address": "0x11dd61890",
+          "type": "NameProperty",
+          "offset": 40,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001048000282",
+          "target": null,
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "NameProperty",
+            "size": 8,
+            "address": "0x11dd61890",
+            "offset": 40,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001048000282"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "bFromGM",
+          "address": "0x11dd70c00",
+          "type": "BoolProperty",
+          "offset": 48,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000280",
+          "target": null,
+          "role": "in",
+          "bool_mask": 255,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11dd70c00",
+            "offset": 48,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000280",
+            "bool_mask": 255,
+            "byte_mask": 1,
+            "byte_offset": 0
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    {
+      "path": "/Script/HTGame.ECommonRPCMsgSToC",
+      "enum_values": [
+        {
+          "name": "SetActiveDataLayers",
+          "value": 43
+        },
+        {
+          "name": "SetLoadedDataLayers",
+          "value": 44
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "format": "mintserver-ui-switch-sync-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "code_image_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "rpc": {
+    "path": "/Script/HTGame.HTPlayerState.Client_SyncSwitches",
+    "layout": "PlayerState",
+    "index": 190,
+    "checksum": 1250092556,
+    "server": false,
+    "reliable": true,
+    "parameter": "Switches: TArray<SwitchInfo>",
+    "fields": ["SwitchType: int32", "SwitchState: int32"]
+  },
+  "native_regions": [
+    {"purpose": "menu list filters captured row fields by unlock, switch, channel and client mode", "va": "0x149403c10", "length": 978, "sha256": "ad5a961d0c60a3f3a07f7c23e8907add56571e08650f82286e771bd443f31b60"},
+    {"purpose": "normal client resolves switch ID 1..121 from the game state map and reads whether state is nonzero", "va": "0x149ab6ac0", "length": 611, "sha256": "11ceb43fb724350fb4bf51b90c90b25c7b86db11333fe75a35b7debf8b83d6fd"},
+    {"purpose": "PlayerState RPC forwards the array to the game state", "va": "0x1499934a0", "length": 93, "sha256": "94479b87df0b1a890caaf7f887ab7f84773f2875fa25ba557ef44cc332f2cd53"},
+    {"purpose": "game state replaces its switch map with the array contents", "va": "0x1486693a0", "length": 491, "sha256": "145b062a80e690a7b8e37581b3c34bf8832e2b71e73ef57ffa333ae9942d2bf1"}
+  ],
+  "signature_source": {
+    "capture": "injected_20261121_101059_24756/types.jsonl",
+    "sha256": "d8bd4a20fe270b4ab510c8c76c9f987948597464a55a873f410ebdd3134ec1af",
+    "menu_table_object": "/Game/DataAssets/DataAssetSet/SimpleConfig/DT_MenuButton.DT_MenuButton",
+    "menu_rows_observed": false
+  },
+  "encoding": "Classic RPC argument presence bit, uint16 array count, then two raw int32 fields per item in reflection order. The ordinary non-custom array path matches the verified inventory RPC in the same build.",
+  "policy": "Send one snapshot after the existing data-layer and quest RPCs, before native unlock notifications and completion. Use distinct nonzero numeric SwitchID values from captured FunctionUnlockDataTable and optional DT_MenuButton rows, in source order. Set each state to 1. Suppress the snapshot when disabled, there are no captured IDs, or on the reference profile.",
+  "unresolved": ["Real client receipt and menu visibility", "Actual DT_MenuButton rows in the local capture", "Separate SystematicGameFeaturesComponent activation and client-side visibility filters"]
+}

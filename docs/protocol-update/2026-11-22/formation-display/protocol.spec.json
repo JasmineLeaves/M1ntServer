@@ -1,0 +1,109 @@
+{
+  "format": "mintserver-formation-display-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "mapping_source": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\runtime_mapping.json",
+  "mapping_sha256": "54bd89d58db91e683a5e9fe2ed0c0823ebc198d1d525d8660064d951bbcb07df",
+  "rpc_spec": "../../2026-11-21/formation/protocol.spec.json",
+  "reference": [
+    "Lacrimosa/GameServer/Game/Inventory/InventoryManager.cs:SyncCurrentCharacterItems",
+    "Lacrimosa/GameServer/Game/Inventory/FormationManager.cs:Sync,Activate,SetMembers",
+    "Lacrimosa/GameServer/Game/Player/PlayerInstance.cs:UpdateFormation,ChangeCharacter",
+    "Lacrimosa/GameServer/Server/Packet/Recv/PlayerState/HandlerServerCharacterChangeFormation.cs",
+    "Lacrimosa/GameServer/Server/Packet/Recv/PlayerState/HandlerServerActiveCharacterFormation.cs",
+    "Lacrimosa/GameServer/Server/Packet/Recv/PlayerState/HandlerServerChangeFormationAll.cs"
+  ],
+  "rules": {
+    "owned_items": "Controller.ClientInventoryNotifyMessage remains the full owned inventory",
+    "current_items": "Inventory.Client_SetCharacterItems contains the active formation: exactly four slots, including None/0/0 holes",
+    "sync_order": [
+      "Client_SetCharacterFormations",
+      "Client_SetCharacterItems",
+      "Client_SetCharacterEquipedFormation for owned characters",
+      "Client_SetCurrCharacterFormationIndex, including 0 -> 0"
+    ],
+    "actors": "EquippedPlayers contains only nonempty active formation members, in slot order, each with its owned item identity",
+    "selection": "An active formation must contain the selected character; reject empty activation and removal of the last active member",
+    "editing": "Characters may belong to multiple formations; replacing a slot swaps only within that formation; whole-team replacement preserves holes",
+    "unsupported_members": "Keep table-only characters in owned inventory; default active team uses captured actor abilities. Recover invalid current selections on load, and reject active edits lacking actor/profile evidence.",
+    "rpc_defaults": "Each RPC parameter has its own presence bit. A cleared int32 presence bit means zero, an omitted list means an empty array; hardcoded NAME_None has name index zero. CurrentFormationIndex has exactly two presence bits and two int32 bodies: 66 bits for explicit values."
+  },
+  "controlled_fields": [
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C",
+      "command": {
+        "path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "parent_path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "cmd_index": 90,
+        "relative_handle": 91,
+        "parent_index": 42,
+        "offset": 7800,
+        "type": 21,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efee3040",
+        "record_bytes": "00bbd31d0100000000000100781e00000e0000005b002a000000000015010000"
+      }
+    },
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C",
+      "command": {
+        "path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "parent_path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "cmd_index": 90,
+        "relative_handle": 91,
+        "parent_index": 42,
+        "offset": 7800,
+        "type": 21,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efeec240",
+        "record_bytes": "00bbd31d0100000000000100781e00000e0000005b002a000000000015010000"
+      }
+    },
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C",
+      "command": {
+        "path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "parent_path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "cmd_index": 90,
+        "relative_handle": 91,
+        "parent_index": 42,
+        "offset": 7800,
+        "type": 21,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efeeb000",
+        "record_bytes": "00bbd31d0100000000000100781e00000e0000005b002a000000000015010000"
+      }
+    },
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C",
+      "command": {
+        "path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "parent_path": "/Script/HTGame.HTPlayerCharacter.bIsControlledCharacter",
+        "cmd_index": 90,
+        "relative_handle": 91,
+        "parent_index": 42,
+        "offset": 7800,
+        "type": 21,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efee9dc0",
+        "record_bytes": "00bbd31d0100000000000100781e00000e0000005b002a000000000015010000"
+      }
+    }
+  ],
+  "verification": {
+    "implemented": true,
+    "automated": true,
+    "client_accepted": false
+  },
+  "unresolved": [
+    "Real-client formation list, models and clicks remain unverified in this turn.",
+    "Lacrimosa behavior is a source reference; no reference runtime acceptance was observed."
+  ]
+}

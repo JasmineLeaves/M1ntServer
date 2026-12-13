@@ -1,0 +1,43 @@
+{
+  "format": "mintserver-character-attributes-v1",
+  "client_module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "method": "M1/M8: existing C# source and local Dumper artifacts; no client access",
+  "evidence": {
+    "calculation_reference": "Lacrimosa/GameServer/Game/Inventory/CharacterAttributes.cs",
+    "character_packs": "Resources/data/DataTable/Character/DT_Character.jsonl",
+    "growth_rows": "G:/EbonCore-Dumper/out/resources/original_names_network_layouts_20261115_004927_final/data/DataTable/PackData/ModifyData/DT_PlayerModifyPackData.jsonl",
+    "item_fields": "docs/protocol-update/2026-11-20/character-item-evidence.json",
+    "replication_fields": "docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json"
+  },
+  "state": {
+    "inputs": ["character identity", "saved level", "saved breakthrough stage"],
+    "tables": ["DT_PlayerPackData", "DT_PlayerModifyPackData", "DT_CharacterBreakthroughDataTable"],
+    "calculation": "copy base pack; apply selected cumulative level pack once; apply selected cumulative breakthrough pack once in stable SortKey order",
+    "derived": "HP/Atk/Def = Base * (1 + Up) + Add; crit and crit damage = Base + Add",
+    "missing_tables": "explicit server-defaults snapshot and resource diagnostic; no partial growth or live snapshot inference",
+    "invalid_complete_tables": "reject unknown operations, conditions, missing rows, invalid stage/level and nonfinite results",
+    "persistence": "save progression only; derived attributes and temporary combat values remain session state"
+  },
+  "projection": {
+    "new_rpcs_or_layouts": false,
+    "reference_fixtures": "unchanged",
+    "inventory": "existing CharacterItemNetInfo field order; level/stage from save; SaveHPPercent/SaveHPMax/SaveCharge/SaveSatiety/SaveSatietyMaxValue from session vitals",
+    "actor": "existing supported scalar attribute fields and AbilitySystem values from the same calculated snapshot",
+    "combat": "register from actor snapshot; repeated inventory initialization reads current health/charge without mutation"
+  },
+  "unresolved": [
+    "The installed Resources lacks a complete current-build base/growth/breakthrough table set.",
+    "Runtime AttributeSet captures differ and may contain server values, equipment or effects; they are not base packs.",
+    "Equipment, awakening, all modifier replication fields and native damage formula are outside this change.",
+    "Real-client character page rendering and calculated attribute display require acceptance."
+  ],
+  "verification": {
+    "implementation": "shared calculation and projections implemented; original growth data incomplete",
+    "automatic": "7 attribute groups and complete C# regression passed; 66 Python tests; 13 current, 18 base, 14 action and 11 combat-practice TCP/UDP checks passed",
+    "native_fields": "71 saved native regions and 29 character-item fields rechecked",
+    "rust": "re-exported primitive and 22 snapshots match; two unordered unlock arrays compared by elements",
+    "client": "not_run",
+    "completed_date": "2026-11-22",
+    "csharp_log": ".local/character-attributes-20261121/csharp-regression.log"
+  }
+}

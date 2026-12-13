@@ -1,0 +1,93 @@
+{
+  "format": "mintserver-map-unlock-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "evidence_type": "offline_static_native_and_saved_runtime_metadata",
+  "packet_verified": false,
+  "rpc": {
+    "path": "/Script/HTGame.HTPlayerState.ClientFunctionUnlock",
+    "name": "ClientFunctionUnlock",
+    "layout": "PlayerState",
+    "index": 300,
+    "server": false,
+    "parameters": [
+      {
+        "name": "FunctionID",
+        "kind": "NameProperty",
+        "offset": 0,
+        "size": 8
+      }
+    ],
+    "encoding": "one parameter presence bit, then existing PackageMap FName encoding"
+  },
+  "feature_id": "ditu",
+  "native": {
+    "snapshot_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+    "vtable": "0x14eacfb20",
+    "implementation_slot": "0x1338",
+    "implementation": "0x1481e1b30",
+    "regions": [
+      {
+        "name": "input_map",
+        "va": "0x1480b9670",
+        "size": 87,
+        "sha256": "9300a78ba4132e37c1b41aa3c79128b4dae545370032f2d9012d1c34d1fdcb63"
+      },
+      {
+        "name": "big_map_gate",
+        "va": "0x148b49bf0",
+        "size": 3568,
+        "sha256": "c18de70d8e95a49787249f02b150d4e9c3e001ae442be18c910bc1b6cc035f86"
+      },
+      {
+        "name": "legacy_unlock_query",
+        "va": "0x1481ef2a0",
+        "size": 108,
+        "sha256": "f2a796a7ae2aa89dbe10099eae707c97388e4669aea7f41ad5a1207725be89d2"
+      },
+      {
+        "name": "client_function_unlock",
+        "va": "0x1481e1b30",
+        "size": 68,
+        "sha256": "5099c39d2259b4ab0e0565e73dafbdf0be501b9b6bc1427592a411fe71d07a0c"
+      }
+    ],
+    "observations": [
+      "Input_Map calls HUD map opening; BigMap gate checks IsFuncUnlocked(ditu).",
+      "IsFuncUnlocked reads FunctionUnlockArray at PlayerState +0x75e0.",
+      "ClientFunctionUnlock inserts FunctionID into that same array and broadcasts the two function-unlock delegates.",
+      "No SystematicGameFeaturesComponent activation is needed for this legacy map gate."
+    ]
+  },
+  "resource": {
+    "path": "Resources/data/DataAssets/DataAssetSet/FunctionUnlock/FunctionUnlockDataTable.jsonl",
+    "sha256": "378b5de9cc738eae5b624719fcb8f3933fcb88ede91587a7c615aa5e54057ed6",
+    "row": "ditu",
+    "id": "ditu",
+    "ui": "BigMap",
+    "requires": [
+      {
+        "ActiveType": {
+          "value": 1,
+          "name": "EFunctionUnlockActiveType::SpecifiedQuest"
+        },
+        "MaxValue": 1,
+        "ID": "q110027"
+      }
+    ]
+  },
+  "state_transition": {
+    "trigger": "ServerRequestActorItems",
+    "policy": "ShowAllGameUi and resource FunctionIds contains ditu",
+    "sequence": "existing player properties, data layers and quest initialization; native ditu unlock; ClientInitialRpcsFinished",
+    "reference_profile": "unchanged; no new RPC or fallback index"
+  },
+  "unresolved": [
+    "Actual in-game M key acceptance has not been observed. Other HUD gates (modal UI, map interference, elevator, hot-air balloon, fishing and mini-map resource availability) retain their native behavior."
+  ],
+  "acceptance": {
+    "implementation": "implemented",
+    "automatic": "passed_synthetic_and_fixed_reference_checks",
+    "real_client": "not_run"
+  }
+}

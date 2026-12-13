@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MintServer.Program</RootNamespace>
+    <AssemblyName>MintServer</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Common\Common.csproj" />
+    <ProjectReference Include="..\GameServer\GameServer.csproj" />
+    <ProjectReference Include="..\WebServer\WebServer.csproj" />
+    <ProjectReference Include="..\Command\Command.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\Command\README.md;..\Command\CreateAccount.ps1" Link="Command\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\tools\manage_native_accounts.py" Link="tools\manage_native_accounts.py"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\Resources\**\*"
+             Exclude="..\Resources\.git\**;..\Resources\.gitignore;..\Resources\README.md"
+             Condition="Exists('..\Resources')"
+             Link="Resources\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

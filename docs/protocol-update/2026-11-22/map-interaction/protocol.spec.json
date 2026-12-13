@@ -1,0 +1,164 @@
+{
+  "format": "mintserver-map-interaction-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "rpc_bindings": [
+    {
+      "class": "/Script/HTGame.HTPlayerState",
+      "path": "/Script/HTGame.HTPlayerState.ServerMapIconTransfer",
+      "field_net_index": 680,
+      "checksum": 4043860645,
+      "name": "ServerMapIconTransfer",
+      "layout": "PlayerState",
+      "server": true
+    },
+    {
+      "class": "/Script/HTGame.HTPlayerController",
+      "path": "/Script/HTGame.HTPlayerController.Server_ActivateTeleport",
+      "field_net_index": 156,
+      "checksum": 1107709116,
+      "name": "ServerActivateTeleport",
+      "layout": "PlayerControllerBase",
+      "server": true
+    }
+  ],
+  "sdk": {
+    "message_id": 1649,
+    "compression": "LZ4 literal block + little endian uint32 decoded size",
+    "flatbuffer_slots": [
+      "role_id:uint64",
+      "data:byte_vector"
+    ]
+  },
+  "archive": {
+    "property_count": 0,
+    "records": [
+      {
+        "name": "TeleportRecord",
+        "types": [
+          8,
+          2
+        ],
+        "state": 1
+      },
+      {
+        "name": "MiniMapFogRecord",
+        "types": [
+          8
+        ]
+      }
+    ],
+    "encoding": "UTF8 names; UTF16LE IDs; strings prefixed with uint32 byte count including terminator; int32 capacity,row_count,column_count; uint8 record flag and column tags"
+  },
+  "native_regions": [
+    {
+      "va": "0x146b5a490",
+      "size": 3744,
+      "sha256": "d2a7ff088297c1ae8da20c34a014b8e793d046056b3558479fa899b82f47b981",
+      "meaning": "SDK dispatch: 1649 compressed first sync; 1652 uncompressed entry"
+    },
+    {
+      "va": "0x146b569b0",
+      "size": 955,
+      "sha256": "718107b3da24e547d899507472a8b13b173d8503b90486c1724d8a86f0c3d6e7",
+      "meaning": "LZ4 block and trailing little-endian decoded size, FlatBuffer role/data"
+    },
+    {
+      "va": "0x146b51930",
+      "size": 1724,
+      "sha256": "435d4cc30d125236c85b318a7e9ea7901ffd7cf64d4dd64dc8eac3a7c8c67f68",
+      "meaning": "archive property count followed by record count"
+    },
+    {
+      "va": "0x146b65040",
+      "size": 172,
+      "sha256": "c0ffa2c84c1c2d0bcd4691f639c838540357fdafc9850d05d6f4efad07185631",
+      "meaning": "UTF8 archive string with byte length and null terminator"
+    },
+    {
+      "va": "0x146b50ad0",
+      "size": 3672,
+      "sha256": "017231e6288d5d3860c6a55ef3438f8c2eafd2b1bb354e39dc9882ca97f31a59",
+      "meaning": "LoadArchiveRec: name, capacity, row count, column count, byte flag, column types, typed cells"
+    },
+    {
+      "va": "0x146b650f0",
+      "size": 177,
+      "sha256": "91f6b148affe04afb046af439316bf70666bd671ae6415d4fba6fa0b7212df10",
+      "meaning": "UTF16 archive reader with byte length"
+    }
+  ],
+  "level_transfer": {
+    "state": 24,
+    "rpc": "SendEnterStateRequestToClient",
+    "arguments": [
+      "wide-string map name",
+      "wide-string translation|rotator|scale",
+      "int32 fade mode 1",
+      "wide-string optional media empty",
+      "vector camera rotation"
+    ],
+    "wrapper_encoding": "current build empty array uint16 + int32 read-index",
+    "confirmation": "owned state exit plus valid destination movement; either arrival order; saved atomically with last teleport",
+    "evidence": "Lacrimosa functional reference plus current-build state enum, parameter schemas, VarList serializer and owned state lifecycle; visual semantics require client acceptance"
+  },
+  "unresolved": [
+    "No current DT_TeleportPoint with verified gameplay destinations is present; fixed icon coordinates are display-only.",
+    "Cross-persistent-map travel is unsupported.",
+    "Real-client map rendering and LevelTransfer visual acceptance remain untested."
+  ],
+  "acceptance": {
+    "implementation": "map records, authenticated TCP delivery and same-world native transfer implemented; real teleport destination data incomplete",
+    "automatic": "8 C# map groups and complete C# regression; 66 Python tests; 6 map integration and 2 actual-resource smoke checks; 18 base, 13 current, 11 coordinate teleport, 19 movement and 9 position checks passed",
+    "native": "6 saved native decoder regions rechecked",
+    "rust": "re-exported primitive and 22 snapshots match, two unordered unlock arrays matched by elements",
+    "client": "not_run"
+  },
+  "resource_import": {
+    "source": "G:/EbonCore-Dumper/out/reflection/injected_20261121_212921_27912/resources/res_1",
+    "status": "complete_with_unresolved",
+    "objects": [
+      {
+        "object": "/Game/DataTable/MiniMap/DT_MiniMapFogBlock.DT_MiniMapFogBlock",
+        "file": "data/DataTable/MiniMap/DT_MiniMapFogBlock.jsonl",
+        "records": 16,
+        "sha256": "09499517aae7e6623046126b1b9012869512bb5c5dd592e9cc902f35ff29282d"
+      },
+      {
+        "object": "/Game/DataTable/MiniMap/DT_MiniMapFixedIcons.DT_MiniMapFixedIcons",
+        "file": "data/DataTable/MiniMap/DT_MiniMapFixedIcons.jsonl",
+        "records": 612,
+        "sha256": "5c79b80e5b09938b7fa17113222fd153c8dcfc4d592657a4ab14ce494cc0343c"
+      }
+    ]
+  },
+  "defaults": {
+    "UnlockAllMapRecords": true,
+    "persistence": "version 1 mapRecords:<map id> in existing feature JSON; no SQL schema change",
+    "temporary_database_disabled": "no authenticated TCP identity bridge; existing UDP sandbox behavior retained"
+  },
+  "rpc_parameters": {
+    "ServerMapIconTransfer": [
+      {
+        "name": "TeleportID",
+        "kind": "StrProperty",
+        "offset": 0
+      },
+      {
+        "name": "InIconTransferFunc",
+        "kind": "ByteProperty",
+        "offset": 16,
+        "enum": "EMapIconTransferFunc",
+        "supported": 0
+      }
+    ],
+    "ServerActivateTeleport": [
+      {
+        "name": "TeleportID",
+        "kind": "NameProperty",
+        "offset": 0
+      }
+    ]
+  }
+}

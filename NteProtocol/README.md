@@ -1,0 +1,62 @@
+# NteProtocol：异环协议
+
+这是异环 C# 服务端实际使用的协议层，生成程序集 `MintServerNteProtocol.dll`，仅依赖 .NET 10。
+
+本工程包含异环实际使用的 Unreal 位流 / 复制 / RPC 协议，以及 GameSDK 的 FlatBuffers 定义和编码。
+
+| 位置 | 内容 |
+| --- | --- |
+| `Schemas/GameSdk.fbs` | 原参考项目的 GameSDK FlatBuffers schema，保留字段、类型、顺序与默认值 |
+| `GameSdk/GameSdkMessageId.cs` | 参考 GameSDK 消息编号 |
+| `Unreal/ControlMessageId.cs` | Unreal 控制通道消息编号 |
+| `MintServerProtocol.cs` | 当前客户端发布版本 `1.5.14` 与网络校验值 `1039291632` |
+| `MintServerProtocolProfile.cs` | `1.5.14` 的 `current` / `native-current` 模式选择与旧版（`1.3.10`、`1.5.6`、`1.5.13`）显式拒绝 |
+| `MintServer1514.Generated.cs` | 从 `1.5.14` SDK 与同构建运行映射交叉验证生成的 `Client1514`、`CurrentClient` 与 `NativeClient`（82 RPC / 192 字段 / 17 上界） |
+| `Wire/BitStream.cs` | Unreal 位流、FString / FName、向量与旋转编码 |
+| `Wire/Bunch.cs` | Unreal 通道 Bunch |
+| `Wire/NetworkGuid.cs` | 网络 GUID 与导出链编码 |
+| `Wire/PacketNotify.cs` | 包序号和 ACK 历史 |
+| `Wire/FlatTable.cs` | GameSDK FlatBuffers 表编码与有边界检查的读取 |
+
+`GameServer` 和 `WebServer` 显式引用本工程；配置与控制台日志保留在 `Common`。角色复制布局与可变属性仍在 `GameServer/Game/MintServer/State`，由 `tools/generate_mintserver_layouts.py` 对照参考源码生成。
+
+SDK 复杂响应构造仍在 `WebServer/MintServer/GameSdkPackets.cs`。消息编号的声明范围与实际实现范围不同，不能据此把尚未处理的消息宣称为已实现。
+
+`Schemas/GameSdk.fbs` 随构建 / 发布复制为 `Protocols/GameSdk.fbs`，用于对照和开发；运行时使用本工程的 C# 编码实现，不依赖 flatc 或 Rust。校验当前协议来源：
+
+```powershell
+python tools/verify_mintserver_protocols.py
+```
+
+1.5.6（`64ed3cae...`）与 1.5.13（`c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3`）运行时启动入口已随本次升级一并淘汰，两版生成结果仅保留在 `tests/MintServer.Tests/Historical*.Generated.cs` 中供离线回归对照，并通过以下命令核对历史生成器一致性：
+
+```powershell
+python tools/generate_nte_profile.py --check
+```
+
+各 profile 记录各自的发布版本 `ClientVersion`。UDP 使用 `NetworkVersion`，现有 GameSDK 使用 `20200704` 协议通知标识。固定 1.3.10、1.5.6 与 1.5.13 历史数据仅用于离线字节与协议回归对照。
+
+### 1.5.14 协议证据与进服试测
+
+2026-12-12 核对的构建为 `8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`，`NetworkVersion = 1039291632`。本机 `G:\EbonCore-Dumper\out\sdk\CppSDK` 的类型来自 `injected_20261212_164351_23304/sdk_snapshot_1`，网络映射来自同构建 `injected_20261206_005055_30360`。后者有 60 个类缓存，两个来源共有的 21 个复制布局一致。SDK 标记为 `observed_partial`，1497 个 RPC 中仍有 293 个没有观测到运行时索引。服务端当前需要的 **82 个 RPC、17 个布局上界和 192 个字段**已绑定。详见 [SDK 证据](../docs/protocol-update/2026-12-05/sdk-network-evidence.json)。
+
+在仓库根目录运行以下检查。第二行需要本机两份原始快照和 SDK。入口回环使用临时账号、临时 SQLite 和独立端口。
+
+```powershell
+python tools/generate_nte_1514_profile.py --check
+python tools/generate_nte_1514_profile.py --check --dumper-out G:\EbonCore-Dumper\out
+python tools/verify_entry_1514.py
+.\Program\bin\Debug\net10.0\MintServer.exe --check-profile 1.5.14
+```
+
+`verify_entry_1514.py` 检查本地登录、GameSDK 1120/1106/1117/1649、UDP Join、PlayerState、薄荷的八个能力元素、角色接管、库存登记与重载（3、43）、首次移动和薄荷 → 曳尔沐 → 薄荷。角色与武器通道根据本次连接的 archetype 导出识别。1.5.14 现有代码对未独立观测的子类使用薄荷模板，曳尔沐的回环不证明她的独立布局。旧版本只向会话显示有复制布局的队员，保留其余角色的库存和已保存的编队槽。
+
+`--check-profile` 与 `--check-profile 1.5.14` 均已解除启动阻断，当前预期退出码为 **0**。服务端默认发布版本已升级至 **1.5.14**（`MintServerProtocol.ClientVersion = "1.5.14"`）；`1.3.10`、`1.5.6` 与 `1.5.13` 启动入口已按淘汰策略拒绝，历史协议绑定仅保留于 `tests/MintServer.Tests/Historical*.Generated.cs` 供离线单测对照。
+
+当前依据包括：`NetworkVersion = 1039291632` 双读校验、82 RPC / 192 字段 / 17 上界全部对齐、同构建 `2026-12-12` `network_code_evidence.json`（含 `BP_PlayerStateBase_C` `+0x490` 虚表函数块 `0x81f3c30` 与 `GameplayAbilitySpecContainer::NetDeltaSerialize` 块 `0x5010610`），以及 2026-12-13 实机 `HTGame.exe` 进门验证（已验证登录、GameSDK 与进门进入大世界）。`sdk-network-evidence.json` 中的 `packet_verified` 仍诚实保留 `false`：抽卡、养成、传送、邮件与角色切换等完整玩法逐包抓包审查，以及 `DT_Character` 超出薄荷回退模板外的独立子类布局，仍待后续实机抓包补齐。
+
+#### 验收记录
+
+[生成器](../tools/generate_nte_1514_profile.py) 首先核对 `sdk-network-evidence.json` 中的 `entry_verification`（绑定同构建 `network_code_evidence.json` 的 `BP_PlayerStateBase_C` `+0x490`、`GameplayAbilitySpecContainer::NetDeltaSerialize` 可执行块与实机进门确认记录），通过后即解除常规启动门禁（`CanStart = true`）。此外支持从同目录读取可选的 `entry-acceptance.json` 和 `custom-wire-evidence.json` 完整实机逐包审核报告：前者记录原版客户端全玩法观测，后者记录原生线格式审核；在未补充这两份完整抓包报告前，`packet_verified` 仍诚实保留为 `false`。`exporter_packet_verified` 保留 SDK 自身声明，`packet_verified` 取决于独立的完整逐包验收。生成器检查报告一致性和来源绑定，原始材料仍需人工审核。
+
+两个报告共用 `release`、`module_sha256`、`network_version`、`projection_sha256`、`evidence_kind` 和 `checks`。`projection_sha256` 由上面的 `--check` 输出，覆盖来源指纹、比对结果及协议绑定。`REVIEW_FILES` 中列有各报告的必需检查名和来源类别。每项的 `file` 必须是 `review/` 下的相对路径，`sha256` 是对应脱敏 JSON 的文件哈希。每份 JSON 包含构建、协议投影指纹、来源类别、检查名 `check`、审核结果 `result` 和具体观测 `observations`。入口报告需覆盖实包映射、八个能力元素、两种库存通知、GameSDK 消息及玩法验收。线格式报告还需核对 `inventory_property_counts`。本地回环日志只用于排查服务端，不能作为实机报告。

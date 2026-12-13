@@ -1,0 +1,82 @@
+# Build and IDE output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+
+# External game resources (hosted separately at https://github.com/JasmineLeaves/NTE-Resources)
+/Resources/
+
+# Local runtime config, data, and secrets
+/Config/
+/PlayerData/
+Log/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+certificate.*
+Config.local.json
+appsettings.*.local.json
+.env
+.env.*
+/Config.json
+
+# Local captures, patches, and temporary outputs
+*.bin
+__pycache__/
+*.py[cod]
+.local/
+/Lacrimosa/
+/MintServer-Patch/
+/client/
+/.github/
+*.bak
+
+# OS and local editor state
+Thumbs.db
+.DS_Store
+desktop.ini
+.workbuddy/
+.gemini/
+
+# Build artifacts and analysis files
+target/
+dist/
+*.i64
+*.idb
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+*.pdb
+*.dll
+!/Patch/**/*.dll
+*.exe
+*.zip
+*.7z
+
+# Machine-specific assistant instructions
+/AGENT.md
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/GEMINI.MD

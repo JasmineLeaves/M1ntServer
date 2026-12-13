@@ -1,0 +1,66 @@
+meta:
+  target_client_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+  launcher_sha256: af1c6d0dff6b466e9ed0e1e1565dc26f72c4a1149151a53e749832226ab4fb1f
+  evidence: static_code_sdk_qt_metadata_and_public_routing_resources
+  client_acceptance: not_run
+  account_mode: local_only
+http:
+  encoding: application/x-www-form-urlencoded
+  passport_domain: passport.wanmei.com
+  sdk_fallback_domains: [user.laohu.com, user.wanmei.com, sapi.laohu.com]
+  configured_domains_take_precedence: true
+  request_signature:
+    observed: md5_lower_hex_of_sorted_map_values_then_caller_key
+    local_policy: opaque_compatibility_field_not_used_for_local_identity_authentication
+  password:
+    ui_source: password.text_without_pre_hash
+    encoding: utf8_then_rsa_pkcs1_v1_5_then_standard_base64
+    public_key: spki_base64_body_wrapped_by_client_as_public_key_pem
+  endpoints:
+    /sso/api/getLoginData:
+      method: POST
+      request: {username: string, service: passport, timestamp: string, sign: string}
+      success: {code: 0, message: string, result: {publicKey: string}}
+    /sso/api/login:
+      method: POST
+      request: {username: string, service: passport, password: string, timestamp: string, clientId: string, sign: string}
+      optional_request: [randimg, isAICap]
+      success: {code: 0, message: string, result: {userId: json_number_converted_to_int64, authCode: string}}
+    /openApi/third/pwNativeLogin:
+      method: POST
+      identity_fields: {thirdId: string, code: string}
+      success: {code: 0, message: string, result: {userId: json_number_converted_to_int64, token: string}}
+      unsupported_success_variants: [ticket, thirdLoginTicket]
+sdk:
+  transport: tcp_flatbuffers
+  version_message: 1120
+  login_message: 1106
+  travel_message: 1117
+  current_login_slots: 18
+  local_identity_slots: {1: user_id_string, 2: token_string, 3: login_type_int32_2}
+  local_policy: reject_unauthenticated_user_or_token_without_fabricating_error_packets
+server_list:
+  shape: json_array
+  routing_fields: {IP: string, Port: number}
+  projected_fields: [IP, Port, SessionName]
+  metadata_policy: preserve_selected_native_source_record_no_invented_id_gateway_or_version_fields
+  client_config_paths:
+    - https://yhcdn1.wmupd.com/clientRes/CCB1-ServerList/serverlist_hhtest.json
+    - https://yhcdn2.wmupd.com/clientRes/CCB1-ServerList/serverlist_hhtest.json
+transport:
+  native_profile: native-64ed3cae0b5f
+  own_server_compatibility_network_version: 1039291632
+  value_source: verified_client_initialized_cache_double_read
+  official_server_network_version: unresolved
+  real_client_packet_roundtrip: not_run
+  proxy_source: process_environment_http_proxy_https_proxy_all_proxy_no_proxy
+verification:
+  implemented: local_password_sso_and_normal_token_exchange_then_native_sdk_login
+  command_line: independent_http_tcp_udp_decoder_and_lifecycle
+  client: not_run
+unresolved:
+  - Runtime proxy adoption and any configured domains overriding the static fallback table.
+  - Full launcher startup and SDK initialization; public initialization remains upstream.
+  - Unsupported registration, SMS, QR, real-name, ticket and refresh flows.
+  - Real client acceptance of native authentication, Travel and game entry.
+  - UDP session identity tickets, player persistence and full shared-world gameplay are not added.

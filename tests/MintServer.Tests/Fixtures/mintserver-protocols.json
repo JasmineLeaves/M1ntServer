@@ -1,0 +1,26 @@
+{
+  "sdk_tables": {
+    "ServerVersionCmd": "\n\tserver_version: string;\n\tclient_wan_ip: string;\n\tclient_wan_port: int;\n\theart_type: ubyte;\n\theart_client_interval: uint;\n\tcheck_server_interval: uint;\n\tserver_id: int;\n\tserver_time_utc: ulong;\n\tserver_time: ulong;\n",
+    "ClientLoginReq": "\n\tclient_version: string;\n\tusername: string;\n\tpassword: string;\n\tauth_type: int;\n\tunk_empty_string: string;\n\tgame_id: string;\n\tunk_empty_string_3: string;\n\tunk_related_to_uid: string;\n\tunk_empty_string_5: string;\n\tclient_wan_ip: string;\n\tunk_hex: string;\n\tunk_hex_2: string;\n\tunk_empty_string_8: string;\n\tos_version: string;\n",
+    "ClientTravelCmd": "\n\tunk_131644: ulong;\n\tplayer_uid: string;\n\tunk_empty_string: string;\n\tsave_info: string;\n\tserver_addr: string;\n\tunk_empty_string_2: string;\n\tunk_empty_string_3: string;\n\tplayer_role_id: ulong;\n\tplayer_character_bp: string;\n\tcompressed_data_blob: [ubyte];\n\tunk_322: int;\n\tunk_1: int;\n\tclear_previous_state: bool = true;\n\tunk_cdcdcdcd: uint;\n",
+    "ClientKeepAliveCmd": "\n    unk_1: uint;\n"
+  },
+  "sdk_ids": {
+    "GatewayClientLoginReq": 1106,
+    "GatewayClientLoginRes": 1107,
+    "GatewayClientTravelCmd": 1117,
+    "GatewayServerVersionCmd": 1120,
+    "GatewayClientKeepAliveCmd": 1121,
+    "GatewayServerKeepAliveCmd": 1122,
+    "GameDataFirstSync": 1652
+  },
+  "control_ids": {
+    "hello": 0,
+    "welcome": 1,
+    "challenge": 3,
+    "netspeed": 4,
+    "login": 5,
+    "join": 9
+  },
+  "network_version": 2566650454
+}

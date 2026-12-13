@@ -1,0 +1,273 @@
+{
+  "format": "mintserver-combat-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "rpcs": [
+    {
+      "path": "/Script/GameplayAbilities.AbilitySystemComponent.ServerAbilityRPCBatch",
+      "name": "ServerAbilityRPCBatch",
+      "layout": "AbilitySystemComponent",
+      "index": 35,
+      "server": true
+    },
+    {
+      "path": "/Script/GameplayAbilities.AbilitySystemComponent.ServerTryActivateAbilityWithEventData",
+      "name": "ServerTryActivateAbilityWithEventData",
+      "layout": "AbilitySystemComponent",
+      "index": 50,
+      "server": true
+    },
+    {
+      "path": "/Script/HTGame.HTPlayerCharacter.ServerChangeCharacter",
+      "name": "ServerChangeCharacter",
+      "layout": "HTPlayerCharacter",
+      "index": 188,
+      "server": true
+    },
+    {
+      "path": "/Script/HTGame.HTPlayerController.ClientChangeCharacter",
+      "name": "ClientChangeCharacter",
+      "layout": "PlayerControllerBase",
+      "index": 119,
+      "server": false
+    },
+    {
+      "path": "/Script/HTGame.HTAbilitySystemComponent.ServerReceiveGameplayEventToActor",
+      "name": "ServerReceiveGameplayEventToActor",
+      "layout": "AbilitySystemComponent",
+      "index": 81,
+      "server": true
+    }
+  ],
+  "evidence": [
+    "Current numeric InputID from Resources/data player runtime GrantedAbilities (0 melee,1 evade,2 skill,3 ultimate,255 passive).",
+    "Saved SDK FServerAbilityRPCBatch fields and native ServerAbilityRPCBatch wrapper.",
+    "ServerChangeCharacter native wrapper receives FHTItemNetID(slot,serial) and FName.",
+    "GameplayEffect definitions from current resource bodies: duration, stack policies, modifiers, tags."
+  ],
+  "unresolved": [
+    "SkillCostDataTable rows are absent. Native charge/dodge cost accessors read this table, not a fixed amount.",
+    "CoolDwonCurveTable and DT_MintEffectFigure contain metadata only, with no curve row values.",
+    "DamageExecutionCalculation native formula and hit/effect context decoding still require implementation; no guessed multipliers are used.",
+    "Elyms has only DT_Character inventory entry, no captured actor GrantedAbilities or verified replication layout.",
+    "Compressed gameplay tag dictionary, nonempty target data, custom effect contexts, full projectile/hit validation and complete client buff replication remain unsupported.",
+    "Real client input/animation/damage validation was not performed."
+  ],
+  "acceptance": {
+    "implementation": "partial: batch/mapped-guid/switch path plus data-driven combat engine",
+    "automatic": "pending_final_checks",
+    "real_client": "not_run"
+  },
+  "hidden_fields": [
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C",
+      "source": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\runtime_mapping.json",
+      "source_sha256": "54bd89d58db91e683a5e9fe2ed0c0823ebc198d1d525d8660064d951bbcb07df",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efeeb720",
+        "record_bytes": "802e961d01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Female051_Player.Weapon_Female051_Player_C",
+      "source": ".local\\current-client-adaptation\\replication\\latest_runtime_mapping.json",
+      "source_sha256": "18fb84996d8f9125be919c488f47ce908b0e0cccf3d03a17b63028342c51e61d",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0xb5e5bf4e0",
+        "record_bytes": "80f34c1e01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C",
+      "source": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\runtime_mapping.json",
+      "source_sha256": "54bd89d58db91e683a5e9fe2ed0c0823ebc198d1d525d8660064d951bbcb07df",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efeea4e0",
+        "record_bytes": "802e961d01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Player_Adler.Weapon_Player_Adler_C",
+      "source": ".local\\current-client-adaptation\\replication\\latest_runtime_mapping.json",
+      "source_sha256": "18fb84996d8f9125be919c488f47ce908b0e0cccf3d03a17b63028342c51e61d",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0xb5e5b4c20",
+        "record_bytes": "80f34c1e01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C",
+      "source": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\runtime_mapping.json",
+      "source_sha256": "54bd89d58db91e683a5e9fe2ed0c0823ebc198d1d525d8660064d951bbcb07df",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efee92a0",
+        "record_bytes": "802e961d01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C",
+      "source": ".local\\current-client-adaptation\\replication\\latest_runtime_mapping.json",
+      "source_sha256": "18fb84996d8f9125be919c488f47ce908b0e0cccf3d03a17b63028342c51e61d",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0xb5e5b8460",
+        "record_bytes": "80f34c1e01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C",
+      "source": "G:\\EbonCore-Dumper\\out\\reflection\\network_layouts_20261115_004927\\network_snapshot_1\\runtime_mapping.json",
+      "source_sha256": "54bd89d58db91e683a5e9fe2ed0c0823ebc198d1d525d8660064d951bbcb07df",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0x2efee2520",
+        "record_bytes": "802e961d01000000000001006000000000000000020001000000000003010000"
+      }
+    },
+    {
+      "layout": "WeaponBase@/Game/sequence_pack/SkillsAnimation_Live/haniel/Weapon_Player_Haniel_2.Weapon_Player_Haniel_2_C",
+      "source": ".local\\current-client-adaptation\\replication\\latest_runtime_mapping.json",
+      "source_sha256": "18fb84996d8f9125be919c488f47ce908b0e0cccf3d03a17b63028342c51e61d",
+      "command": {
+        "path": "/Script/Engine.Actor.bHidden",
+        "parent_path": "/Script/Engine.Actor.bHidden",
+        "cmd_index": 1,
+        "relative_handle": 2,
+        "parent_index": 1,
+        "offset": 96,
+        "type": 3,
+        "end_cmd": 0,
+        "scope_cmd_index": -1,
+        "checksum": 0,
+        "record_address": "0xb5e5b5760",
+        "record_bytes": "80f34c1e01000000000001006000000000000000020001000000000003010000"
+      }
+    }
+  ],
+  "wire": {
+    "ServerAbilityRPCBatch": "RPC struct presence; uint32 handle; PredictionKey; TargetData uint8 UniqueId + uint8 Count (only count=0 implemented); InputPressed bit; Ended bit; Started excluded by CPF_RepSkip.",
+    "ServerChangeCharacter": "RPC presence+struct uint32 Slot,uint32 Serial; RPC presence+FName CharacterID.",
+    "ServerReceiveGameplayEventToActor": "RPC tag + event payload + montage context + prediction key + timestamp. Only non-compressed tag names, empty context/target-data are accepted. Effect selection comes from server asset map; client magnitude is not damage.",
+    "MappedGuids": "Retained bunch framing; consume uint16 dependency count and packed known GUIDs before decoding actor RPC content."
+  },
+  "native_functions": [
+    {
+      "va": "0x145069850",
+      "source": ".local/combat-20261121/disasm-145069850.txt",
+      "sha256": "ac28f259039c939f4078b9d83c3a0983518eb9a66e2a10feb725c486fdd0ce35"
+    },
+    {
+      "va": "0x1450d4610",
+      "source": ".local/combat-20261121/disasm-1450d4610.txt",
+      "sha256": "2da507ae6d9e5ec25e569d77cefb2455c30734b1e1fac1241b50595401debaa7"
+    },
+    {
+      "va": "0x14809fa20",
+      "source": ".local/combat-20261121/disasm-14809fa20.txt",
+      "sha256": "25dc82121c7e3ad26518db2743b330eaf1caafc4f0a68ea92f6d47d44c851f71"
+    },
+    {
+      "va": "0x1478061e0",
+      "source": ".local/combat-20261121/disasm-1478061e0.txt",
+      "sha256": "09f1df9181d69ebfb8073689878a5c5684f51d374f69ff03ba2d84169d9bbb67"
+    },
+    {
+      "va": "0x1478023a0",
+      "source": ".local/combat-20261121/disasm-1478023a0.txt",
+      "sha256": "b01f0ae5267fa0a3f7257db1f37d99accde55c1d0eff16cada23c19cfb36c822"
+    },
+    {
+      "va": "0x147806c30",
+      "source": ".local/combat-20261121/disasm-147806c30.txt",
+      "sha256": "72e2da16eba48c978d08bc1187a51fd7f3b402bdf317e57819f3e3bfde9f985a"
+    },
+    {
+      "va": "0x147802d40",
+      "source": ".local/combat-20261121/disasm-147802d40.txt",
+      "sha256": "688eb88793d65af96d20961b512ae75eb567fe1076e740eaad3dfb73770de8b0"
+    },
+    {
+      "va": "0x149ae0180",
+      "source": ".local/combat-20261121/disasm-149ae0180.txt",
+      "sha256": "ff85726e7a4d401c911fdb8d4333200da2dca6bc2630413a60782cecc9752a41"
+    },
+    {
+      "va": "0x149ae0490",
+      "source": ".local/combat-20261121/disasm-149ae0490.txt",
+      "sha256": "0c0e08a6545b644484f001592ee1d7208b0f18843b7c3172e8aaaca4d6fcd27b"
+    },
+    {
+      "va": "0x1478c36a0",
+      "source": ".local/combat-20261121/disasm-1478c36a0.txt",
+      "sha256": "0086a1d29ba00ed034f73c269ac2bcd1d8b3fb6c33979e3de194d2fe179e5337"
+    }
+  ]
+}

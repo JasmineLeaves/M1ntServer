@@ -1,0 +1,901 @@
+{
+  "format": "nte-runtime-profile-migration-v1",
+  "source_build": {
+    "module": "HTGame.exe",
+    "sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec"
+  },
+  "network_header_sha256": "824170867cc2b4280c5206918a4f60b1ee2608d32a07055155136f146e4954e8",
+  "runtime_mapping_sha256": "f8236dcfaf2fcc129b3bc0ac65693e6f28809775959d88496aaace6c21dcadaf",
+  "baseline_layout_sha256": "6d355138d545c66b0b33393b3fb30a7a5ddb889d4345ca6d1720240c82d4ba0c",
+  "reviewed_rpc_bindings": [
+    {
+      "layout": "HTPlayerCharacter",
+      "path": "/Script/Engine.Character.ServerMovePacked",
+      "reference_index": 42,
+      "observed_index": 42,
+      "direction": "server",
+      "changed": false
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "path": "/Script/Engine.PlayerController.ClientRestart",
+      "reference_index": 42,
+      "observed_index": 42,
+      "direction": "client",
+      "changed": false
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "path": "/Script/Engine.PlayerController.ClientRetryClientRestart",
+      "reference_index": 43,
+      "observed_index": 43,
+      "direction": "client",
+      "changed": false
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "path": "/Script/Engine.PlayerController.ClientSetHUD",
+      "reference_index": 50,
+      "observed_index": 50,
+      "direction": "client",
+      "changed": false
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "path": "/Script/Engine.PlayerController.ServerAcknowledgePossession",
+      "reference_index": 69,
+      "observed_index": 69,
+      "direction": "server",
+      "changed": false
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "path": "/Script/HTGame.HTPlayerController.ServerRequestActorItems",
+      "reference_index": 197,
+      "observed_index": 208,
+      "direction": "server",
+      "changed": true
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "path": "/Script/HTGame.HTPlayerController.ServerSetLockDirectionType",
+      "reference_index": 203,
+      "observed_index": 214,
+      "direction": "server",
+      "changed": true
+    },
+    {
+      "layout": "InventoryComponent",
+      "path": "/Script/HTGame.HTInventoryComponent.Client_SetCharacterItems",
+      "reference_index": 6,
+      "observed_index": 6,
+      "direction": "client",
+      "changed": false
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.ClientDataLayerRPC",
+      "reference_index": 262,
+      "observed_index": 265,
+      "direction": "client",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.ClientReliableQuestInfo",
+      "reference_index": 368,
+      "observed_index": 382,
+      "direction": "client",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.ClientReliableSubmittedQuest",
+      "reference_index": 369,
+      "observed_index": 383,
+      "direction": "client",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.Client_HeartbeatResponse",
+      "reference_index": 167,
+      "observed_index": 166,
+      "direction": "client",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.Client_InitialRPCsFinished",
+      "reference_index": 168,
+      "observed_index": 167,
+      "direction": "client",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.SendReplicatedObjectPropertyArrayToClient",
+      "reference_index": 470,
+      "observed_index": 486,
+      "direction": "client",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.Server_Heartbeat",
+      "reference_index": 479,
+      "observed_index": 497,
+      "direction": "server",
+      "changed": true
+    },
+    {
+      "layout": "PlayerState",
+      "path": "/Script/HTGame.HTPlayerState.ServerPlayerRename",
+      "reference_index": 676,
+      "observed_index": 711,
+      "direction": "server",
+      "changed": true
+    }
+  ],
+  "layout_candidates": [
+    {
+      "layout": "InventoryComponent",
+      "observed_class": "/Script/HTGame.HTInventoryComponent",
+      "reference_maximum_index": 12,
+      "fields": [],
+      "complete_for_selected_fields": true
+    },
+    {
+      "layout": "HTAttributeSet",
+      "observed_class": "/Script/HTGame.GameplayAttributeSet",
+      "reference_maximum_index": 1,
+      "fields": [
+        {
+          "field": "hp_max_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.HPMaxBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 1,
+          "observed_handle": 1,
+          "cmd_index": 0,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "hp_max_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.HPMaxBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 2,
+          "observed_handle": 2,
+          "cmd_index": 1,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "atk_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.AtkBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 17,
+          "observed_handle": 21,
+          "cmd_index": 20,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "atk_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.AtkBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 18,
+          "observed_handle": 22,
+          "cmd_index": 21,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "crit_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.CritBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 19,
+          "observed_handle": 25,
+          "cmd_index": 24,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "crit_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.CritBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 20,
+          "observed_handle": 26,
+          "cmd_index": 25,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "crit_damage_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.CritDamageBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 27,
+          "observed_handle": 33,
+          "cmd_index": 32,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "crit_damage_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.CritDamageBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 28,
+          "observed_handle": 34,
+          "cmd_index": 33,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "charge_get_efficiency_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.ChargeGetEfficiencyBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 31,
+          "observed_handle": 37,
+          "cmd_index": 36,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "charge_get_efficiency_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.ChargeGetEfficiencyBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 32,
+          "observed_handle": 38,
+          "cmd_index": 37,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "charge_max_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.ChargeMax",
+          "scope_cmd_index": -1,
+          "reference_handle": 35,
+          "observed_handle": 41,
+          "cmd_index": 40,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "charge_max_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.ChargeMax",
+          "scope_cmd_index": -1,
+          "reference_handle": 36,
+          "observed_handle": 42,
+          "cmd_index": 41,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "def_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.DefBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 93,
+          "observed_handle": 99,
+          "cmd_index": 98,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "def_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.DefBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 94,
+          "observed_handle": 100,
+          "cmd_index": 99,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "unbal_accrue_efficiency_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.UnbalAccrueEfficiencyBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 167,
+          "observed_handle": 173,
+          "cmd_index": 172,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "unbal_accrue_efficiency_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.UnbalAccrueEfficiencyBase",
+          "scope_cmd_index": -1,
+          "reference_handle": 168,
+          "observed_handle": 174,
+          "cmd_index": 173,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "unbal_reduce_natur_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.UnbalReduceNatur",
+          "scope_cmd_index": -1,
+          "reference_handle": 177,
+          "observed_handle": 183,
+          "cmd_index": 182,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "unbal_reduce_natur_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.UnbalReduceNatur",
+          "scope_cmd_index": -1,
+          "reference_handle": 178,
+          "observed_handle": 184,
+          "cmd_index": 183,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "tenacity_recover_speed_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.TenacityRecoverSpeed",
+          "scope_cmd_index": -1,
+          "reference_handle": 187,
+          "observed_handle": 193,
+          "cmd_index": 192,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "tenacity_recover_speed_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.TenacityRecoverSpeed",
+          "scope_cmd_index": -1,
+          "reference_handle": 188,
+          "observed_handle": 194,
+          "cmd_index": 193,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "tenacity_reset_time_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.TenacityResetTime",
+          "scope_cmd_index": -1,
+          "reference_handle": 189,
+          "observed_handle": 195,
+          "cmd_index": 194,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "tenacity_reset_time_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.TenacityResetTime",
+          "scope_cmd_index": -1,
+          "reference_handle": 190,
+          "observed_handle": 196,
+          "cmd_index": 195,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "satiety_max_cur",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.CurrentValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.SatietyMax",
+          "scope_cmd_index": -1,
+          "reference_handle": 193,
+          "observed_handle": 200,
+          "cmd_index": 199,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "satiety_max_base",
+          "reference_kind": "PropertyF32",
+          "path": "/Script/GameplayAbilities.GameplayAttributeData.BaseValue",
+          "parent_path": "/Script/HTGame.GameplayAttributeSet.SatietyMax",
+          "scope_cmd_index": -1,
+          "reference_handle": 194,
+          "observed_handle": 199,
+          "cmd_index": 198,
+          "changed": true,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        }
+      ],
+      "complete_for_selected_fields": true
+    },
+    {
+      "layout": "PlayerControllerBase",
+      "observed_class": "/Game/Blueprints/Share/Character/Player/BP_PlayerControllerBase.BP_PlayerControllerBase_C",
+      "reference_maximum_index": 211,
+      "fields": [
+        {
+          "field": "remote_role",
+          "reference_kind": "PropertyNetRole",
+          "path": "/Script/Engine.Actor.RemoteRole",
+          "parent_path": "/Script/Engine.Actor.RemoteRole",
+          "scope_cmd_index": -1,
+          "reference_handle": 5,
+          "observed_handle": 5,
+          "cmd_index": 4,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "role",
+          "reference_kind": "PropertyNetRole",
+          "path": "/Script/Engine.Actor.Role",
+          "parent_path": "/Script/Engine.Actor.Role",
+          "scope_cmd_index": -1,
+          "reference_handle": 14,
+          "observed_handle": 14,
+          "cmd_index": 13,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "player_state",
+          "reference_kind": "PropertyObject",
+          "path": "/Script/Engine.Controller.PlayerState",
+          "parent_path": "/Script/Engine.Controller.PlayerState",
+          "scope_cmd_index": -1,
+          "reference_handle": 17,
+          "observed_handle": 17,
+          "cmd_index": 16,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "pawn",
+          "reference_kind": "PropertyObject",
+          "path": "/Script/Engine.Controller.Pawn",
+          "parent_path": "/Script/Engine.Controller.Pawn",
+          "scope_cmd_index": -1,
+          "reference_handle": 18,
+          "observed_handle": 18,
+          "cmd_index": 17,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        },
+        {
+          "field": "spawn_location",
+          "reference_kind": "PropertyVector",
+          "path": "/Script/Engine.PlayerController.SpawnLocation",
+          "parent_path": "/Script/Engine.PlayerController.SpawnLocation",
+          "scope_cmd_index": -1,
+          "reference_handle": 20,
+          "observed_handle": 20,
+          "cmd_index": 19,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        }
+      ],
+      "complete_for_selected_fields": true
+    },
+    {
+      "layout": "GameExperienceComponent",
+      "observed_class": "/Script/HTGame.GameExperienceComponent",
+      "reference_maximum_index": 1,
+      "fields": [
+        {
+          "field": "current_game_experience",
+          "reference_kind": "PropertyObject",
+          "path": "/Script/HTGame.GameExperienceComponent.CurrentGameExperience",
+          "parent_path": "/Script/HTGame.GameExperienceComponent.CurrentGameExperience",
+          "scope_cmd_index": -1,
+          "reference_handle": 3,
+          "observed_handle": 3,
+          "cmd_index": 2,
+          "changed": false,
+          "encoding_review": "Required before activation; handle evidence alone does not define serialization."
+        }
+      ],
+      "complete_for_selected_fields": true
+    }
+  ],
+  "unmapped_reference_layouts": [
+    "GenericActor",
+    "GameplayDebugger",
+    "HTPlayerCharacter",
+    "AbilitySystemComponent",
+    "StateManagerComponent",
+    "GameplayAbilitySpec",
+    "PlayerState",
+    "UltraDynamicWeather",
+    "WeaponBase",
+    "WorldDataLayers",
+    "HTGameState"
+  ],
+  "observed_native_class_bounds": [
+    {
+      "class": "/Script/HTGame.HTPlayerController",
+      "fields_base": 94,
+      "own_field_count": 130,
+      "observed_last_field_index": 223,
+      "super_class": null,
+      "class_checksum": 2072666982
+    },
+    {
+      "class": "/Script/Engine.Controller",
+      "fields_base": 11,
+      "own_field_count": 4,
+      "observed_last_field_index": 14,
+      "super_class": "/Script/Engine.Actor",
+      "class_checksum": 2409637701
+    },
+    {
+      "class": "/Script/Engine.Actor",
+      "fields_base": 0,
+      "own_field_count": 11,
+      "observed_last_field_index": 10,
+      "super_class": null,
+      "class_checksum": 1472881684
+    },
+    {
+      "class": "/Script/Engine.PlayerController",
+      "fields_base": 15,
+      "own_field_count": 79,
+      "observed_last_field_index": 93,
+      "super_class": "/Script/Engine.Controller",
+      "class_checksum": 2837519159
+    },
+    {
+      "class": "/Script/Engine.PlayerState",
+      "fields_base": 11,
+      "own_field_count": 11,
+      "observed_last_field_index": 21,
+      "super_class": null,
+      "class_checksum": 3734127282
+    },
+    {
+      "class": "/Script/Engine.HUD",
+      "fields_base": 11,
+      "own_field_count": 3,
+      "observed_last_field_index": 13,
+      "super_class": "/Script/Engine.Actor",
+      "class_checksum": 1472881684
+    },
+    {
+      "class": "/Script/HTGame.HTPlayerState",
+      "fields_base": 28,
+      "own_field_count": 854,
+      "observed_last_field_index": 881,
+      "super_class": "/Script/HottaFramework.HottaPlayerState",
+      "class_checksum": 3297682268
+    },
+    {
+      "class": "/Script/HottaFramework.HottaPlayerState",
+      "fields_base": 22,
+      "own_field_count": 6,
+      "observed_last_field_index": 27,
+      "super_class": null,
+      "class_checksum": 3812094525
+    },
+    {
+      "class": "/Script/HTGame.HTCDManagerComponent",
+      "fields_base": 2,
+      "own_field_count": 2,
+      "observed_last_field_index": 3,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3400199742
+    },
+    {
+      "class": "/Script/HTGame.HTInventoryComponent",
+      "fields_base": 2,
+      "own_field_count": 10,
+      "observed_last_field_index": 11,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3635460905
+    },
+    {
+      "class": "/Script/Engine.ActorComponent",
+      "fields_base": 0,
+      "own_field_count": 2,
+      "observed_last_field_index": 1,
+      "super_class": null,
+      "class_checksum": 3400199742
+    },
+    {
+      "class": "/Script/HTGame.HTTimerClockComponent",
+      "fields_base": 2,
+      "own_field_count": 3,
+      "observed_last_field_index": 4,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3554122451
+    },
+    {
+      "class": "/Script/HTGame.HTSystematicComponent",
+      "fields_base": 2,
+      "own_field_count": 3,
+      "observed_last_field_index": 4,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3400199742
+    },
+    {
+      "class": "/Script/HTGame.HTShieldComponent",
+      "fields_base": 2,
+      "own_field_count": 6,
+      "observed_last_field_index": 7,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 2398926862
+    },
+    {
+      "class": "/Script/HTGame.HTVehicleComponent",
+      "fields_base": 2,
+      "own_field_count": 7,
+      "observed_last_field_index": 8,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 2253865196
+    },
+    {
+      "class": "/Script/HTGame.HTSystematicPlayerComponent",
+      "fields_base": 5,
+      "own_field_count": 1,
+      "observed_last_field_index": 5,
+      "super_class": "/Script/HTGame.HTSystematicComponent",
+      "class_checksum": 3400199742
+    },
+    {
+      "class": "/Script/HTGame.HTLogisticsComponent",
+      "fields_base": 2,
+      "own_field_count": 39,
+      "observed_last_field_index": 40,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3400199742
+    },
+    {
+      "class": "/Script/HTGame.HTPlayerGameplayExampleModule",
+      "fields_base": 0,
+      "own_field_count": 1,
+      "observed_last_field_index": 0,
+      "super_class": null,
+      "class_checksum": 486047250
+    },
+    {
+      "class": "/Script/HTGame.HTGuitarGamePlayComponent",
+      "fields_base": 2,
+      "own_field_count": 16,
+      "observed_last_field_index": 17,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3400199742
+    },
+    {
+      "class": "/Script/HTGame.HTGameState",
+      "fields_base": 18,
+      "own_field_count": 20,
+      "observed_last_field_index": 37,
+      "super_class": null,
+      "class_checksum": 794880163
+    },
+    {
+      "class": "/Script/Engine.GameState",
+      "fields_base": 16,
+      "own_field_count": 2,
+      "observed_last_field_index": 17,
+      "super_class": "/Script/Engine.GameStateBase",
+      "class_checksum": 2022205588
+    },
+    {
+      "class": "/Script/Engine.GameStateBase",
+      "fields_base": 11,
+      "own_field_count": 5,
+      "observed_last_field_index": 15,
+      "super_class": null,
+      "class_checksum": 2773230623
+    },
+    {
+      "class": "/Script/Engine.Pawn",
+      "fields_base": 11,
+      "own_field_count": 4,
+      "observed_last_field_index": 14,
+      "super_class": "/Script/Engine.Actor",
+      "class_checksum": 2692435528
+    },
+    {
+      "class": "/Script/Engine.WorldDataLayers",
+      "fields_base": 11,
+      "own_field_count": 5,
+      "observed_last_field_index": 15,
+      "super_class": null,
+      "class_checksum": 2165128076
+    },
+    {
+      "class": "/Script/HTGame.HTPlayerCharacter",
+      "fields_base": 86,
+      "own_field_count": 127,
+      "observed_last_field_index": 212,
+      "super_class": "/Script/HTGame.HTAbilityCharacter",
+      "class_checksum": 488028667
+    },
+    {
+      "class": "/Script/HTGame.HTAbilityCharacter",
+      "fields_base": 56,
+      "own_field_count": 30,
+      "observed_last_field_index": 85,
+      "super_class": "/Script/HTGame.HTCharacter",
+      "class_checksum": 2257519809
+    },
+    {
+      "class": "/Script/HTGame.HTCharacter",
+      "fields_base": 43,
+      "own_field_count": 13,
+      "observed_last_field_index": 55,
+      "super_class": null,
+      "class_checksum": 1629257863
+    },
+    {
+      "class": "/Script/Engine.Character",
+      "fields_base": 15,
+      "own_field_count": 28,
+      "observed_last_field_index": 42,
+      "super_class": "/Script/Engine.Pawn",
+      "class_checksum": 2857186266
+    },
+    {
+      "class": "/Script/HTGame.GameplayAttributeSet",
+      "fields_base": 0,
+      "own_field_count": 103,
+      "observed_last_field_index": 102,
+      "super_class": null,
+      "class_checksum": 2206695077
+    },
+    {
+      "class": "/Script/HTGame.HTAbilitySystemComponent",
+      "fields_base": 65,
+      "own_field_count": 21,
+      "observed_last_field_index": 85,
+      "super_class": "/Script/HTGame.HTAttributeComponent",
+      "class_checksum": 2372917920
+    },
+    {
+      "class": "/Script/HTGame.HTAttributeComponent",
+      "fields_base": 51,
+      "own_field_count": 14,
+      "observed_last_field_index": 64,
+      "super_class": "/Script/GameplayAbilities.AbilitySystemComponent",
+      "class_checksum": 420799823
+    },
+    {
+      "class": "/Script/GameplayAbilities.AbilitySystemComponent",
+      "fields_base": 3,
+      "own_field_count": 48,
+      "observed_last_field_index": 50,
+      "super_class": "/Script/GameplayTasks.GameplayTasksComponent",
+      "class_checksum": 3149099576
+    },
+    {
+      "class": "/Script/GameplayTasks.GameplayTasksComponent",
+      "fields_base": 2,
+      "own_field_count": 1,
+      "observed_last_field_index": 2,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3311356129
+    },
+    {
+      "class": "/Script/HTGame.HTCharacterStateManagerComponent",
+      "fields_base": 2,
+      "own_field_count": 5,
+      "observed_last_field_index": 6,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 3435501436
+    },
+    {
+      "class": "/Script/HTGame.HTMotionWarpingComponent",
+      "fields_base": 3,
+      "own_field_count": 1,
+      "observed_last_field_index": 3,
+      "super_class": "/Script/MotionWarping.MotionWarpingComponent",
+      "class_checksum": 51653978
+    },
+    {
+      "class": "/Script/MotionWarping.MotionWarpingComponent",
+      "fields_base": 2,
+      "own_field_count": 1,
+      "observed_last_field_index": 2,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 51653978
+    },
+    {
+      "class": "/Script/ContextualAnimation.ContextualAnimSceneActorComponent",
+      "fields_base": 18,
+      "own_field_count": 6,
+      "observed_last_field_index": 23,
+      "super_class": "/Script/Engine.SceneComponent",
+      "class_checksum": 3938766622
+    },
+    {
+      "class": "/Script/Engine.SceneComponent",
+      "fields_base": 2,
+      "own_field_count": 16,
+      "observed_last_field_index": 17,
+      "super_class": "/Script/Engine.ActorComponent",
+      "class_checksum": 686099365
+    },
+    {
+      "class": "/Script/HTGame.HTPlayerAttributeSet",
+      "fields_base": 7,
+      "own_field_count": 1,
+      "observed_last_field_index": 7,
+      "super_class": "/Script/HTGame.HTCharacterAttributeSet",
+      "class_checksum": 3341172269
+    },
+    {
+      "class": "/Script/HTGame.HTCharacterAttributeSet",
+      "fields_base": 0,
+      "own_field_count": 7,
+      "observed_last_field_index": 6,
+      "super_class": null,
+      "class_checksum": 19298754
+    },
+    {
+      "class": "/Script/HTGame.GameExperienceComponent",
+      "fields_base": 2,
+      "own_field_count": 1,
+      "observed_last_field_index": 2,
+      "super_class": null,
+      "class_checksum": 4222110453
+    },
+    {
+      "class": "/Script/HTGame.WeaponBase",
+      "fields_base": 12,
+      "own_field_count": 1,
+      "observed_last_field_index": 12,
+      "super_class": "/Script/HTGame.HTActor",
+      "class_checksum": 2959734503
+    },
+    {
+      "class": "/Script/HTGame.HTActor",
+      "fields_base": 11,
+      "own_field_count": 1,
+      "observed_last_field_index": 11,
+      "super_class": "/Script/Engine.Actor",
+      "class_checksum": 2176082805
+    }
+  ],
+  "runtime_profile_ready": false,
+  "runtime_profile_activated": false,
+  "unresolved": [
+    "PlayerState, player character, ability system, game state and data-layer layouts are missing.",
+    "Nested GameplayAbilitySpec layout and custom NetSerialize encodings still require evidence.",
+    "Observed native cache bounds do not establish bounds for unobserved derived blueprint caches.",
+    "The effective NetworkVersion and current GameSDK schema are not supplied.",
+    "Runtime mappings have not been verified against packets or accepted by the real client."
+  ]
+}

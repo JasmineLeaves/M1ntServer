@@ -1,0 +1,121 @@
+{
+  "format": "nte-inventory-identity-spec-v1",
+  "client_module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "rpc": {
+    "owner": "HTPlayerController",
+    "name": "ClientInventoryNotifyMessage",
+    "field_index": 133
+  },
+  "parameters": [
+    {
+      "name": "pInventory",
+      "encoding": "presence=true + packed NetGUID"
+    },
+    {
+      "name": "NotifyType",
+      "encoding": "presence=true + 7 bits",
+      "value": 3
+    },
+    {
+      "name": "Items",
+      "encoding": "presence=true + uint16 count + reflected HTItemNetInfo elements"
+    },
+    {
+      "name": "Parameters",
+      "encoding": "presence=false, default empty ParameterWrapperArray"
+    }
+  ],
+  "item_fields": [
+    {
+      "name": "ItemID",
+      "kind": "NameProperty",
+      "offset": 0
+    },
+    {
+      "name": "UniqueID",
+      "kind": "StructProperty",
+      "offset": 8
+    },
+    {
+      "name": "Amount",
+      "kind": "Int64Property",
+      "offset": 16
+    },
+    {
+      "name": "Durable",
+      "kind": "IntProperty",
+      "offset": 24
+    },
+    {
+      "name": "CreateTime",
+      "kind": "Int64Property",
+      "offset": 32
+    },
+    {
+      "name": "ExpireTime",
+      "kind": "Int64Property",
+      "offset": 40
+    },
+    {
+      "name": "CharacterNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 48
+    },
+    {
+      "name": "ForkNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 64
+    },
+    {
+      "name": "EquipmentNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 80
+    },
+    {
+      "name": "FishNetInfo",
+      "kind": "ArrayProperty",
+      "offset": 96
+    },
+    {
+      "name": "RandomModifyBaseData",
+      "kind": "ArrayProperty",
+      "offset": 112
+    },
+    {
+      "name": "RandomModifyData",
+      "kind": "ArrayProperty",
+      "offset": 128
+    },
+    {
+      "name": "ShortcutUseTimer",
+      "kind": "DoubleProperty",
+      "offset": 144
+    },
+    {
+      "name": "CanUseUtcTimeTicks",
+      "kind": "Int64Property",
+      "offset": 152
+    },
+    {
+      "name": "bIsTemporary",
+      "kind": "BoolProperty",
+      "offset": 160
+    },
+    {
+      "name": "IsEquiped",
+      "kind": "IntProperty",
+      "offset": 164
+    },
+    {
+      "name": "ExtraJsonData",
+      "kind": "StrProperty",
+      "offset": 168
+    }
+  ],
+  "identity_source": "same session character catalog and persisted slot/serial used by Client_SetCharacterItems and the pawn",
+  "details": "Amount=1; six arrays empty; ShortcutUseTimer=0; CanUseUtcTimeTicks=0; bIsTemporary=false; IsEquiped=0; ExtraJsonData empty; remaining scalar fields=0",
+  "unresolved": [
+    "Client acceptance of the new inventory notification and elimination of the strict loading timeout requires a real-client retest.",
+    "Nonempty CharacterItemNetInfo, weapon and general inventory detail synchronization remain outside this identity-only codec."
+  ]
+}

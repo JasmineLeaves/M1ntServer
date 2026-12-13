@@ -1,0 +1,1694 @@
+{
+  "format": "mintserver-mail-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "source_report_sha256": "98ce551ae923da120e9926f2ade07e935c13066164a798b9cd3f675229c25bf4",
+  "evidence_type": "saved_reflection_and_offline_native",
+  "packet_verified": false,
+  "rpc_bindings": [
+    {
+      "name": "ServerMailRPC",
+      "path": "/Script/HTGame.HTPlayerState.ServerMailRPC",
+      "layout": "PlayerState",
+      "index": 679,
+      "checksum": 4015923161,
+      "server": true,
+      "reliable": true
+    },
+    {
+      "name": "ClientMailRPC",
+      "path": "/Script/HTGame.HTPlayerState.ClientMailRPC",
+      "layout": "PlayerState",
+      "index": 324,
+      "checksum": 3049505157,
+      "server": false,
+      "reliable": true
+    }
+  ],
+  "structures": {
+    "ParameterTypeInfo": {
+      "kind": "struct",
+      "name": "ParameterTypeInfo",
+      "path": "/Script/HottaFramework.ParameterTypeInfo",
+      "address": "0x7ff4de314290",
+      "size": 12,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "Type",
+          "address": "0x11db45700",
+          "type": "EnumProperty",
+          "offset": 0,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001041000205",
+          "target": "/Script/HottaFramework.EParameterType",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "EnumProperty",
+            "size": 1,
+            "address": "0x11db45700",
+            "offset": 0,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001041000205",
+            "target": "/Script/HottaFramework.EParameterType",
+            "target_offset": 120,
+            "underlying": {
+              "type": "ByteProperty",
+              "size": 1,
+              "address": "0x11db45600",
+              "offset": 0,
+              "element_size": 1,
+              "array_dim": 1,
+              "flags": "0x8001040000200"
+            }
+          }
+        },
+        {
+          "kind": "property",
+          "name": "CustomTypeName",
+          "address": "0x11d98fa50",
+          "type": "NameProperty",
+          "offset": 4,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001041000205",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "NameProperty",
+            "size": 8,
+            "address": "0x11d98fa50",
+            "offset": 4,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001041000205"
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    "EParameterType": {
+      "kind": "enum",
+      "name": "EParameterType",
+      "path": "/Script/HottaFramework.EParameterType",
+      "address": "0x7ff4de314350",
+      "size": null,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [],
+      "enum_values": [
+        {
+          "name": "EParameterType::None",
+          "value": 0
+        },
+        {
+          "name": "EParameterType::Bool",
+          "value": 1
+        },
+        {
+          "name": "EParameterType::AnsiChar",
+          "value": 2
+        },
+        {
+          "name": "EParameterType::WideChar",
+          "value": 3
+        },
+        {
+          "name": "EParameterType::Int8",
+          "value": 4
+        },
+        {
+          "name": "EParameterType::Int16",
+          "value": 5
+        },
+        {
+          "name": "EParameterType::Int32",
+          "value": 6
+        },
+        {
+          "name": "EParameterType::Int64",
+          "value": 7
+        },
+        {
+          "name": "EParameterType::UInt8",
+          "value": 8
+        },
+        {
+          "name": "EParameterType::UInt16",
+          "value": 9
+        },
+        {
+          "name": "EParameterType::UInt32",
+          "value": 10
+        },
+        {
+          "name": "EParameterType::UInt64",
+          "value": 11
+        },
+        {
+          "name": "EParameterType::Float",
+          "value": 12
+        },
+        {
+          "name": "EParameterType::Double",
+          "value": 13
+        },
+        {
+          "name": "EParameterType::String",
+          "value": 14
+        },
+        {
+          "name": "EParameterType::Name",
+          "value": 15
+        },
+        {
+          "name": "EParameterType::Text",
+          "value": 16
+        },
+        {
+          "name": "EParameterType::Vector",
+          "value": 17
+        },
+        {
+          "name": "EParameterType::Vector2D",
+          "value": 18
+        },
+        {
+          "name": "EParameterType::Vector4",
+          "value": 19
+        },
+        {
+          "name": "EParameterType::IntVector",
+          "value": 20
+        },
+        {
+          "name": "EParameterType::TwoVectors",
+          "value": 21
+        },
+        {
+          "name": "EParameterType::Rotator",
+          "value": 22
+        },
+        {
+          "name": "EParameterType::Transform",
+          "value": 23
+        },
+        {
+          "name": "EParameterType::Matrix",
+          "value": 24
+        },
+        {
+          "name": "EParameterType::DateTime",
+          "value": 25
+        },
+        {
+          "name": "EParameterType::Timespan",
+          "value": 26
+        },
+        {
+          "name": "EParameterType::IntPoint",
+          "value": 27
+        },
+        {
+          "name": "EParameterType::IntRect",
+          "value": 28
+        },
+        {
+          "name": "EParameterType::Guid",
+          "value": 29
+        },
+        {
+          "name": "EParameterType::NetworkGUID",
+          "value": 30
+        },
+        {
+          "name": "EParameterType::Enum",
+          "value": 31
+        },
+        {
+          "name": "EParameterType::Nullptr",
+          "value": 32
+        },
+        {
+          "name": "EParameterType::AnsiString",
+          "value": 33
+        },
+        {
+          "name": "EParameterType::WideString",
+          "value": 34
+        },
+        {
+          "name": "EParameterType::Object",
+          "value": 35
+        },
+        {
+          "name": "EParameterType::Array",
+          "value": 36
+        },
+        {
+          "name": "EParameterType::ObjectArray",
+          "value": 37
+        },
+        {
+          "name": "EParameterType::Custom",
+          "value": 38
+        },
+        {
+          "name": "EParameterType::EParameterType_MAX",
+          "value": 39
+        }
+      ]
+    },
+    "ParameterWrapper": {
+      "kind": "struct",
+      "name": "ParameterWrapper",
+      "path": "/Script/HottaFramework.ParameterWrapper",
+      "address": "0x7ff4de3143b8",
+      "size": 32,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "TypeInfo",
+          "address": "0x11db45400",
+          "type": "StructProperty",
+          "offset": 0,
+          "element_size": 12,
+          "array_dim": 1,
+          "size": 12,
+          "flags": "0x10001001000005",
+          "target": "/Script/HottaFramework.ParameterTypeInfo",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 12,
+            "address": "0x11db45400",
+            "offset": 0,
+            "element_size": 12,
+            "array_dim": 1,
+            "flags": "0x10001001000005",
+            "target": "/Script/HottaFramework.ParameterTypeInfo",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "BinaryData",
+          "address": "0x11db45500",
+          "type": "ArrayProperty",
+          "offset": 16,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x10000001000205",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ArrayProperty",
+            "size": 16,
+            "address": "0x11db45500",
+            "offset": 16,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x10000001000205",
+            "inner_offset": 120,
+            "inner": {
+              "type": "ByteProperty",
+              "size": 1,
+              "address": "0x11db45480",
+              "offset": 0,
+              "element_size": 1,
+              "array_dim": 1,
+              "flags": "0x8001040000200"
+            }
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    "ParameterWrapperArray": {
+      "kind": "struct",
+      "name": "ParameterWrapperArray",
+      "path": "/Script/HottaFramework.ParameterWrapperArray",
+      "address": "0x7ff4de314478",
+      "size": 24,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "ParameterWrappers",
+          "address": "0x11db45380",
+          "type": "ArrayProperty",
+          "offset": 0,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x10000001000205",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ArrayProperty",
+            "size": 16,
+            "address": "0x11db45380",
+            "offset": 0,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x10000001000205",
+            "inner_offset": 120,
+            "inner": {
+              "type": "StructProperty",
+              "size": 32,
+              "address": "0x11db45300",
+              "offset": 0,
+              "element_size": 32,
+              "array_dim": 1,
+              "flags": "0x0",
+              "target": "/Script/HottaFramework.ParameterWrapper",
+              "target_offset": 112
+            }
+          }
+        },
+        {
+          "kind": "property",
+          "name": "ReadParameterIndex",
+          "address": "0x11d98f970",
+          "type": "IntProperty",
+          "offset": 16,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001041000205",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11d98f970",
+            "offset": 16,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001041000205"
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    "HottaRpcMessage": {
+      "kind": "struct",
+      "name": "HottaRpcMessage",
+      "path": "/Script/HottaFramework.HottaRpcMessage",
+      "address": "0x7ff4de39a168",
+      "size": 32,
+      "alignment": null,
+      "parameter_size": null,
+      "super": "/Script/HottaFramework.ParameterWrapperArray",
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "Type",
+          "address": "0x11dd48e40",
+          "type": "IntProperty",
+          "offset": 24,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001040000200",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11dd48e40",
+            "offset": 24,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001040000200"
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    "ClientMailRPC": {
+      "kind": "function",
+      "name": "ClientMailRPC",
+      "path": "/Script/HTGame.HTPlayerState.ClientMailRPC",
+      "address": "0x7ff4de3a4c80",
+      "size": 32,
+      "alignment": null,
+      "parameter_size": 32,
+      "super": null,
+      "flags": "0x5020cc0",
+      "rpc_id": 0,
+      "rpc_response_id": 0,
+      "native_rva": "0x99e9670",
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "InMessage",
+          "address": "0x11dd5e380",
+          "type": "StructProperty",
+          "offset": 0,
+          "element_size": 32,
+          "array_dim": 1,
+          "size": 32,
+          "flags": "0x10000008000082",
+          "target": "/Script/HottaFramework.HottaRpcMessage",
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 32,
+            "address": "0x11dd5e380",
+            "offset": 0,
+            "element_size": 32,
+            "array_dim": 1,
+            "flags": "0x10000008000082",
+            "target": "/Script/HottaFramework.HottaRpcMessage",
+            "target_offset": 112
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    "ENotifyItemType": {
+      "kind": "enum",
+      "name": "ENotifyItemType",
+      "path": "/Script/HTGame.ENotifyItemType",
+      "address": "0x7ff4de3d2708",
+      "size": null,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [],
+      "enum_values": [
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_NONE",
+          "value": 0
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_ADD",
+          "value": 1
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_REMOVE",
+          "value": 2
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_INIT_ITEMS",
+          "value": 3
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_INIT_CHARACTER",
+          "value": 4
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_EQUIP_CHARACTER",
+          "value": 5
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_UNEQUIP_CHARACTER",
+          "value": 6
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_SYNC_CHARACTER",
+          "value": 7
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_SETAMOUNT",
+          "value": 8
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_EXP",
+          "value": 9
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_LEVEL",
+          "value": 10
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_BREAKTHROUGH_LEVEL",
+          "value": 11
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_FORK",
+          "value": 12
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_FORK_ID",
+          "value": 13
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_FORK_LOCK",
+          "value": 14
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_SHORTCUT_TIMER",
+          "value": 15
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FORK_STRENGTHENLEVEL",
+          "value": 16
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FORK_EXP",
+          "value": 17
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FORK_BREAKTHROUGH",
+          "value": 18
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FORK_UPGRADESTAR",
+          "value": 19
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_HP",
+          "value": 20
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_DEAD",
+          "value": 21
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_AEAKEN_LEVEL",
+          "value": 22
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_ABILITY_LEVEL_CHANGED",
+          "value": 23
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_FILE_READ",
+          "value": 24
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_EQUIPMENTSLOT_CHANGE",
+          "value": 25
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_EQUIPMENT_CHARACTER_ID",
+          "value": 26
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_EQUIPMENT_STRENGTHEN_LEVEL",
+          "value": 27
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_EQUIPMENT_EXP",
+          "value": 28
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_EQUIP_CORE",
+          "value": 29
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_EQUIPMENT_LOCK",
+          "value": 30
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_AWAKEN_EFFECT_CHANGE",
+          "value": 31
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_SATIETY",
+          "value": 32
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_SATIETYTIME",
+          "value": 33
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_ADD_NOTIFY",
+          "value": 34
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_PASSIVESKILL_ACTIVED",
+          "value": 35
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_ATTRIBUTE_DATA",
+          "value": 36
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_PASSIVESKILL_DATA",
+          "value": 37
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_CITY_ABILITY_LEVEL_CHANGED",
+          "value": 38
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_UNLOCKED_EFFECT",
+          "value": 39
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_RANDOMMODIFYDATA_CHANGE",
+          "value": 40
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_BASEMODIFYDATA_CHANGE",
+          "value": 41
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_APPEARANCE_EQUIP",
+          "value": 42
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ROLESEX_CHANGE_ITEMNETINFO",
+          "value": 43
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_ROD_EQUIPSTATUS",
+          "value": 44
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_BAIT_EQUIPSTATUS",
+          "value": 45
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_EQUIPMENT_DISCARD",
+          "value": 46
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_WEIGHT",
+          "value": 47
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_SATIETY",
+          "value": 48
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_HP",
+          "value": 49
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_CURHP",
+          "value": 50
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_DECOMPOSE_FINISH",
+          "value": 51
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_LIKEABILITY_MODIFY",
+          "value": 52
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_BREAK_REWARD_GET",
+          "value": 53
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHIICHAN_REWARD_COUNT",
+          "value": 54
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHIICHAN_DAILY_FONS",
+          "value": 55
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_CHARACTER_FORK_LIST_LOCK",
+          "value": 56
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ARMOR_EQUIP",
+          "value": 57
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ARMOR_EQUIP_CHARACTER_ID",
+          "value": 58
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ARMOR_IDENTIFY_SCORE",
+          "value": 59
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ARMOR_IDENTIFY_FINISH",
+          "value": 60
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_INVENTORY_TO_WAREHOUSE",
+          "value": 61
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_WAREHOUSE_TO_INVENTORY",
+          "value": 62
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_WAREHOUSE_REMOVE_ITEM",
+          "value": 63
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_APPEARANCE_DYE",
+          "value": 64
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_IS_LOCKED",
+          "value": 65
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_ITEM_STATE",
+          "value": 66
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_DESTROY_TIME_STAMP",
+          "value": 67
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FISH_TANKTRAN",
+          "value": 68
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_INIT_WAREHOUSE_ITEMS",
+          "value": 69
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FORK_STRENGTHEN_FINISH",
+          "value": 70
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_FORK_BREAK_FINISH",
+          "value": 71
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_DECORATION_EQUIP",
+          "value": 72
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_CAN_USE_UTC_TIME",
+          "value": 73
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_ITEM_EXPIRE_TIME",
+          "value": 74
+        },
+        {
+          "name": "ENotifyItemType::NOTIFY_MAX",
+          "value": 75
+        }
+      ]
+    },
+    "ServerMailRPC": {
+      "kind": "function",
+      "name": "ServerMailRPC",
+      "path": "/Script/HTGame.HTPlayerState.ServerMailRPC",
+      "address": "0x7ff4de3f5168",
+      "size": 32,
+      "alignment": null,
+      "parameter_size": 32,
+      "super": null,
+      "flags": "0x4220cc0",
+      "rpc_id": 0,
+      "rpc_response_id": 0,
+      "native_rva": "0x9a1eb50",
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "InMessage",
+          "address": "0x11ddc5500",
+          "type": "StructProperty",
+          "offset": 0,
+          "element_size": 32,
+          "array_dim": 1,
+          "size": 32,
+          "flags": "0x10000008000082",
+          "target": "/Script/HottaFramework.HottaRpcMessage",
+          "role": "const_ref",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StructProperty",
+            "size": 32,
+            "address": "0x11ddc5500",
+            "offset": 0,
+            "element_size": 32,
+            "array_dim": 1,
+            "flags": "0x10000008000082",
+            "target": "/Script/HottaFramework.HottaRpcMessage",
+            "target_offset": 112
+          }
+        }
+      ],
+      "enum_values": []
+    },
+    "HTMailInfo": {
+      "kind": "struct",
+      "name": "HTMailInfo",
+      "path": "/Script/HTGame.HTMailInfo",
+      "address": "0x7ff4de65be78",
+      "size": 184,
+      "alignment": null,
+      "parameter_size": null,
+      "super": null,
+      "flags": null,
+      "rpc_id": null,
+      "rpc_response_id": null,
+      "native_rva": null,
+      "complete": true,
+      "fields": [
+        {
+          "kind": "property",
+          "name": "MailUnqiueID",
+          "address": "0x11f8ac100",
+          "type": "StrProperty",
+          "offset": 0,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac100",
+            "offset": 0,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailType",
+          "address": "0x11f6e5600",
+          "type": "ByteProperty",
+          "offset": 16,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": "/Script/HTGame.EHTMailType",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ByteProperty",
+            "size": 1,
+            "address": "0x11f6e5600",
+            "offset": 16,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "target": "/Script/HTGame.EHTMailType",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailSubType",
+          "address": "0x11f6e5680",
+          "type": "ByteProperty",
+          "offset": 17,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": "/Script/HTGame.EHTMailSubType",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ByteProperty",
+            "size": 1,
+            "address": "0x11f6e5680",
+            "offset": 17,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "target": "/Script/HTGame.EHTMailSubType",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailTitle",
+          "address": "0x11f8ac170",
+          "type": "StrProperty",
+          "offset": 24,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac170",
+            "offset": 24,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailSubTitle",
+          "address": "0x11f8ac1e0",
+          "type": "StrProperty",
+          "offset": 40,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac1e0",
+            "offset": 40,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailContent",
+          "address": "0x11f8ac250",
+          "type": "StrProperty",
+          "offset": 56,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac250",
+            "offset": 56,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailParams",
+          "address": "0x11f8ac2c0",
+          "type": "StrProperty",
+          "offset": 72,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac2c0",
+            "offset": 72,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailSender",
+          "address": "0x11f8ac330",
+          "type": "StrProperty",
+          "offset": 88,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac330",
+            "offset": 88,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailAttachStr",
+          "address": "0x11f8ac3a0",
+          "type": "StrProperty",
+          "offset": 104,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac3a0",
+            "offset": 104,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailConditions",
+          "address": "0x11f8ac410",
+          "type": "StrProperty",
+          "offset": 120,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac410",
+            "offset": 120,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailSendTime",
+          "address": "0x11f8ac480",
+          "type": "Int64Property",
+          "offset": 136,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "Int64Property",
+            "size": 8,
+            "address": "0x11f8ac480",
+            "offset": 136,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001040000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailExpiryTime",
+          "address": "0x11f8ac4f0",
+          "type": "Int64Property",
+          "offset": 144,
+          "element_size": 8,
+          "array_dim": 1,
+          "size": 8,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "Int64Property",
+            "size": 8,
+            "address": "0x11f8ac4f0",
+            "offset": 144,
+            "element_size": 8,
+            "array_dim": 1,
+            "flags": "0x18001040000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailPath",
+          "address": "0x11f8ac560",
+          "type": "IntProperty",
+          "offset": 152,
+          "element_size": 4,
+          "array_dim": 1,
+          "size": 4,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "IntProperty",
+            "size": 4,
+            "address": "0x11f8ac560",
+            "offset": 152,
+            "element_size": 4,
+            "array_dim": 1,
+            "flags": "0x18001040000214"
+          }
+        },
+        {
+          "kind": "property",
+          "name": "bIsStarTag",
+          "address": "0x11f6e5700",
+          "type": "BoolProperty",
+          "offset": 156,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": 255,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11f6e5700",
+            "offset": 156,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "bool_mask": 255,
+            "byte_mask": 1,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "bIsRead",
+          "address": "0x11f6e5780",
+          "type": "BoolProperty",
+          "offset": 157,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": 255,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11f6e5780",
+            "offset": 157,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "bool_mask": 255,
+            "byte_mask": 1,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "bIsReceive",
+          "address": "0x11f6e5800",
+          "type": "BoolProperty",
+          "offset": 158,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": 255,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11f6e5800",
+            "offset": 158,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "bool_mask": 255,
+            "byte_mask": 1,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "MailState",
+          "address": "0x11f6e5880",
+          "type": "ByteProperty",
+          "offset": 159,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": "/Script/HTGame.EHTMailState",
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "ByteProperty",
+            "size": 1,
+            "address": "0x11f6e5880",
+            "offset": 159,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "target": "/Script/HTGame.EHTMailState",
+            "target_offset": 112
+          }
+        },
+        {
+          "kind": "property",
+          "name": "bIsPermanent",
+          "address": "0x11f6e5900",
+          "type": "BoolProperty",
+          "offset": 160,
+          "element_size": 1,
+          "array_dim": 1,
+          "size": 1,
+          "flags": "0x18001040000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": 255,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "BoolProperty",
+            "size": 1,
+            "address": "0x11f6e5900",
+            "offset": 160,
+            "element_size": 1,
+            "array_dim": 1,
+            "flags": "0x18001040000214",
+            "bool_mask": 255,
+            "byte_mask": 1,
+            "byte_offset": 0
+          }
+        },
+        {
+          "kind": "property",
+          "name": "Hyperlinks",
+          "address": "0x11f8ac5d0",
+          "type": "StrProperty",
+          "offset": 168,
+          "element_size": 16,
+          "array_dim": 1,
+          "size": 16,
+          "flags": "0x18000000000214",
+          "target": null,
+          "role": "member",
+          "bool_mask": null,
+          "rep_index": null,
+          "rep_condition": null,
+          "rep_notify": null,
+          "detail": {
+            "type": "StrProperty",
+            "size": 16,
+            "address": "0x11f8ac5d0",
+            "offset": 168,
+            "element_size": 16,
+            "array_dim": 1,
+            "flags": "0x18000000000214"
+          }
+        }
+      ],
+      "enum_values": []
+    }
+  },
+  "native_regions": [
+    {
+      "va": "0x14845f070",
+      "size": 625,
+      "sha256": "e1cb7cecf23825916c28d59f402115c944a8d1b42e9260c7ad1ff0de006efa8a",
+      "meaning": "MailRecord columns 0..18 copied into FHTMailInfo"
+    },
+    {
+      "va": "0x1493cdf90",
+      "size": 421,
+      "sha256": "9b167a8c36d206eb1ea4b3d4caf292f48f1265ff0c66404e8950e136371ca2ae",
+      "meaning": "UI star/unstar requests 3/4 with one String wrapper"
+    },
+    {
+      "va": "0x1493d45c0",
+      "size": 362,
+      "sha256": "d9bc1fa963da5afd002b125d4738e947b2c24751bf34e5d0cc757e9551032556",
+      "meaning": "UI read request 5 with one String wrapper"
+    },
+    {
+      "va": "0x1493d5040",
+      "size": 224,
+      "sha256": "9ff2d4df258e53cc76bada54840670b3bb20c4a58f439f48cc804eee7894f7a7",
+      "meaning": "UI delete request 2 with one String wrapper"
+    },
+    {
+      "va": "0x1493ce890",
+      "size": 408,
+      "sha256": "ff93632611449a4df0d373c336f393b7f373a25bc36b35f60f943f23de6d9bea",
+      "meaning": "UI single claim request 6 with one String wrapper"
+    },
+    {
+      "va": "0x1493ce7b0",
+      "size": 222,
+      "sha256": "46faf8b8e5a4a13173d8d4a3db907ee310de8302bd1f07cd4371d647c541906b",
+      "meaning": "UI claim-all request 7 without wrappers"
+    },
+    {
+      "va": "0x1493d5120",
+      "size": 222,
+      "sha256": "f21ea94a1e6de478ef8dc38531e32b1627f098b89f29e54caa192d6514a84675",
+      "meaning": "UI delete-read request 8 without wrappers"
+    },
+    {
+      "va": "0x14823a350",
+      "size": 1238,
+      "sha256": "020ec1ee7f061e7b788563a4f65d0bd9c90bd5174d5a06b442d09acd35b74598",
+      "meaning": "ServerMailRPC implementation dispatches 2..8, confirms read and claim semantics"
+    },
+    {
+      "va": "0x1479479c0",
+      "size": 251,
+      "sha256": "b44e57bfa828b197978465f2a455a4a2008804419b65b764f80891484b503b59",
+      "meaning": "String wrapper saves FString into byte archive, Type=14"
+    },
+    {
+      "va": "0x147a6fd90",
+      "size": 317,
+      "sha256": "2192380acd1844c85527d7e92de368864395a7e23d282dbf5160729d59666f37",
+      "meaning": "String wrapper reader decodes byte archive then advances ReadParameterIndex"
+    },
+    {
+      "va": "0x14845a370",
+      "size": 275,
+      "sha256": "2f8a73afc41c15bc63863a1c3d0656b363aad77ccf90ef3d12507f69328a18db",
+      "meaning": "Expiry test bypasses starred/permanent rows, otherwise now>=expiry"
+    },
+    {
+      "va": "0x148463820",
+      "size": 329,
+      "sha256": "0d8a0977f1360aa08155fd4c6670e9d21b87d1324bce32bae423c10bd2a3cd3a",
+      "meaning": "Star toggles col13; unstar renews expiry in col11"
+    },
+    {
+      "va": "0x149af1820",
+      "size": 1076,
+      "sha256": "f3f068aa04e6b04a47ac4e6c42d061ab562d0f98d11751135c07b35e19dfcf79",
+      "meaning": "Attachment parser splits semicolon rows then comma item/quantity"
+    },
+    {
+      "va": "0x1486d0350",
+      "size": 148,
+      "sha256": "f8c1582ef8d59374b1fc6c5ed9d0a0ba1329c3beea9208fa389c6be27fdaff8b",
+      "meaning": "Base inventory loader copies item identity and absolute Amount"
+    },
+    {
+      "va": "0x147947c00",
+      "size": 317,
+      "sha256": "068c026c8b611e9b83db03fd00b9adcfbc8ce67650c983ca22eaa06d82c079bf",
+      "meaning": "Int64 wrapper reader used by inventory SETAMOUNT"
+    },
+    {
+      "va": "0x147a41070",
+      "size": 128,
+      "sha256": "7b343633d3bae1e7f7a79e9f5936c2b3a0c421f5452b986c08cc73a31853a583",
+      "meaning": "ADD/INIT deduplicates by native item identity before factory insertion"
+    },
+    {
+      "va": "0x149912a3f",
+      "size": 80,
+      "sha256": "b5773ad12f375dd40a07026e078a0f2f92b9b993aa7920b5d2d50f9e67f9e066",
+      "meaning": "Inventory ADD/INIT consumes int32 wrapper flags then item array"
+    },
+    {
+      "va": "0x149912bbf",
+      "size": 78,
+      "sha256": "c6362d303350d5c5e3557fd8e818dc103993d2a705bb3bf9da142e598c2b5133",
+      "meaning": "SETAMOUNT consumes Int64 wrapper, finds first item and sets absolute amount"
+    },
+    {
+      "va": "0x14ead1398",
+      "size": 16,
+      "sha256": "8bab1ebebfbdb0a8e3c3448ec977db522f7443e9a9d3693ecefbc4a499edb684",
+      "meaning": "PlayerState vtable ClientMailRPC/ServerMailRPC implementation slots"
+    }
+  ],
+  "shared_archive": "docs/protocol-update/2026-11-22/map-interaction/protocol.spec.json",
+  "record": {
+    "name": "MailRecord",
+    "columns": [
+      "MailUnqiueID",
+      "MailType",
+      "MailSubType",
+      "MailTitle",
+      "MailSubTitle",
+      "MailContent",
+      "MailParams",
+      "MailSender",
+      "MailAttachStr",
+      "MailConditions",
+      "MailSendTime",
+      "MailExpiryTime",
+      "MailPath",
+      "bIsStarTag",
+      "bIsRead",
+      "bIsReceive",
+      "MailState",
+      "bIsPermanent",
+      "Hyperlinks"
+    ],
+    "types": [
+      8,
+      2,
+      2,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      3,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      8
+    ],
+    "message_id": 1649,
+    "mail_type": 2,
+    "mail_state": 2,
+    "reward_path": 32
+  },
+  "operations": {
+    "2": "delete",
+    "3": "star",
+    "4": "unstar",
+    "5": "read",
+    "6": "claim",
+    "7": "claim_all",
+    "8": "delete_read"
+  },
+  "wire": {
+    "parameter_type_bits": 6,
+    "string_type": 14,
+    "custom_type_name": "None",
+    "array_count_bits": 16,
+    "read_index": 0,
+    "operation_bits": 32,
+    "string_archive": "int32 signed character count; ASCII or UTF16LE; terminating NUL",
+    "wrapper_fields": [
+      "TypeInfo.Type",
+      "TypeInfo.CustomTypeName",
+      "BinaryData"
+    ],
+    "message_fields": [
+      "ParameterWrappers",
+      "ReadParameterIndex",
+      "Type"
+    ]
+  },
+  "inventory": {
+    "add": 1,
+    "set_amount": 8,
+    "add_parameter_type": 6,
+    "amount_parameter_type": 7,
+    "instance_mapping": "slot=low32(instance); serial=high32(instance)|0x80000000",
+    "scope": "ordinary positive stacks in backpack; six complex arrays empty"
+  },
+  "vectors": [
+    {
+      "operation": 2,
+      "id": "mail-1",
+      "bits": 200,
+      "hex": "03009c000b00070000006d61696c2d31000000000002000000"
+    },
+    {
+      "operation": 3,
+      "id": "mail-1",
+      "bits": 200,
+      "hex": "03009c000b00070000006d61696c2d31000000000003000000"
+    },
+    {
+      "operation": 4,
+      "id": "mail-1",
+      "bits": 200,
+      "hex": "03009c000b00070000006d61696c2d31000000000004000000"
+    },
+    {
+      "operation": 5,
+      "id": "mail-1",
+      "bits": 200,
+      "hex": "03009c000b00070000006d61696c2d31000000000005000000"
+    },
+    {
+      "operation": 6,
+      "id": "mail-1",
+      "bits": 200,
+      "hex": "03009c000b00070000006d61696c2d31000000000006000000"
+    },
+    {
+      "operation": 7,
+      "id": null,
+      "bits": 81,
+      "hex": "0100000000000e00000000"
+    },
+    {
+      "operation": 8,
+      "id": null,
+      "bits": 81,
+      "hex": "0100000000001000000000"
+    }
+  ],
+  "limits": [
+    "Native mailbox: 100 live rows and 700000-byte estimated archive budget; delivery journal 10000 rows.",
+    "Unstar renews the delivery template lifetime; native reset duration asset is not captured.",
+    "ClientMailRPC wrapper/index recorded, response event payloads and reward popup are not synthesized.",
+    "Local example token is not a client item; supply known ordinary item template IDs to display attachments.",
+    "No real-client UI acceptance or optional Rust mail implementation available."
+  ]
+}

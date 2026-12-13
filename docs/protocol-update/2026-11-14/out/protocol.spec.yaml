@@ -1,0 +1,98 @@
+meta:
+  target_identity: local-client-64ed3cae0b5f
+  baseline_profile: "1.3.10"
+  status: runtime_mapping_partial_migration_review
+  evidence: [E02, E03, E04, E13, E14, E15, E16, E17]
+transport:
+  target_protocol: null
+  baseline: Unreal UDP and GameSDK TCP
+  confidence: target_not_confirmed
+messages:
+  Server_Heartbeat:
+    presence: confirmed_by_static_analysis
+    rpc_index: 497
+    evidence: [E04, E17]
+  Client_HeartbeatResponse:
+    presence: confirmed_by_static_analysis
+    rpc_index: 166
+    evidence: [E04, E17]
+  ServerRequestActorItems:
+    presence: confirmed_by_static_analysis
+    rpc_index: 208
+    evidence: [E04, E17]
+  ClientLoginReq:
+    presence: confirmed_by_static_analysis
+    field_layout: null
+    evidence: [E04]
+  ClientReliableQuestInfo:
+    direction: server_to_client
+    declaration: confirmed_by_static_registration_metadata
+    metadata_va: "0x1501a1fe0"
+    parameter_size: 56
+    parameter_size_source: native_registration_metadata_not_wire_length
+    sdk_generated_parameter_size: 49
+    sdk_bFromGM: {cpp_type: bool, memory_offset: 48, memory_size: 1}
+    registered_parameters: [QuestsInProgress, TrackingQuest, InRadarVision, InTrackDown, InRacingTrack, bFromGM]
+    rpc_index: 382
+    optional_bit_encoding: unresolved
+    evidence: [E07, E10, E15, E17]
+sdk:
+  evidence: E15
+  report: out/cpp-sdk-evidence.json
+  rpc_declarations: 16
+  related_structures: 15
+  memory_layout_is_wire_layout: false
+  runtime_profile_ready: false
+network_sdk:
+  evidence: E17
+  source: Network.hpp
+  status: observed_partial_runtime_mapping
+  rpc_count: 1506
+  replicated_property_count: 1067
+  validated_rep_indices: 446
+  class_net_field_records: 1203
+  class_rep_records: 860
+  observed_field_net_indices: 1649
+  observed_rpc_field_net_indices: 1203
+  observed_rep_layout_handles: 301
+  observed_rep_layouts: 8
+  has_observed_wire_mapping: true
+  has_observed_runtime_mapping: true
+  packet_mapping_verified: false
+  migration_output: out/runtime-profile-migration.json
+  activation: blocked_by_missing_class_layouts_and_handshake_evidence
+  rep_index_is_rep_layout_handle: false
+  class_net_field_position_is_rpc_index: false
+  network_version: 0
+  network_version_evidence: current-native-evidence.json
+  network_version_condition: GameSDK_initialization_override
+  import_policy: preserve_unknown_values_as_null_and_never_activate_runtime_profile
+unresolved:
+  - Do not substitute reference RPC indices for target-client indices.
+  - Extract native registration / serialization evidence before updating wire layouts.
+  - Verify the statically confirmed SDK network override and GameSDK schema against real client packets.
+verification:
+  server_changes: runtime_profile_not_activated_due_to_partial_layout_and_handshake_coverage
+  static_tool: actual_client_inspected
+  runtime_code_snapshot: captured_authorized_main_module_executable_sections_for_offline_analysis
+  cpp_sdk: imported_and_compared_to_matching_native_registration
+  network_sdk: partial_runtime_mapping_and_source_records_cross_checked
+  synthetic_tests: not_run_for_target
+  real_client: not_run
+
+current_client_adaptation:
+  implementation: partial_source_bound_profile
+  branding: EbonCore
+  evidence_type: offline_runtime_memory_and_native_code
+  selected_rpc_indices: confirmed_16
+  selected_property_handles: confirmed_30
+  latest_mapping_drift: 0
+  recovered_empty_blueprint_caches: 51
+  network_version_sdk_override: 0
+  network_version_condition: GameSDK_startup_binds_zero_returning_delegate
+  rpc_compressed_integer_bound: cache_fields_base_plus_count_plus_one
+  gamesdk_travel_schema: existing_14_fields_confirmed_by_native_validator
+  gamesdk_version_schema: existing_9_fields_plus_optional_byte_vector_9_and_string_10
+  gamesdk_login_schema: existing_14_fields_plus_three_scalar_fields_and_string_17
+  missing_world_layouts: [PlayerState, player_character, ability_system, GameState, WorldDataLayers]
+  client_acceptance: not_run

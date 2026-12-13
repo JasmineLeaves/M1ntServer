@@ -1,0 +1,40 @@
+{
+  "format": "mintserver-ui-capture-review-v1",
+  "capture": "G:\\EbonCore-Dumper\\out\\reflection\\injected_20261121_095230_17672\\resources\\res_1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "source_files": [
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\injected_20261121_095230_17672\\resources\\res_1\\data\\Maps\\Map_bigworld\\XL_map_bigworld_test.PersistentLevel.BP_PlayerStateBase_C_2147480980.jsonl",
+      "sha256": "1d0c0568fcd4f92ca6f9591324fcffd0c4c16afeb7f1a308c7ae649b9034aa60"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\injected_20261121_095230_17672\\resources\\res_1\\resource_state.json",
+      "sha256": "1b375ee3d480ef6caaf6298083f1fabbd3d654434558fd4389edd6a700823100"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\injected_20261121_095230_17672\\resources\\res_1\\feature_exports\\systematic_game_features.json",
+      "sha256": "18abd843268f095d3bf60769b6c866fcc39f656f2832a83dc58b625b4ae824c3"
+    },
+    {
+      "path": "Resources\\data\\DataAssets\\DataAssetSet\\FunctionUnlock\\FunctionUnlockDataTable.jsonl",
+      "sha256": "378b5de9cc738eae5b624719fcb8f3933fcb88ede91587a7c615aa5e54057ed6"
+    }
+  ],
+  "observations": {
+    "client_FunctionUnlockArray_count": 113,
+    "matches_current_resource_IDs_including_order_and_duplicates": true,
+    "unique_non_None_activation_IDs": 111,
+    "actual_systematic_assets": 0,
+    "actual_systematic_components": 0,
+    "resource_success": false,
+    "resource_error": "resource value budget exceeded",
+    "actual_MenuPage_and_SystematicGameFeatureButton_instances": 0
+  },
+  "conclusions": [
+    "Client has accepted the full old-style unlock ID array. This does not prove visible menu entries.",
+    "The retained native ClientFunctionUnlock RPC unconditionally broadcasts both unlock delegates; previous initialization only replayed this for ditu.",
+    "No real menu page or new-feature button instance was identified in this reflection inventory; feature assets/cache remain unobserved."
+  ],
+  "next_step": "Replay each unique non-None resource ID through the already verified ClientFunctionUnlock RPC; request a capture with the affected menu kept open.",
+  "real_client_menu_verified": false
+}

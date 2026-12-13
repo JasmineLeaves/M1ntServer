@@ -1,0 +1,37 @@
+format: eboncore-character-items-spec-v1
+client_module_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+evidence: character-item-evidence.json
+rpc:
+  path: /Script/HTGame.HTPlayerController.ClientInventoryNotifyMessage
+  field_net_index: 133
+  notify_type: 3
+  notify_type_bits: 7
+  item_schema: HTItemNetInfo
+  character_detail_count_per_item: 1
+  character_schema: CharacterItemNetInfo
+  field_order: evidence.struct_fields
+encoding:
+  structs: reflected_fields_in_registration_order
+  struct_padding: omitted
+  array_count: uint16
+  character_level: int32
+  character_experience: int32
+  save_satiety_change_time: double
+  save_is_dead: one_bit_native_bool
+  stolen_ability_classes: null_package_map_guid
+  stolen_ability_input_ids: eight_bit_byte_properties
+  stolen_ability_defaults: {InputID: 15, InheritLevelOfAbilityWithSameInputID: 2, ChangeAvatarCapsuleScale: 1}
+state:
+  identity: same_character_item_id_slot_serial_as_formation
+  level_experience_fashion_dye: owning_session_character_save
+  unsaved_fields: native_constructor_defaults
+  fashion_dye_records_per_character: 1
+  unsupported_arrays: empty_native_defaults
+  equipped_weapon_item: absent_until_item_codec_is_confirmed
+verification:
+  implemented: true
+  automated: native_region_and_field_order_recheck_plus_independent_loopback_decoder
+  client_accepted: false
+unresolved:
+  - Real-client character page rendering must be retested with the updated server.
+  - Full character growth, skill details, weapon items and saved combat attributes are not implemented.

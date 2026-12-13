@@ -1,0 +1,25 @@
+module_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+evidence: offline_native_static_and_existing_class_cache
+packet_verified: false
+rpc_owner: /Script/Engine.Character
+rpc_indices:
+  ServerMovePacked: 42
+  ClientMoveResponsePacked: 33
+packed_rpc:
+  serializer_va: '0x1440cf1b0'
+  fields: [parameter_present_bit, packed_bit_count, payload_bits]
+  maximum_payload_bits: 4096
+server_move:
+  container_va: '0x1440e3f00'
+  move_va: '0x1440e3b20'
+  container: [new_move, has_pending_bit, conditional_hybrid_bit_and_pending_move, has_old_bit, conditional_old_move, no_combine_bit]
+  move: [timestamp_f32, acceleration_quantize10, location_quantize100, rotation_short, optional_flags_u8, optional_base_object, optional_base_bone, optional_mode_u8_default_1]
+  supported: absolute_locations_without_movement_base_or_bone
+client_response:
+  serializer_va: '0x1440e3680'
+  accepted_move_payload: [ack_good_move_true, timestamp_f32]
+unresolved:
+  - real client acceptance and subclass-specific extensions
+  - movement bases, corrections, collision and authoritative gravity
+  - state manager enter and break semantics and nested parameters
+  - ability input remapping, activation, effects, and end or cancellation

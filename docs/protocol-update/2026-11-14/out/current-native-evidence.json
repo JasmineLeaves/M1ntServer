@@ -1,0 +1,120 @@
+{
+  "format": "nte-current-native-evidence-v1",
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "evidence_type": "offline_native_static_analysis",
+  "packet_verified": false,
+  "claims": {
+    "network_version": 0,
+    "network_version_condition": "GameSDK initialization successfully binds the zero-returning FNetworkVersion override; no runtime handshake was observed.",
+    "rpc_integer_upper_bound": "fields_base + field_count + 1",
+    "travel_field_count": 14,
+    "server_version_field_count": 11,
+    "server_version_added_fields": {
+      "9": "optional byte vector",
+      "10": "optional string"
+    },
+    "login_field_count": 18,
+    "login_added_fields": {
+      "14": "optional 32-bit scalar",
+      "15": "optional 32-bit scalar",
+      "16": "optional 32-bit scalar",
+      "17": "optional string"
+    },
+    "message_ids": {
+      "login": 1106,
+      "travel": 1117,
+      "version": 1120
+    }
+  },
+  "regions": [
+    {
+      "name": "sdk_version_delegate_binding",
+      "va": "0x146b98ce0",
+      "length": 145,
+      "sha256": "ecbd2720477cdc9b2ac75df7d5230b9aefc5ed759c5e0059e7765d228c705ea7",
+      "prefix": "488d1549926f09b928000000e84f6294fa488bf84885c0742c488d0528aadb04488907e8f88094fa48894710488d054583f004488907488d05f33891fa488947"
+    },
+    {
+      "name": "network_version_override_call",
+      "va": "0x1416414bd",
+      "length": 122,
+      "sha256": "8983921d9218328f7f3cb64e8c578f1c0a92de916abb2ba7e4ae8155892d8d54",
+      "prefix": "84c97474833d700ac50e00746b488b0d5f0ac50e4885c9745f488b01ff503084c0745533ff393d500ac50e480f453d400ac50e488bcf488b07ff5058803d200a"
+    },
+    {
+      "name": "zero_return_callback",
+      "va": "0x1414ac610",
+      "length": 3,
+      "sha256": "4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e",
+      "prefix": "33c0c3"
+    },
+    {
+      "name": "compatible_return_callback",
+      "va": "0x140c7bc80",
+      "length": 3,
+      "sha256": "e18aacce29affcdddaa5f641ac1ec12552e0fe9d066e6408941b1792818b8619",
+      "prefix": "b001c3"
+    },
+    {
+      "name": "version_delegate_invoke",
+      "va": "0x1415e6e20",
+      "length": 45,
+      "sha256": "7394fdaea2a473347bd21e893e4f4c9f23432aa10d16909e633a053189b36e83",
+      "prefix": "40534883ec20488b4118488d542430488b5920488d4c24304889442430e82eafeeff488bc8ffd34883c4205bc3"
+    },
+    {
+      "name": "version_delegate_slot11",
+      "va": "0x14baa10b0",
+      "length": 8,
+      "sha256": "2c4379e7229fc4bce104a4cc4dbd698f550b80300826cc867092c03f8bbfc9c7",
+      "prefix": "206e5e4101000000"
+    },
+    {
+      "name": "rpc_field_reader",
+      "va": "0x144227ae0",
+      "length": 1104,
+      "sha256": "848d61b19395af730fd2e616f96194e9a9eb13f2c4d37eb8a9d2ffb78fcdc205",
+      "prefix": "48895c2408488974241048897c2418554154415541564157488d6c24e14881ec900000004533ff498bf144897dbf498bd84c8b656f4c8bea4c8b75774d893e49"
+    },
+    {
+      "name": "gamesdk_login_builder",
+      "va": "0x146b45bc0",
+      "length": 1056,
+      "sha256": "5fbc290475c97ac0808f5e7b5e8c553a526a7c1f1ebb8d18fc025c7503e21604",
+      "prefix": "48895c241848894c240855565741544155415641574883ec40c6424601488d6a308b4228488bf2034220418bf82b4500ba26000000448b842418010000488bce"
+    },
+    {
+      "name": "gamesdk_login_sender",
+      "va": "0x146b55340",
+      "length": 5173,
+      "sha256": "c60a5f296374be4e08288930cf2a26a8bbe219d2c44ec1e40741ab90dbf14dd4",
+      "prefix": "40555356574154415541564157488dac2408ffffff4881ec18020000488b059d586d094833c4488985e0000000498bd9410fb6f04c8bf2488955304c8bf94889"
+    },
+    {
+      "name": "gamesdk_travel_verifier",
+      "va": "0x146b73990",
+      "length": 1024,
+      "sha256": "1f411836598e2c4249b978a2922ab1b45fc706a6957535724085b0f3da89cd46",
+      "prefix": "48895c2408488974241048897c241841564883ec20488bda488bf9e8c01f000084c00f84bc050000486307488bf7482bf0b804000000663b06732a0fb74e0466"
+    },
+    {
+      "name": "gamesdk_version_verifier",
+      "va": "0x146b74b80",
+      "length": 1024,
+      "sha256": "3be17aa0c4a728279c43df5e7cd6f3954cb3a7b34c638a5d2ab6c37305c643ac",
+      "prefix": "48895c24084889742410574883ec20488bda488bf9e8d60d000084c00f842e030000be04000000488bd3448bc6488bcfe89b09000084c00f8413030000486307"
+    },
+    {
+      "name": "gamesdk_dispatcher",
+      "va": "0x146b5a490",
+      "length": 1024,
+      "sha256": "7c0d4a1c7a12a4b690221728e71cd3b0049648284aefa9c802376a5dce837aa2",
+      "prefix": "48895c24105556574154415541564157488dac2400ffffff4881ec00020000488b054a076d094833c4488985f00000004d8bf84c8bf133db498b3848897c2440"
+    }
+  ],
+  "limitations": [
+    "Static reachability and encoding checks do not prove current-client login or scene entry.",
+    "Scalar extension semantics and any later replacement of the network override are not established."
+  ]
+}

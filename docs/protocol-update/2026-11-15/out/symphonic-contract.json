@@ -1,0 +1,59 @@
+{
+  "format": "eboncore-symphonic-contract-v1",
+  "client_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "evidence_kind": "patch_source_and_existing_current_profile",
+  "sources": [
+    {
+      "path": "symphonic/symphonic/src/generated_offsets.rs",
+      "sha256": "d3aeb2773581161ae2adf19689dddbeb3bc52ce37d1a95acd514e504a632e263"
+    },
+    {
+      "path": "symphonic/symphonic/src/patches/login_ui.rs",
+      "sha256": "4d59dea38e06e3488c9ee378156b2dad4ab00144e1c009b40692e62e04ad3b4d"
+    },
+    {
+      "path": "symphonic/symphonic/src/patches/http.rs",
+      "sha256": "a75d8228615ae18416ba92378a8c57ae4676f1e38c407cb5590f02b7ff7a35d0"
+    }
+  ],
+  "http": {
+    "authority": "127.0.0.1:10001",
+    "server_list_path": "/serverlist_hhtest.json",
+    "methods": [
+      "GET",
+      "HEAD"
+    ],
+    "unknown_routes": "404; no fabricated success"
+  },
+  "gamesdk": {
+    "address": "127.0.0.1:30031",
+    "login_type": 3,
+    "password": "local",
+    "empty_account": "nte-local",
+    "version_opcode": 1120,
+    "login_opcode": 1106,
+    "travel_opcode": 1117,
+    "login_fields": 18
+  },
+  "server": {
+    "protocol_profile": "current",
+    "default_character": "player_033_adler",
+    "udp_address": "from runtime configuration and Travel field 4",
+    "server_list": "preserve template fields; project GameSdkAddress into IP/Port and EbonCore into SessionName"
+  },
+  "unresolved": [
+    "Actual client HTTP request paths beyond the supplied static assets",
+    "Real client acceptance of login, travel, world entry and ability initialization",
+    "Client local NetworkVersion 1039291632 versus current server advertised value 0: server version and packet roundtrip unverified"
+  ],
+  "client_acceptance": "not_run",
+  "review": "Latest login FString/ABI and HTTP CString/query fixes reviewed. GM_CLIENT_LOGIN remains 3, SDK address 127.0.0.1:30031, HTTP authority 127.0.0.1:10001, token local and fallback nte-local. Runtime source files are fingerprinted; README changes are not protocol changes.",
+  "network_version": {
+    "observed_client_local": 1039291632,
+    "client_local_verified": true,
+    "current_server_advertised": 0,
+    "server_version_verified": false,
+    "packet_roundtrip_verified": false,
+    "evidence": "local-network-version-evidence.json"
+  }
+}

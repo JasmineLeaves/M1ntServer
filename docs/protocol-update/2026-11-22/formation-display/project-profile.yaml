@@ -1,0 +1,8 @@
+project: MintServer
+workspace: G:/MintServer
+method:
+  inputs: [SRC, REF]
+  selected: [M1, M4, M8]
+  goal: FLOW
+  constraints: service-source-and-cli-tests-only
+client_build_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec

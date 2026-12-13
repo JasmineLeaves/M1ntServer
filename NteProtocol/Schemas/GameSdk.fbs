@@ -1,0 +1,93 @@
+// Native current GameDataFirstSync slots; outer SDK ID is 1649 for compressed first sync.
+table CurrentGameDataFirstSync {
+    role_id: ulong;
+    data: [ubyte];
+}
+
+table ServerVersionCmd {
+	server_version: string;
+	client_wan_ip: string;
+	client_wan_port: int;
+	heart_type: ubyte;
+	heart_client_interval: uint;
+	check_server_interval: uint;
+	server_id: int;
+	server_time_utc: ulong;
+	server_time: ulong;
+}
+
+// Current-client extension, confirmed by the native ServerVersion verifier.
+// Its first nine slots retain the reference ServerVersionCmd contract.
+table CurrentServerVersionCmd {
+    server_version: string;
+    client_wan_ip: string;
+    client_wan_port: int;
+    heart_type: ubyte;
+    heart_client_interval: uint;
+    check_server_interval: uint;
+    server_id: int;
+    server_time_utc: ulong;
+    server_time: ulong;
+    opaque_optional_data: [ubyte];
+    opaque_optional_text: string;
+}
+
+table ClientLoginReq {
+	client_version: string;
+	username: string;
+	password: string;
+	auth_type: int;
+	unk_empty_string: string;
+	game_id: string;
+	unk_empty_string_3: string;
+	unk_related_to_uid: string;
+	unk_empty_string_5: string;
+	client_wan_ip: string;
+	unk_hex: string;
+	unk_hex_2: string;
+	unk_empty_string_8: string;
+	os_version: string;
+}
+
+table ClientTravelCmd {
+	unk_131644: ulong;
+	player_uid: string;
+	unk_empty_string: string;
+	save_info: string;
+	server_addr: string;
+	unk_empty_string_2: string;
+	unk_empty_string_3: string;
+	player_role_id: ulong;
+	player_character_bp: string;
+	compressed_data_blob: [ubyte];
+	unk_322: int;
+	unk_1: int;
+	clear_previous_state: bool = true;
+	unk_cdcdcdcd: uint;
+}
+
+// Current native login builder preserves the first 14 fields and appends four.
+table CurrentClientLoginReq {
+    client_version: string;
+    username: string;
+    password: string;
+    auth_type: int;
+    unk_empty_string: string;
+    game_id: string;
+    unk_empty_string_3: string;
+    unk_related_to_uid: string;
+    unk_empty_string_5: string;
+    client_wan_ip: string;
+    unk_hex: string;
+    unk_hex_2: string;
+    unk_empty_string_8: string;
+    os_version: string;
+    opaque_optional_14: uint;
+    opaque_optional_15: uint;
+    opaque_optional_16: uint;
+    opaque_optional_17: string;
+}
+
+table ClientKeepAliveCmd {
+    unk_1: uint;
+}

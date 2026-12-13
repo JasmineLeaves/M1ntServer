@@ -1,0 +1,114 @@
+{
+  "format": "eboncore-observed-local-network-version-v1",
+  "source_build_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "local_network_version": 1039291632,
+  "local_network_version_hex": "0x3DF254F0",
+  "verification_status": "verified_cached_double_read_and_sdk_cross_check",
+  "validation_result": {
+    "status": "observed_cached",
+    "verified": true,
+    "value": 1039291632,
+    "source_build": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+    "module_base": "0x140000000",
+    "getter_rva": "0x16414a0",
+    "hello_call_rva": "0x60a75b0",
+    "cache_flag_rva": "0x10291560",
+    "cache_value_rva": "0x10291564",
+    "validation": "getter_hello_and_stable_cache_bytes_cross_checked",
+    "packet_mapping_verified": false
+  },
+  "captured_record": {
+    "format": "EbonNetworkVersion-v1",
+    "status": "observed_cached",
+    "verified": true,
+    "value": 1039291632,
+    "build_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+    "module": "HTGame.exe",
+    "module_base": "0x140000000",
+    "module_size": 291549184,
+    "getter_rva": "0x16414a0",
+    "hello_call_rva": "0x60a75b0",
+    "cache_flag_rva": "0x10291560",
+    "cache_value_rva": "0x10291564",
+    "getter_bytes": "4883ec78803db500c50e00740b8b05b100c50e4883c478c3",
+    "hello_call_bytes": "e8eb9e59fb89442428",
+    "cache_bytes": "01000000f054f23d",
+    "cache_bytes_after": "01000000f054f23d",
+    "cache_read_twice": true,
+    "source": "validated GetLocalNetworkVersion cache and Hello callsite; no engine calls",
+    "packet_mapping_verified": false,
+    "error": null
+  },
+  "sources": [
+    {
+      "path": "G:\\EbonCore-Dumper\\tools\\ebon\\network_version.py",
+      "size": 6091,
+      "sha256": "105ac27352b4202220f59464e29cfb05bf85d84a949f0fa6abb52403797908ad"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\network_version_live_20261115_022646\\network_version.json",
+      "size": 701,
+      "sha256": "ca2d8a98941f630a731228beebd39e9297e97bb350fea096e33d83cfda725b0a"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\reflection\\network_version_live_20261115_022646\\dump_state.json",
+      "size": 12295,
+      "sha256": "044fa0210fcbf20ec43b8c498410dafc34215f51afaa4829f1e21a8f82bdb538"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\sdk\\CppSDK_NetworkVersion_20261115\\sdk_manifest.json",
+      "size": 2018,
+      "sha256": "6e97abd48765ba9cc3abe44369eed528644f04671cc64b365903358f164e6a2e"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\sdk\\CppSDK_NetworkVersion_20261115\\network_metadata.json",
+      "size": 770529,
+      "sha256": "1a66aca7a9fcae24d029653ee5094d4ad1a41647df2ae8e998cf55e5b8ce9c08"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\sdk\\CppSDK_NetworkVersion_20261115\\Network.hpp",
+      "size": 308637,
+      "sha256": "d4ded94cdec8186ff9e2dd0cd8d910f3de8848c77d2e28140dbf8b1268eaae1b"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\build\\candidate-network-version-final\\EbonDumper.dll",
+      "size": 806400,
+      "sha256": "41aabe4178b9884c6a820bdfc2745a647da52ae654110cffe1854499bc89e380"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\verification\\network-version-full-tests.log",
+      "size": 17619,
+      "sha256": "81e8c9d7ca97bc2567ed57e49be7087d156d711f09dc3bb56fbef57fe0fcb962"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\verification\\network-version\\CompileNetworkVersion.cpp",
+      "size": 303,
+      "sha256": "ba1e7dd5813b1642c323bd17fdb0af6f3b900a219c49d7968a715cd14f13d1a4"
+    },
+    {
+      "path": "G:\\EbonCore-Dumper\\out\\verification\\network-version\\compile.bat",
+      "size": 526,
+      "sha256": "a1791808aaf0e28379073a3f3992e63e36104771fd81f5f13e40454d76a48283"
+    }
+  ],
+  "server_advertised_network_version": 0,
+  "server_version_status": "existing_runtime_setting_from_conditional_static_delegate_evidence; not validated by this observation",
+  "packet_mapping_verified": false,
+  "client_server_roundtrip_verified": false,
+  "existing_dumper_regression_log": {
+    "tests": 97,
+    "result": "OK",
+    "rerun_in_this_task": false
+  },
+  "existing_sdk_compile_validation": {
+    "scope": "Network.hpp only",
+    "flags": "/std:c++17 /bigobj /W4 /WX",
+    "reported_result": "compile and run exit 0",
+    "rerun_in_this_task": false
+  },
+  "interpretation": [
+    "Initialized local cache returns before version delegate; zero-returning delegate does not establish the observed LocalNetworkVersion.",
+    "No server version, packet mapping, actual packet field or client-server compatibility acceptance is inferred.",
+    "This record does not replace the earlier RPC/layout SDK evidence, which contains runtime mappings absent from the new version-only SDK."
+  ]
+}

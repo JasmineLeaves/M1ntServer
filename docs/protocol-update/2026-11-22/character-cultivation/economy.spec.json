@@ -1,0 +1,33 @@
+{
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "analysis_sha256": "7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc",
+  "native_regions": [
+    {
+      "va": "0x1491590e0",
+      "size": 489,
+      "sha256": "7b5ee2a07d1300b0405f01854563908af2a63be3a9b6e3466a36baf689c1a0cf",
+      "meaning": "Upgrade preview uses target-level rows and subtracts each row from residual EXP"
+    },
+    {
+      "va": "0x14915ac00",
+      "size": 1193,
+      "sha256": "6d2d703f38d6e0c9b474c8611666c09f5e6f49b901b930bb687d17616168acfa",
+      "meaning": "Upgrade preview sums actual per-card EXP/CostGold and applies a cap currency adjustment"
+    }
+  ],
+  "cards": {
+    "CharacterUpMaterial_lv1": {
+      "EXP": 1000,
+      "CostGold": "gold:250"
+    },
+    "CharacterUpMaterial_lv2": {
+      "EXP": 5000,
+      "CostGold": "gold:1250"
+    },
+    "CharacterUpMaterial_lv3": {
+      "EXP": 20000,
+      "CostGold": "gold:5000"
+    }
+  },
+  "overflow": "Native currency preview adjusts at the level cap; returned-card allocation is not recovered and cap conversions remain disabled."
+}

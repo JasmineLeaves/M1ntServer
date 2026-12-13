@@ -1,0 +1,27 @@
+format: mintserver-map-movement-v1
+module_sha256: 64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec
+packet_verified: false
+movement:
+  envelope: unchanged
+  optional_base: presence_bit_then_packed_network_guid
+  optional_bone: presence_bit_then_existing_fname_codec
+  validation: finite_timestamp_vectors_and_server_registered_base_and_bone
+  world_position: server_base_translation_plus_server_base_rotation_times_local_position
+  static_bases: location_remains_absolute
+  unknown_base_or_bone: reject_without_ack_or_checkpoint
+  physics: opt_in_server_policy_swept_axis_aligned_hull_and_vertical_gravity_prediction
+  jump: explicit_JumpFlagMask_and_JumpVelocity_no_builtin_native_flag_assumption
+scenes:
+  transport: existing_WorldDataLayers_fields_and_ClientSetLocation_13
+  scope: streamed_scenes_in_the_same_persistent_world_only
+  prepare: preload_union_of_source_and_target_layers_then_request_location
+  commit: client_move_confirms_target_and_atomic_position_scene_save_succeeds
+  rollback: restore_source_layers_and_correct_to_source_with_1_unit_confirmation_without_changing_saved_position
+  persistence: PositionMap_is_persistent_package_and_PositionScene_is_optional_scene_id
+unresolved:
+  - Official populated teleport and transfer tables are absent from the supplied captures.
+  - Other persistent worlds require verified map paths, spawns, layers and native travel/channel lifecycle evidence.
+  - Streamed scene configuration does not implement independent dungeon gameplay or multiplayer instances.
+  - No complete terrain collision mesh, capsule or Chaos simulation is available.
+  - Moving bases require server registered transforms; skeletal bones require server registered bone transforms.
+  - Real client streaming, based movement and corrections have not been accepted in a client test.

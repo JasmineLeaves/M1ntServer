@@ -1,0 +1,42 @@
+{
+  "module_sha256": "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
+  "evidence": "saved runtime field cache and SDK parameters",
+  "packet_verified": false,
+  "rpc_bindings": [
+    {
+      "class": "/Script/HTGame.HTPlayerController",
+      "path": "/Script/HTGame.HTPlayerController.Server_TravalToTeleport",
+      "field_net_index": 177,
+      "checksum": 4272365745
+    },
+    {
+      "class": "/Script/Engine.Controller",
+      "path": "/Script/Engine.Controller.ClientSetLocation",
+      "field_net_index": 13,
+      "checksum": 3377183091
+    }
+  ],
+  "ClientSetLocation": {
+    "fields": [
+      "NewLocation: presence bit + FVector (3 IEEE754 doubles)",
+      "NewRotation: false presence bit (default zero rotation)"
+    ],
+    "source": "CppSDK_NetworkLayouts_20261115_004927/Parameters.hpp; existing PropertyVector and RPC parameter codecs"
+  },
+  "Server_TravalToTeleport": {
+    "fields": [
+      "ConfigID: presence bit + FName"
+    ],
+    "source": "CppSDK_NetworkLayouts_20261115_004927/Parameters.hpp"
+  },
+  "world": {
+    "path": "/Game/Maps/Map_bigworld/XL_map_bigworld_test",
+    "source": "existing world initialization and captured resources"
+  },
+  "unresolved": [
+    "Real client map streaming and teleport confirmation have not been tested.",
+    "Captured TeleportDataAsset is a class default with null TeleportData and TransferDataTable; official teleport IDs/coordinates are unavailable.",
+    "Other maps, their spawn coordinates and per-map data layers require a populated catalog from matching resources.",
+    "Nonzero teleport rotation is not serialized in this implementation."
+  ]
+}
