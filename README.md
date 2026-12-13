@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
   <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-14-239120?style=for-the-badge&logo=csharp" alt="C# 14" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="License: GPL-3.0" /></a>
   <img src="https://img.shields.io/badge/Client-1.5.14-orange?style=for-the-badge" alt="Client 1.5.14" />
   <a href="https://github.com/JasmineLeaves/NTE-Resources"><img src="https://img.shields.io/badge/Resources-NTE--Resources-2ea44f?style=for-the-badge&logo=github" alt="NTE-Resources" /></a>
 </p>
@@ -237,5 +237,5 @@ python tools/generate_nte_1514_profile.py --check
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+This project is licensed under the [GNU General Public License v3.0](LICENSE).
 Third-party attribution notices are documented in [docs/MINTSERVER_THIRD_PARTY.md](docs/MINTSERVER_THIRD_PARTY.md).
