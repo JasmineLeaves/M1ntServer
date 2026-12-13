@@ -69,7 +69,7 @@ public sealed class GachaService(MintServerWorld world)
     private PersistentGachaState LoadState(PlayerPersistence persistence)
     {
         PersistentGachaState state;
-        if (persistence.Snapshot.Features.TryGetValue(FeatureKey, out var el))
+        if (persistence.Current.Features.TryGetValue(FeatureKey, out var el))
         {
             state = el.Deserialize<PersistentGachaState>() ?? new PersistentGachaState();
         }
@@ -81,8 +81,11 @@ public sealed class GachaService(MintServerWorld world)
         return state;
     }
 
-    private void SaveState(PlayerPersistence persistence, PersistentGachaState state) =>
-        persistence.SetFeature(FeatureKey, JsonSerializer.SerializeToElement(state));
+    private static void SaveState(PlayerPersistence persistence, PersistentGachaState state) =>
+        persistence.Update(data => StoreState(data, state));
+
+    private static void StoreState(PlayerData candidate, PersistentGachaState state) =>
+        candidate.Features[FeatureKey] = JsonSerializer.SerializeToElement(state);
 
     private void EnsureDefaults(PersistentGachaState state)
     {
@@ -148,7 +151,7 @@ public sealed class GachaService(MintServerWorld world)
 
             case GashaponMsgCToS.Raffle:
             {
-                if (args.Count < 2) throw new InvalidDataException("Invalid Gashapon raffle arguments.");
+                if (args.Count != 2) throw new InvalidDataException("Invalid Gashapon raffle arguments.");
                 var isOne = SocialAndGachaWire.UnwrapBool(args[0]);
                 var poolId = SocialAndGachaWire.UnwrapNameOrString(args[1]);
                 if (!catalog.GashaponPools.TryGetValue(poolId, out var pool))
@@ -159,24 +162,21 @@ public sealed class GachaService(MintServerWorld world)
                 var costId = catalog.GashaponBase.CurrencyId;
                 var rewards = new List<GachaItemAmount>(draws);
 
-                var committed = false;
-                persistence.Update(data =>
-                {
-                    if (!TrySpendItem(data, costId, costQty))
-                        return;
-                    for (var i = 0; i < draws; i++)
-                    {
-                        var rolled = catalog.RollDrop(pool.DropId, _rng) ?? new(catalog.GashaponBase.ReplacementId, 1);
-                        GrantReward(data, rolled.ItemId, rolled.Quantity, rewards);
-                    }
-                    committed = true;
-                });
-
-                if (!committed)
+                if (!HasItem(persistence.Current, costId, costQty))
                 {
                     QueueGashaponRpc(stateGuid, (int)GashaponMsgSToC.SynRaffleFailedResult, [SocialAndGachaWire.WrapName(poolId)]);
                     return new(false, "Insufficient Gashapon currency.", []);
                 }
+                persistence.Update(data =>
+                {
+                    BackpackStacks.Spend(data, costId, costQty);
+                    for (var i = 0; i < draws; i++)
+                    {
+                        var rolled = catalog.RollDrop(pool.DropId, _rng)
+                            ?? throw new InvalidDataException($"Missing Gashapon drop for {pool.PoolId}.");
+                        GrantReward(data, rolled.ItemId, rolled.Quantity, rewards);
+                    }
+                });
 
                 world.Mail.SyncInventory();
                 var rewardNames = rewards.Select(r => r.ItemId).ToArray();
@@ -187,26 +187,23 @@ public sealed class GachaService(MintServerWorld world)
 
             case GashaponMsgCToS.Recycle:
             {
-                if (args.Count < 1) throw new InvalidDataException("Missing recycle item list.");
+                if (args.Count != 1) throw new InvalidDataException("Expected one recycle item list.");
                 var toRecycle = SocialAndGachaWire.UnwrapCycleItems(args[0]);
                 if (toRecycle.Count == 0)
                     return new(false, "Empty recycle list.", []);
                 var rewards = new List<GachaItemAmount>();
-                var committed = false;
+                var costs = toRecycle.GroupBy(item => item.ItemId, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity), StringComparer.OrdinalIgnoreCase);
+                if (costs.Keys.Any(id => !catalog.GashaponPrizeIds.Contains(id)))
+                    return new(false, "Only prizes from configured Gashapon pools can be recycled.", []);
+                if (costs.Any(item => !HasItem(persistence.Current, item.Key, item.Value)))
+                    return new(false, "Insufficient items to recycle.", []);
+                var creditQty = checked(costs.Values.Sum() * catalog.GashaponBase.ReplacementFraction);
                 persistence.Update(data =>
                 {
-                    foreach (var (itemId, qty) in toRecycle)
-                    {
-                        if (!TrySpendItem(data, itemId, qty))
-                            return;
-                    }
-                    var totalUnits = toRecycle.Sum(x => x.Quantity);
-                    var creditQty = Math.Max(1L, checked(totalUnits * catalog.GashaponBase.ReplacementFraction));
+                    foreach (var (itemId, qty) in costs) BackpackStacks.Spend(data, itemId, qty);
                     GrantReward(data, catalog.GashaponBase.ReplacementId, creditQty, rewards);
-                    committed = true;
                 });
-                if (!committed)
-                    return new(false, "Insufficient items to recycle.", []);
 
                 world.Mail.SyncInventory();
                 QueueGashaponRpc(stateGuid, (int)GashaponMsgSToC.SynConfirmSwitch,
@@ -230,101 +227,67 @@ public sealed class GachaService(MintServerWorld world)
         {
             case GashaponLotteryMsgCTS.LotteryReq:
             {
-                if (args.Count < 2) throw new InvalidDataException("Invalid blind-box draw request.");
+                if (args.Count != 2) throw new InvalidDataException("Invalid blind-box draw request.");
                 var count = SocialAndGachaWire.UnwrapInt32(args[0]);
                 var boxId = SocialAndGachaWire.UnwrapNameOrString(args[1]);
                 if (count is < 1 or > 15 || !catalog.BlindBoxes.TryGetValue(boxId, out var box))
                     throw new InvalidDataException($"Invalid blind-box pool {boxId} or count {count}.");
 
+                boxId = box.BoxId;
                 if (!state.BlindBoxes.TryGetValue(boxId, out var boxState))
                     state.BlindBoxes[boxId] = boxState = new() { BoxId = boxId };
 
-                var totalAvailable = box.Gifts.Sum(g => Math.Max(0, g.GiftAmount - boxState.DrawnCounts.GetValueOrDefault(g.ItemId)));
-                if (totalAvailable <= 0)
-                    return new(false, "Blind box exhausted.", []);
-                var draws = Math.Min(count, totalAvailable);
-
-                // Compute step price for draws [drawsDone + 1 .. drawsDone + draws] using first matching currency step.
-                var costsByItem = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-                for (var step = boxState.DrawsDone + 1; step <= boxState.DrawsDone + draws; step++)
-                {
-                    var pay = box.PaySteps.FirstOrDefault(p => step >= p.MinCount && (p.MaxCount <= 0 || step <= p.MaxCount));
-                    if (pay != null && pay.Price > 0)
-                    {
-                        costsByItem[pay.ItemId] = checked(costsByItem.GetValueOrDefault(pay.ItemId) + pay.Price);
-                    }
-                }
-
-                // Choose affordable currency tier from PaySteps grouped by ItemId.
-                string? chosenCurrency = null;
-                long chosenCost = 0;
-                var candidateCurrencies = box.PaySteps.Select(p => p.ItemId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-                foreach (var currencyId in candidateCurrencies)
-                {
-                    long totalForCurrency = 0;
-                    for (var step = boxState.DrawsDone + 1; step <= boxState.DrawsDone + draws; step++)
-                    {
-                        var pay = box.PaySteps.FirstOrDefault(p =>
-                            string.Equals(p.ItemId, currencyId, StringComparison.OrdinalIgnoreCase)
-                            && step >= p.MinCount && (p.MaxCount <= 0 || step <= p.MaxCount));
-                        if (pay != null) totalForCurrency += pay.Price;
-                    }
-                    if (totalForCurrency > 0 && HasItem(persistence.Snapshot, currencyId, totalForCurrency))
-                    {
-                        chosenCurrency = currencyId;
-                        chosenCost = totalForCurrency;
-                        break;
-                    }
-                }
-                if (chosenCurrency == null && candidateCurrencies.Length > 0)
-                    return new(false, "Insufficient blind-box currency.", []);
+                if (boxState.DrawsDone < 0 || boxState.DrawnCounts.Values.Any(n => n < 0))
+                    throw new InvalidDataException("Invalid saved blind-box count.");
+                // Some prizes share an ID at different quantities. Preserve the previous conservative
+                // limit for ambiguous legacy counts, then track each tier independently.
+                var tiers = box.Gifts.Select(gift => (Gift: gift, Key: box.Gifts.Count(other =>
+                    string.Equals(other.ItemId, gift.ItemId, StringComparison.OrdinalIgnoreCase)) > 1
+                        ? FormattableString.Invariant($"{gift.ItemId}:{gift.ItemAmount}") : gift.ItemId)).ToArray();
+                int Drawn((BlindBoxGiftDefinition Gift, string Key) tier) => boxState.DrawnCounts.GetValueOrDefault(
+                    tier.Key, boxState.DrawnCounts.GetValueOrDefault(tier.Gift.ItemId));
+                if (tiers.Sum(t => Math.Max(0, t.Gift.GiftAmount - Drawn(t))) < count)
+                    return new(false, "Not enough blind-box prizes remaining.", []);
+                var draws = count;
+                var payment = BlindBoxPayment(box, boxState.DrawsDone, draws, persistence.Current);
+                if (payment == null) return new(false, "Incomplete blind-box price or insufficient currency.", []);
 
                 var rewards = new List<GachaItemAmount>();
                 var newRecords = new List<BlindBoxRecordState>();
                 var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 persistence.Update(data =>
                 {
-                    if (chosenCurrency != null && chosenCost > 0 && !TrySpendItem(data, chosenCurrency, chosenCost))
-                        throw new InvalidOperationException("Currency balance changed before commit.");
+                    BackpackStacks.Spend(data, payment.ItemId, payment.Quantity);
 
                     for (var i = 0; i < draws; i++)
                     {
-                        var stepIdx = Math.Clamp(boxState.DrawsDone, 0, 14);
-                        var eligible = box.Gifts
-                            .Select(g => (Gift: g, Rem: Math.Max(0, g.GiftAmount - boxState.DrawnCounts.GetValueOrDefault(g.ItemId)),
-                                Weight: g.WeightList.Count > 0 ? g.WeightList[Math.Min(stepIdx, g.WeightList.Count - 1)] : 1))
-                            .Where(x => x.Rem > 0 && x.Weight > 0)
-                            .ToArray();
-                        if (eligible.Length == 0)
-                        {
-                            eligible = box.Gifts
-                                .Select(g => (Gift: g, Rem: Math.Max(0, g.GiftAmount - boxState.DrawnCounts.GetValueOrDefault(g.ItemId)), Weight: 1))
-                                .Where(x => x.Rem > 0)
-                                .ToArray();
-                        }
-                        if (eligible.Length == 0) break;
+                        var stepIdx = boxState.DrawsDone;
+                        var eligible = tiers.Where(t => Drawn(t) < t.Gift.GiftAmount)
+                            .Select(t => (Tier: t, Weight: t.Gift.WeightList.Count > 0
+                                ? t.Gift.WeightList[Math.Min(stepIdx, t.Gift.WeightList.Count - 1)] : 1))
+                            .Where(x => x.Weight > 0).ToArray();
+                        if (eligible.Length == 0) throw new InvalidDataException("No eligible blind-box gift at this step.");
 
                         var totalWeight = eligible.Sum(x => x.Weight);
                         var pick = _rng.Next(totalWeight);
                         var acc = 0;
-                        var selected = eligible[0].Gift;
+                        var selected = eligible[0].Tier;
                         foreach (var candidate in eligible)
                         {
                             acc += candidate.Weight;
-                            if (pick < acc) { selected = candidate.Gift; break; }
+                            if (pick < acc) { selected = candidate.Tier; break; }
                         }
 
                         boxState.DrawsDone++;
-                        boxState.DrawnCounts[selected.ItemId] = boxState.DrawnCounts.GetValueOrDefault(selected.ItemId) + 1;
-                        GrantReward(data, selected.ItemId, selected.ItemAmount, rewards);
-                        newRecords.Add(new(boxId, selected.ItemId, boxState.DrawsDone, (sbyte)box.LotteryType, now));
+                        boxState.DrawnCounts[selected.Key] = checked(Drawn(selected) + 1);
+                        GrantReward(data, selected.Gift.ItemId, selected.Gift.ItemAmount, rewards);
+                        newRecords.Add(new(boxId, selected.Gift.ItemId, boxState.DrawsDone, (sbyte)box.LotteryType, now));
                     }
+                    state.BlindBoxRecords.InsertRange(0, newRecords);
+                    if (state.BlindBoxRecords.Count > 200)
+                        state.BlindBoxRecords.RemoveRange(200, state.BlindBoxRecords.Count - 200);
+                    StoreState(data, state);
                 });
-
-                state.BlindBoxRecords.InsertRange(0, newRecords);
-                if (state.BlindBoxRecords.Count > 200)
-                    state.BlindBoxRecords.RemoveRange(200, state.BlindBoxRecords.Count - 200);
-                SaveState(persistence, state);
                 world.Mail.SyncInventory();
 
                 QueueBlindBoxRpc(stateGuid, GashaponLotteryMsgSTC.LotteryRec, [
@@ -380,6 +343,23 @@ public sealed class GachaService(MintServerWorld world)
         }
     }
 
+    private static GachaItemAmount? BlindBoxPayment(BlindBoxPoolDefinition box, int previous, int draws, PlayerData data)
+    {
+        foreach (var currency in box.PaySteps.GroupBy(p => p.ItemId, StringComparer.OrdinalIgnoreCase))
+        {
+            long amount = 0;
+            for (var offset = 1; offset <= draws; offset++)
+            {
+                var step = checked(previous + offset);
+                var price = currency.FirstOrDefault(p => step >= p.MinCount && (p.MaxCount <= 0 || step <= p.MaxCount));
+                if (price == null) { amount = 0; break; }
+                amount = checked(amount + price.Price);
+            }
+            if (amount > 0 && HasItem(data, currency.Key, amount)) return new(currency.Key, amount);
+        }
+        return null;
+    }
+
     public GachaDrawOutcome HandleMonopoly(NetworkGuid stateGuid, MonopolyRpcMsgCToS msgType,
         IReadOnlyList<ParameterWrapperEntry> args)
     {
@@ -389,41 +369,50 @@ public sealed class GachaService(MintServerWorld world)
 
         switch (msgType)
         {
+            case MonopolyRpcMsgCToS.ValidationDiceRequest:
+                throw new InvalidDataException("Dice validation is not a draw; its response requires wire evidence.");
             case MonopolyRpcMsgCToS.PreRollDiceRequest:
             case MonopolyRpcMsgCToS.RollDiceRequest:
-            case MonopolyRpcMsgCToS.ValidationDiceRequest:
             {
-                if (args.Count < 2) throw new InvalidDataException("Invalid Monopoly roll arguments.");
+                if (args.Count != 2) throw new InvalidDataException("Invalid Monopoly roll arguments.");
                 var moduleId = SocialAndGachaWire.UnwrapNameOrString(args[0]);
                 var isTen = SocialAndGachaWire.UnwrapBool(args[1]);
                 if (!catalog.Modules.TryGetValue(moduleId, out var module))
                     throw new InvalidDataException($"Unknown Monopoly module {moduleId}.");
+                moduleId = module.ModuleId;
                 if (!state.MonopolyPools.TryGetValue(moduleId, out var poolState))
                     state.MonopolyPools[moduleId] = poolState = new() { ModuleId = moduleId };
 
                 var draws = isTen ? 10 : 1;
-                var cost = module.SuperCostItem != null && HasItem(persistence.Snapshot, module.SuperCostItem.ItemId, module.SuperCostItem.Quantity * draws)
+                var cost = module.SuperCostItem != null && HasItem(persistence.Current, module.SuperCostItem.ItemId, checked(module.SuperCostItem.Quantity * draws))
                     ? module.SuperCostItem
                     : module.MainCostItem;
-                if (cost != null && !HasItem(persistence.Snapshot, cost.ItemId, cost.Quantity * draws))
+                if (cost == null || !HasItem(persistence.Current, cost.ItemId, checked(cost.Quantity * draws)))
                 {
                     QueueMonopolyRpc(stateGuid, MonopolyRpcMsgSToC.RollDiceFailedResponse, [SocialAndGachaWire.WrapName(moduleId)]);
                     return new(false, "Insufficient Monopoly dice currency.", []);
                 }
 
+                if (msgType == MonopolyRpcMsgCToS.PreRollDiceRequest)
+                {
+                    QueueMonopolyRpc(stateGuid, MonopolyRpcMsgSToC.PreRollDiceResponse, [SocialAndGachaWire.WrapName(moduleId)]);
+                    return new(true, null, []);
+                }
                 var rewards = new List<GachaItemAmount>();
                 var rounds = new List<(int RoundIndex, bool Ten, GachaItemAmount Reward, int DiceVal, int GuaranteeCount, byte CellClass)>();
                 var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 persistence.Update(data =>
                 {
-                    if (cost != null && !TrySpendItem(data, cost.ItemId, checked(cost.Quantity * draws)))
-                        throw new InvalidOperationException("Dice currency changed before commit.");
+                    BackpackStacks.Spend(data, cost.ItemId, checked(cost.Quantity * draws));
 
                     for (var i = 0; i < draws; i++)
                     {
-                        poolState.CardPollCount++;
-                        poolState.TotalPollCount++;
-                        state.RoundIndex++;
+                        checked
+                        {
+                            poolState.CardPollCount++;
+                            poolState.TotalPollCount++;
+                            state.RoundIndex++;
+                        }
 
                         // Pity curve: hard pity at PoolGuaranteeCount (90), soft pity starting at PoolUpgradeCount (70).
                         var hitSsr = poolState.CardPollCount >= module.PoolGuaranteeCount;
@@ -468,28 +457,20 @@ public sealed class GachaService(MintServerWorld world)
                         rounds.Add((state.RoundIndex, isTen, rolled, diceVal, poolState.CardPollCount, cellClass));
                         state.MonopolyRecords.Insert(0, new(moduleId, rolled.ItemId, diceVal, cellClass, module.GuaranteeDropId, now));
                     }
+                    if (state.MonopolyRecords.Count > 300)
+                        state.MonopolyRecords.RemoveRange(300, state.MonopolyRecords.Count - 300);
+                    StoreState(data, state);
                 });
-
-                if (state.MonopolyRecords.Count > 300)
-                    state.MonopolyRecords.RemoveRange(300, state.MonopolyRecords.Count - 300);
-                SaveState(persistence, state);
                 world.Mail.SyncInventory();
 
-                if (msgType == MonopolyRpcMsgCToS.PreRollDiceRequest)
-                {
-                    QueueMonopolyRpc(stateGuid, MonopolyRpcMsgSToC.PreRollDiceResponse, [SocialAndGachaWire.WrapName(moduleId)]);
-                }
-                else
-                {
-                    var roundArrayBytes = BuildMonopolyRoundArrayBytes(moduleId, poolState, rounds);
-                    var mapBytes = BuildSingleMonopolyMapBytes(moduleId, module, poolState);
-                    QueueMonopolyRpc(stateGuid, MonopolyRpcMsgSToC.RollDiceResponse, [
-                        new(ParameterWrapperType.Array, "FMonopolyRoundData", roundArrayBytes),
-                        new(ParameterWrapperType.Custom, "FMonopolyMapData", mapBytes),
-                        SocialAndGachaWire.WrapName(moduleId),
-                        SocialAndGachaWire.WrapBool(false),
-                    ]);
-                }
+                var roundArrayBytes = BuildMonopolyRoundArrayBytes(moduleId, poolState, rounds);
+                var mapBytes = BuildSingleMonopolyMapBytes(moduleId, module, poolState);
+                QueueMonopolyRpc(stateGuid, MonopolyRpcMsgSToC.RollDiceResponse, [
+                    new(ParameterWrapperType.Array, "FMonopolyRoundData", roundArrayBytes),
+                    new(ParameterWrapperType.Custom, "FMonopolyMapData", mapBytes),
+                    SocialAndGachaWire.WrapName(moduleId),
+                    SocialAndGachaWire.WrapBool(false),
+                ]);
                 return new(true, null, rewards);
             }
 
@@ -531,6 +512,7 @@ public sealed class GachaService(MintServerWorld world)
                 var chosenItem = SocialAndGachaWire.UnwrapNameOrString(args[1]);
                 if (!catalog.Modules.TryGetValue(moduleId, out var module))
                     throw new InvalidDataException($"Unknown Monopoly module {moduleId}.");
+                moduleId = module.ModuleId;
                 if (!state.MonopolyPools.TryGetValue(moduleId, out var poolState))
                     state.MonopolyPools[moduleId] = poolState = new() { ModuleId = moduleId };
                 poolState.SelectedCharacter = true;
@@ -578,9 +560,10 @@ public sealed class GachaService(MintServerWorld world)
 
     private void GrantReward(PlayerData data, string itemId, long quantity, List<GachaItemAmount> outRewards)
     {
-        if (string.IsNullOrWhiteSpace(itemId) || itemId == "None" || quantity <= 0) return;
+        if (string.IsNullOrWhiteSpace(itemId) || itemId == "None" || quantity <= 0)
+            throw new InvalidDataException("Missing or invalid gacha reward.");
 
-        // Unlock matching character entity if drawn directly by CharacterID ("1019") or card ("CharacterCard_1019").
+        // Only direct character IDs unlock actors. Character cards are separate inventory items.
         var charKey = FindCharacterKey(itemId);
         if (charKey != null)
         {
@@ -594,13 +577,9 @@ public sealed class GachaService(MintServerWorld world)
                 outRewards.Add(new(itemId, 1));
                 return;
             }
-            // Duplicate character grants ExchangeTicket if not already a stackable card.
-            if (!itemId.StartsWith("CharacterCard_", StringComparison.OrdinalIgnoreCase))
-            {
-                AddStackOrCapital(data, "ExchangeTicket", 10);
-                outRewards.Add(new("ExchangeTicket", 10));
-                return;
-            }
+            AddStackOrCapital(data, "ExchangeTicket", 10);
+            outRewards.Add(new("ExchangeTicket", 10));
+            return;
         }
 
         AddStackOrCapital(data, itemId, quantity);
@@ -624,50 +603,17 @@ public sealed class GachaService(MintServerWorld world)
             BackpackStacks.Add(data, world.Assets.Inventory, canonical, InventoryCatalog.Backpack, quantity);
             return;
         }
-        var existing = data.Inventory.FirstOrDefault(i => i.Container == InventoryCatalog.Backpack
-            && string.Equals(i.TemplateId, itemId, StringComparison.OrdinalIgnoreCase));
-        if (existing != null)
-        {
-            existing.Quantity = checked(existing.Quantity + quantity);
-            return;
-        }
-        var nextId = data.Inventory.Count == 0 ? 1L : data.Inventory.Max(i => i.InstanceId) + 1L;
-        data.NextItemId = Math.Max(data.NextItemId, checked(nextId + 1));
-        data.Inventory.Add(new()
-        {
-            InstanceId = nextId,
-            Container = InventoryCatalog.Backpack,
-            TemplateId = itemId,
-            Quantity = quantity,
-        });
+        var rule = world.Assets.Inventory.SavedItemLimit(itemId);
+        BackpackStacks.Credit(data, rule?.Id ?? itemId, quantity, rule?.Maximum ?? long.MaxValue);
     }
 
     private static bool HasItem(PlayerData data, string itemId, long needed)
     {
-        if (needed <= 0) return true;
+        if (needed <= 0) return false;
         var total = data.Inventory
             .Where(i => i.Container == InventoryCatalog.Backpack && !i.Locked && string.Equals(i.TemplateId, itemId, StringComparison.OrdinalIgnoreCase))
             .Sum(i => i.Quantity);
         return total >= needed;
-    }
-
-    private static bool TrySpendItem(PlayerData data, string itemId, long needed)
-    {
-        if (needed <= 0) return true;
-        if (!HasItem(data, itemId, needed)) return false;
-        var remaining = needed;
-        foreach (var stack in data.Inventory
-            .Where(i => i.Container == InventoryCatalog.Backpack && !i.Locked && string.Equals(i.TemplateId, itemId, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(i => i.InstanceId)
-            .ToArray())
-        {
-            var take = Math.Min(stack.Quantity, remaining);
-            stack.Quantity -= take;
-            remaining -= take;
-            if (stack.Quantity == 0) data.Inventory.Remove(stack);
-            if (remaining == 0) break;
-        }
-        return remaining == 0;
     }
 
     private void QueueGashaponRpc(NetworkGuid stateGuid, int msgType, ParameterWrapperEntry[] args)

@@ -24,7 +24,7 @@ public sealed class InventoryCatalog
 
     public static InventoryCatalog Empty { get; } = new([], [], [], []);
     public bool Available => _items.Count != 0;
-    internal IEnumerable<string> ComposeIds => _compose.Keys;
+    internal IEnumerable<string> ComposeIds => _compose.Where(row => row.Value.Length != 0).Select(row => row.Key);
 
     private sealed record PackageSource(string File, string Package, string Sha256, int Rows);
     private sealed record Resource(string Format, string ModuleSha256, PackageSource[] Sources,
@@ -102,6 +102,9 @@ public sealed class InventoryCatalog
 
     internal bool BelongsTo(string templateId, string container) =>
         _savedItemIds.TryGetValue(templateId, out var id) && _containers[container].Types.Contains(_items[id].Type, StringComparer.Ordinal);
+
+    internal (string Id, long Maximum)? SavedItemLimit(string templateId) =>
+        _savedItemIds.TryGetValue(templateId, out var id) ? (id, _items[id].MaxAmount) : null;
 
     internal bool IsOrdinaryStack(string templateId) => _items.TryGetValue(templateId, out var item) && item.Ordinary;
 

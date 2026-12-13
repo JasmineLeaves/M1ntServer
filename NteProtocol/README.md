@@ -11,7 +11,7 @@
 | `Unreal/ControlMessageId.cs` | Unreal 控制通道消息编号 |
 | `MintServerProtocol.cs` | 当前客户端发布版本 `1.5.14` 与网络校验值 `1039291632` |
 | `MintServerProtocolProfile.cs` | `1.5.14` 的 `current` / `native-current` 模式选择与旧版（`1.3.10`、`1.5.6`、`1.5.13`）显式拒绝 |
-| `MintServer1514.Generated.cs` | 从 `1.5.14` SDK 与同构建运行映射交叉验证生成的 `Client1514`、`CurrentClient` 与 `NativeClient`（82 RPC / 192 字段 / 17 上界） |
+| `MintServer1514.Generated.cs` | 从 `1.5.14` SDK 与同构建运行映射交叉验证生成的 `Client1514`、`CurrentClient` 与 `NativeClient`（119 RPC / 197 字段 / 17 上界） |
 | `Wire/BitStream.cs` | Unreal 位流、FString / FName、向量与旋转编码 |
 | `Wire/Bunch.cs` | Unreal 通道 Bunch |
 | `Wire/NetworkGuid.cs` | 网络 GUID 与导出链编码 |
@@ -38,7 +38,7 @@ python tools/generate_nte_profile.py --check
 
 ### 1.5.14 协议证据与进服试测
 
-2026-12-12 核对的构建为 `8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`，`NetworkVersion = 1039291632`。本机 `G:\EbonCore-Dumper\out\sdk\CppSDK` 的类型来自 `injected_20261212_164351_23304/sdk_snapshot_1`，网络映射来自同构建 `injected_20261206_005055_30360`。后者有 60 个类缓存，两个来源共有的 21 个复制布局一致。SDK 标记为 `observed_partial`，1497 个 RPC 中仍有 293 个没有观测到运行时索引。服务端当前需要的 **82 个 RPC、17 个布局上界和 192 个字段**已绑定。详见 [SDK 证据](../docs/protocol-update/2026-12-05/sdk-network-evidence.json)。
+2026-12-12 核对的构建为 `8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`，`NetworkVersion = 1039291632`。本机 `G:\EbonCore-Dumper\out\sdk\CppSDK` 的类型来自 `injected_20261212_164351_23304/sdk_snapshot_1`，网络映射来自同构建 `injected_20261206_005055_30360`。后者有 60 个类缓存，两个来源共有的 21 个复制布局一致。SDK 标记为 `observed_partial`，1497 个 RPC 中仍有 293 个没有观测到运行时索引。服务端当前需要的 **119 个 RPC、17 个布局上界和 197 个字段**已绑定。详见 [SDK 证据](../docs/protocol-update/2026-12-05/sdk-network-evidence.json)。
 
 在仓库根目录运行以下检查。第二行需要本机两份原始快照和 SDK。入口回环使用临时账号、临时 SQLite 和独立端口。
 
@@ -53,7 +53,7 @@ python tools/verify_entry_1514.py
 
 `--check-profile` 与 `--check-profile 1.5.14` 均已解除启动阻断，当前预期退出码为 **0**。服务端默认发布版本已升级至 **1.5.14**（`MintServerProtocol.ClientVersion = "1.5.14"`）；`1.3.10`、`1.5.6` 与 `1.5.13` 启动入口已按淘汰策略拒绝，历史协议绑定仅保留于 `tests/MintServer.Tests/Historical*.Generated.cs` 供离线单测对照。
 
-当前依据包括：`NetworkVersion = 1039291632` 双读校验、82 RPC / 192 字段 / 17 上界全部对齐、同构建 `2026-12-12` `network_code_evidence.json`（含 `BP_PlayerStateBase_C` `+0x490` 虚表函数块 `0x81f3c30` 与 `GameplayAbilitySpecContainer::NetDeltaSerialize` 块 `0x5010610`），以及 2026-12-13 实机 `HTGame.exe` 进门验证（已验证登录、GameSDK 与进门进入大世界）。`sdk-network-evidence.json` 中的 `packet_verified` 仍诚实保留 `false`：抽卡、养成、传送、邮件与角色切换等完整玩法逐包抓包审查，以及 `DT_Character` 超出薄荷回退模板外的独立子类布局，仍待后续实机抓包补齐。
+当前依据包括：`NetworkVersion = 1039291632` 双读校验、119 RPC / 197 字段 / 17 上界全部对齐、同构建 `2026-12-12` `network_code_evidence.json`（含 `BP_PlayerStateBase_C` `+0x490` 虚表函数块 `0x81f3c30` 与 `GameplayAbilitySpecContainer::NetDeltaSerialize` 块 `0x5010610`），以及 2026-12-13 实机 `HTGame.exe` 进门验证（已验证登录、GameSDK 与进门进入大世界）。`sdk-network-evidence.json` 中的 `packet_verified` 仍诚实保留 `false`：抽卡、养成、传送、邮件与角色切换等完整玩法逐包抓包审查，以及 `DT_Character` 超出薄荷回退模板外的独立子类布局，仍待后续实机抓包补齐。
 
 #### 验收记录
 

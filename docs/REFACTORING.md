@@ -1,5 +1,14 @@
 # 服务端架构与重构记录
 
+## 2026-12-13 1.5.14 抽卡事务、背包、个人资料和外观同步
+
+- `GachaService` 在同一份候选存档中处理扣费、奖励、保底和 `gacha.v1` 记录。余额不足、条目不合法或 SQLite 写入失败时不发布候选结果。新角色按新增的槽位和序号发送类型 3 登记与编队信息，不重启当前角色。
+- `DT_GashaponPoolDataConfig` 经 `ClientDropGroupDataTable`、`DropSequenceDataTable` 关联扭蛋奖品。回收先汇总同名物品，再整批检查未锁定数量。普通背包物品使用 `BackpackStacks` 校验容量和堆叠上限。未纳入普通背包投影的特殊物品与货币沿用服务端记录，统一从 `NextItemId` 分配新实例。
+- `DT_GashaponLotteryGlobal` 中同一盲盒可能含多档同名奖励。仅重复 ID 的计数键改为 `物品ID:每份数量`。旧 `DrawnCounts` 缺少档位信息时保守沿用原 ID 的计数，避免重复发奖。支付必须有一种货币覆盖本批全部阶梯。预掷只检查余额，正式掷骰结算。`ValidationDiceRequest` 缺少独立回包证据，拒绝再次抽取。现有概率、重复角色兑换和阶段时序仍待实机核对。
+- `player.profile.v1` 与玩家主记录同步保存签名，旧扩展中的非空签名优先用于重登显示。旧记录缺少 `BirthdayType` 时按字符串恢复，新记录保留原请求的生日类型。登录时重发已有的头像框、名片、称号、生日和显示选项。未绑定存档的会话不确认修改成功。
+- 换装和染色按已拥有角色及其时装目录校验，提交后刷新对应 Pawn 和类型 43 角色详情。`appearance.masks.v1` 按角色恢复，未设置时使用原默认值。装饰购买和装备缺价格、解锁与归属证据，暂时拒绝，不改写旧装饰记录。
+- 1.5.14 生成器和 SDK 证据匹配 119 个 RPC、197 个字段与 17 个上界。启动回环检查文件日志，移动样本包含保存的旋转和速度。`--gacha` 使用临时 SQLite 验证写入失败回滚、完整盲盒、保底角色登记、资料重登和外观同步。命令行与回环测试不代表真实客户端实机验收。
+
 ## 2026-11-29 官方传送点数据与技能能量/体力消耗修复
 
 - **官方大世界传送点补齐**：从 `G:\EbonCore-Dumper\out\reflection\injected_20261129_173851_19248` 逐字节导入 `DT_TeleportPoint.jsonl`（126 行、`unresolved=0`，其中大世界 `XL_map_bigworld_test` 60 行、`Maps_4N` 63 行，覆盖 `DT_MiniMapFixedIcons` 中全部 95 条转移图标及迷雾关联），并在 `Resources/resource_manifest.jsonl`、`Resources/resource_state.json` 与 `Resources/dumper_import.json` 中保留真实来源与 `build_sha256`。

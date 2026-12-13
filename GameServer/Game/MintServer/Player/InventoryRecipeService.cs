@@ -19,23 +19,29 @@ public sealed class InventoryRecipeService(PlayerPersistence persistence, Invent
 
     public bool Execute(bool decompose, string itemId, int batches, string operationId)
     {
+        return Apply(operationId, new(decompose, itemId, batches), data => Craft(data, decompose, itemId, batches));
+    }
+
+    // Reliable bunches are deduplicated by ChannelState. The recipe wire format has no operation ID.
+    internal void ExecuteRpc(bool decompose, string itemId, int batches) =>
+        persistence.Update(data => Craft(data, decompose, itemId, batches));
+
+    private void Craft(PlayerData data, bool decompose, string itemId, int batches)
+    {
         if (batches <= 0) throw new InvalidDataException("Recipe batch count must be positive.");
-        return Apply(operationId, new(decompose, itemId, batches), data =>
+        var pieces = catalog.Recipe(decompose, itemId);
+        if (decompose)
         {
-            var pieces = catalog.Recipe(decompose, itemId);
-            if (decompose)
-            {
-                BackpackStacks.Spend(data, itemId, batches);
-                foreach (var piece in pieces)
-                    BackpackStacks.Add(data, catalog, piece.TemplateId, InventoryCatalog.Backpack, checked(piece.Quantity * batches));
-            }
-            else
-            {
-                foreach (var piece in pieces)
-                    BackpackStacks.Spend(data, piece.TemplateId, checked(piece.Quantity * batches));
-                BackpackStacks.Add(data, catalog, itemId, InventoryCatalog.Backpack, batches);
-            }
-        });
+            BackpackStacks.Spend(data, itemId, batches);
+            foreach (var piece in pieces)
+                BackpackStacks.Add(data, catalog, piece.TemplateId, InventoryCatalog.Backpack, checked(piece.Quantity * batches));
+        }
+        else
+        {
+            foreach (var piece in pieces)
+                BackpackStacks.Spend(data, piece.TemplateId, checked(piece.Quantity * batches));
+            BackpackStacks.Add(data, catalog, itemId, InventoryCatalog.Backpack, batches);
+        }
     }
 
     public bool Grant(string itemId, long quantity, string operationId)
@@ -45,7 +51,7 @@ public sealed class InventoryRecipeService(PlayerPersistence persistence, Invent
         if (isGold) itemId = InventoryCatalog.RecipeGold;
         return Apply(operationId, new(false, itemId, quantity) { IsGrant = true }, data =>
         {
-            if (isGold) BackpackStacks.CreditRecipeGold(data, quantity);
+            if (isGold) BackpackStacks.Credit(data, itemId, quantity, long.MaxValue);
             else BackpackStacks.Add(data, catalog, itemId, InventoryCatalog.Backpack, quantity);
         });
     }

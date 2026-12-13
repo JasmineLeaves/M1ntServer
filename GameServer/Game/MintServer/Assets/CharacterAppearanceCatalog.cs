@@ -105,6 +105,14 @@ internal sealed class CharacterAppearanceCatalog
             .OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new CharacterFashionDye(pair.Key, pair.Value))).ToArray();
     }
 
+    // The permissive legacy save fallback must not authorize an incoming equip request.
+    internal string EquipId(string characterId, string id) =>
+        _defaults.ContainsKey(characterId) && ResolveId(characterId, id) is { } resolved ? resolved
+            : throw new InvalidDataException($"Unknown fashion '{id}' for character '{characterId}'.");
+
+    internal int DyeFor(string characterId, string id, CharacterData saved) =>
+        NameComparer.Equals(_defaults.GetValueOrDefault(characterId), id) ? DefaultDye(saved, id) : SavedDye(saved, id) ?? -1;
+
     internal string? ResolveId(string characterId, string id)
     {
         if (NameComparer.Equals(id, CharacterData.LegacyDefaultFashionId))

@@ -2,6 +2,7 @@
 import json
 import socket
 import struct
+import time
 import urllib.parse
 import urllib.request
 
@@ -110,6 +111,20 @@ def verify_entry_1514():
     def message(client, name, index):
         return next(data for _, layout, opcode, data in client.rpcs if layout == name and opcode == index)
 
+    def request_inventory(client, expected):
+        # First-time serialization of all characters can outlast a single UDP drain under load.
+        before = len(client.rpcs)
+        client.rpc(3, rpc['ServerRequestActorItems'])
+        deadline = time.monotonic() + 2
+        while True:
+            replies = [bits for ch, layout, index, bits in client.rpcs[before:]
+                       if ch == 3 and layout == 'PlayerControllerBase' and index == rpc['ClientInventoryNotifyMessage']]
+            if len(replies) >= expected:
+                return replies
+            if time.monotonic() >= deadline:
+                raise AssertionError(f'Expected {expected} character inventory notifications, received {len(replies)}')
+            client.drain()
+
     try:
         server.start()
         saved = server.path.read_bytes()
@@ -160,8 +175,7 @@ def verify_entry_1514():
                 client.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(client.actors[4][0]))
                 assert pawn['server_ready_flag']
                 print(f'[PASS] {release} eight ability specs, ClientRestart and acknowledged Mint possession')
-                client.rpc(3, rpc['ServerRequestActorItems'])
-                owned = read_inventory(message(client, 'PlayerControllerBase', rpc['ClientInventoryNotifyMessage']))
+                owned = read_inventory(request_inventory(client, 1)[0])
                 assert len(owned) == 27 and {'1019', '1090', '1003', '1004'} <= owned.keys()
                 assert not ({'1056', '1091', '1999'} & owned.keys())
                 assert all(detail['CharacterLevel'] == 1 for _, _, detail in owned.values())
@@ -172,11 +186,7 @@ def verify_entry_1514():
                 role, records = decode_records(archive)
                 assert role == account and {'TeleportRecord', 'MiniMapFogRecord'} <= records.keys()
                 print(f'[PASS] {release} GameSDK 1649 map records match the Travel role')
-                before = len(client.rpcs)
-                client.rpc(3, rpc['ServerRequestActorItems'])
-                replay = [bits for ch, _, index, bits in client.rpcs[before:]
-                          if ch == 3 and index == rpc['ClientInventoryNotifyMessage']]
-                assert len(replay) >= 2
+                replay = request_inventory(client, 2)
                 assert read_inventory(replay[0]) == owned == read_inventory(replay[1], 43)
                 state_calls = [index for _, name, index, _ in client.rpcs if name == 'PlayerState']
                 assert state_calls.index(rpc['ClientPlayerProperties']) < state_calls.index(rpc['ClientInitialRpcsFinished'])

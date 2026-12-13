@@ -18,10 +18,10 @@ internal static class BackpackStacks
         Create(data, id, quantity);
     }
 
-    public static void CreditRecipeGold(PlayerData data, long quantity)
+    public static void Credit(PlayerData data, string id, long quantity, long maximum)
     {
-        var id = InventoryCatalog.RecipeGold;
-        if (!IncreaseExisting(data, id, quantity, long.MaxValue)) Create(data, id, quantity);
+        if (quantity <= 0 || quantity > maximum) throw new InvalidDataException($"Invalid credit quantity for {id}.");
+        if (!IncreaseExisting(data, id, quantity, maximum)) Create(data, id, quantity);
     }
 
     private static bool IncreaseExisting(PlayerData data, string id, long quantity, long maximum)
@@ -44,6 +44,7 @@ internal static class BackpackStacks
 
     public static void Spend(PlayerData data, string id, long quantity)
     {
+        if (quantity <= 0) throw new InvalidDataException("Inventory cost must be positive.");
         foreach (var item in Find(data, id).Where(item => !item.Locked).ToArray())
         {
             var removed = Math.Min(item.Quantity, quantity);

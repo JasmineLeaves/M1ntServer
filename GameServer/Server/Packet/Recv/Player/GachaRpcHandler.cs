@@ -1,4 +1,4 @@
-using MintServer.GameServer.Game.MintServer.Player;
+using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
@@ -20,6 +20,7 @@ public static class GachaRpcHandler
 
         try
         {
+            var ownedBefore = world.Player.Persistence?.Current.Characters.Count ?? 0;
             switch (rpc)
             {
                 case MintServerRpc.ServerGashaponRPC:
@@ -47,9 +48,11 @@ public static class GachaRpcHandler
                     break;
                 }
             }
+            if (world.Player.Persistence?.Current.Characters.Count > ownedBefore)
+                PlayerInitializationSender.QueueNewCharacters(world, session.Connection, ownedBefore);
         }
-        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or OverflowException
-            or System.Data.DBConcurrencyException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or OverflowException
+            or System.Text.Json.JsonException or System.Data.DBConcurrencyException or Microsoft.Data.Sqlite.SqliteException)
         {
             Logger.Warn($"Rejected gacha RPC {rpc}: {ex.Message}");
         }

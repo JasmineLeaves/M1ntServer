@@ -1,5 +1,11 @@
 # 角色页面空白：补齐角色物品详情
 
+## 2026-12-13 换装、染色和外观选项
+
+`EquipReq`、`EquipDyeReq` 先核对已拥有角色和角色专属时装目录。切换前保留原时装的染色，切回时恢复该时装的历史值。提交后只刷新目标角色已生成的 Pawn，并重载该角色的库存详情。外观显示选项按角色 ID 保存在 `appearance.masks.v1`，未上场角色的修改不会影响当前 Pawn。缺少购买价格、装饰解锁或归属规则时拒绝购买和装饰装备。染色解锁、收费和实际界面表现仍待验证。
+
+本地资源核对使用 `python tools/generate_character_appearances.py --source Resources/data/DataTable/Character/Appearance --check`。1.5.14 快照记录了 27 个默认时装、111 个角色时装与 19 个其他外观。
+
 ## 2026-11-28 默认时装与角色归属
 
 当前协议通过 `Resources/CharacterAppearances.json` 为 27 个角色解析实际默认时装，例如薄荷为 `Fashion_1019_0`，Adler 为 `Fashion_1033_0`，曳尔沐为 `Fashion_1090_0`。目录从已保存的 `DT_AppearanceData` 和 `DT_DefaultAppearanceData` 导出，记录两份源文件的 SHA-256。129 条外观中有 110 条角色时装和 19 条滑翔外观。运行时只读取 ID、角色归属和默认关系。 [服务端外观目录](../Resources/CharacterAppearances.json)

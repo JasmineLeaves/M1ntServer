@@ -292,26 +292,32 @@ public static class SocialAndGachaWire
     {
         if (entry.Type != ParameterWrapperType.Bool)
             throw new InvalidDataException($"Expected Bool wrapper, got {entry.Type}.");
-        return entry.BinaryData.Length >= 4
-            ? BinaryPrimitives.ReadInt32LittleEndian(entry.BinaryData) != 0
-            : entry.BinaryData.Length == 1 && entry.BinaryData[0] != 0;
+        return entry.BinaryData.Length switch
+        {
+            1 => entry.BinaryData[0] != 0,
+            4 => BinaryPrimitives.ReadInt32LittleEndian(entry.BinaryData) != 0,
+            _ => throw new InvalidDataException("Invalid Bool payload size.")
+        };
     }
 
     public static int UnwrapInt32(ParameterWrapperEntry entry)
     {
         if (entry.Type is not (ParameterWrapperType.Int32 or ParameterWrapperType.UInt32 or ParameterWrapperType.Enum)
-            || entry.BinaryData.Length < 4)
+            || entry.BinaryData.Length != 4)
             throw new InvalidDataException($"Expected Int32 wrapper, got {entry.Type}.");
         return BinaryPrimitives.ReadInt32LittleEndian(entry.BinaryData);
     }
 
     public static long UnwrapInt64(ParameterWrapperEntry entry)
     {
-        if (entry.Type == ParameterWrapperType.Int64 && entry.BinaryData.Length >= 8)
-            return BinaryPrimitives.ReadInt64LittleEndian(entry.BinaryData);
-        if (entry.Type == ParameterWrapperType.Int32 && entry.BinaryData.Length >= 4)
-            return BinaryPrimitives.ReadInt32LittleEndian(entry.BinaryData);
-        throw new InvalidDataException($"Expected Int64 wrapper, got {entry.Type}.");
+        return (entry.Type, entry.BinaryData.Length) switch
+        {
+            (ParameterWrapperType.Int32, 4) => BinaryPrimitives.ReadInt32LittleEndian(entry.BinaryData),
+            (ParameterWrapperType.Int64, 8) => BinaryPrimitives.ReadInt64LittleEndian(entry.BinaryData),
+            (ParameterWrapperType.UInt32, 4) => BinaryPrimitives.ReadUInt32LittleEndian(entry.BinaryData),
+            (ParameterWrapperType.UInt64, 8) => checked((long)BinaryPrimitives.ReadUInt64LittleEndian(entry.BinaryData)),
+            _ => throw new InvalidDataException($"Invalid integer wrapper: {entry.Type}.")
+        };
     }
 
     public static string UnwrapNameOrString(ParameterWrapperEntry entry)
@@ -319,7 +325,9 @@ public static class SocialAndGachaWire
         if (entry.Type is not (ParameterWrapperType.Name or ParameterWrapperType.String))
             throw new InvalidDataException($"Expected Name/String wrapper, got {entry.Type}.");
         var pos = 0;
-        return ReadArchiveString(entry.BinaryData, ref pos);
+        var value = ReadArchiveString(entry.BinaryData, ref pos);
+        if (pos != entry.BinaryData.Length) throw new InvalidDataException("Trailing bytes in Name/String wrapper.");
+        return value;
     }
 
     public static IReadOnlyList<(string ItemId, long Quantity)> UnwrapCycleItems(ParameterWrapperEntry entry)
@@ -334,8 +342,8 @@ public static class SocialAndGachaWire
         for (var i = 0; i < count; i++)
         {
             string? itemId = null;
-            long num = 0;
-            while (pos < span.Length)
+            long? num = null;
+            while (true)
             {
                 var propName = ReadArchiveString(span, ref pos);
                 if (propName == "None") break;
@@ -343,26 +351,34 @@ public static class SocialAndGachaWire
                 var propSize = ReadInt32(span, ref pos);
                 _ = ReadInt32(span, ref pos); // ArrayIndex
                 SkipPropertyTagMeta(span, ref pos, propType);
-                var hasGuid = span[pos++];
-                if (hasGuid != 0) pos += 16;
-                var end = checked(pos + propSize);
-                if (end > span.Length) throw new InvalidDataException("Truncated tagged property payload.");
-                if (propName == "CycleItemID" && propType == "NameProperty")
+                if (pos >= span.Length) throw new InvalidDataException("Truncated recycle property tag.");
+                if (span[pos++] != 0) pos += 16;
+                if (propSize < 0 || propSize > span.Length - pos)
+                    throw new InvalidDataException("Invalid recycle property size.");
+                var end = pos + propSize;
+                if (propName == "CycleItemID")
                 {
-                    var p = pos;
-                    itemId = ReadArchiveString(span, ref p);
+                    if (itemId != null || propType != "NameProperty") throw new InvalidDataException("Invalid recycle item ID.");
+                    itemId = ReadArchiveString(span, ref pos);
+                    if (pos != end) throw new InvalidDataException("Invalid recycle item ID length.");
                 }
-                else if (propName == "Num" && (propType is "Int64Property" or "IntProperty"))
+                else if (propName == "Num")
                 {
-                    num = propSize >= 8
-                        ? BinaryPrimitives.ReadInt64LittleEndian(span.AsSpan(pos, 8))
-                        : BinaryPrimitives.ReadInt32LittleEndian(span.AsSpan(pos, 4));
+                    if (num != null) throw new InvalidDataException("Duplicate recycle quantity.");
+                    num = (propType, propSize) switch
+                    {
+                        ("Int64Property", 8) => BinaryPrimitives.ReadInt64LittleEndian(span.AsSpan(pos, 8)),
+                        ("IntProperty", 4) => BinaryPrimitives.ReadInt32LittleEndian(span.AsSpan(pos, 4)),
+                        _ => throw new InvalidDataException("Invalid recycle quantity type or length.")
+                    };
                 }
                 pos = end;
             }
-            if (!string.IsNullOrWhiteSpace(itemId) && num > 0)
-                result.Add((itemId, num));
+            if (string.IsNullOrWhiteSpace(itemId) || itemId.Any(char.IsControl) || num is null or <= 0)
+                throw new InvalidDataException("Invalid recycle item or quantity.");
+            result.Add((itemId, num.Value));
         }
+        if (pos != span.Length) throw new InvalidDataException("Trailing data in recycle list.");
         return result;
     }
 

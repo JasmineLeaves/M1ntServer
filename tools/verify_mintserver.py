@@ -152,7 +152,8 @@ def main():
             startup = (server.directory / 'server.log').read_text(encoding='utf-8')
         assert '\x1b' not in startup, 'redirected output must not contain interactive escape codes'
         modules = re.findall(r'^\[\d{2}:\d{2}:\d{2}\] \[(\w+)\] \[INFO\]', startup, re.M)
-        assert modules == ['Program', 'Program', 'Program', 'Resources', 'Resources', 'GameServer', 'GameSDK', 'WebServer', 'Program'], startup
+        assert modules == ['Program', 'Program', 'Program', 'Program', 'Resources', 'Resources', 'GameServer', 'GameSDK', 'WebServer', 'Program'], startup
+        assert '[Program] [INFO] Log file: ' in startup and any((server.directory / 'Logs').glob('mintserver-*.log'))
         assert 'MintServer starting...' in startup and 'Game profile: Neverness to Everness 1.5.14' in startup
         assert f'Game server listening on {server.config["UdpAddress"]} (UDP)' in startup
         assert f'GameSDK server listening on {server.config["GameSdkAddress"]} (TCP)' in startup

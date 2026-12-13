@@ -45,8 +45,19 @@ public static class PlayerInitializationSender
         state.Rpcs.AddRange(PlayerRpcPackets.Initialization(world.Profile,
             showAllGameUi ? notifications ?? world.Assets.FunctionActivationIds : [],
             showAllGameUi ? world.Assets.UiSwitchIds : []));
+        if (!world.Profile.UsesReferenceLayouts) PlayerCustomizationSender.RestoreProfile(world);
         world.Gacha.QueueInitialState(snapshot.State);
         Recv.Player.SocialRpcHandler.QueueInitialState(world, snapshot.State);
+    }
+
+    internal static void QueueNewCharacters(MintServerWorld world, MintServerConnection connection, int previousCount)
+    {
+        var snapshot = world.Player.GetActorItemsSnapshot();
+        var added = snapshot.Details.Skip(previousCount).ToArray();
+        if (added.Length == 0 || !snapshot.Inventory.Valid) return;
+        world.ActorObject(connection.Controller).Rpcs.Add(
+            InventoryRpcPackets.InitialInventoryItems(snapshot.Inventory, added, world.Profile));
+        QueueFormations(world);
     }
 
     public static void QueueFormations(MintServerWorld world, int? previousIndex = null)

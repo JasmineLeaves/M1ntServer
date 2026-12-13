@@ -78,6 +78,7 @@ public sealed class GachaCatalog
     public GashaponBaseConfig GashaponBase { get; }
     public FrozenDictionary<string, GashaponPoolDefinition> GashaponPools { get; }
     public FrozenDictionary<string, BlindBoxPoolDefinition> BlindBoxes { get; }
+    internal FrozenSet<string> GashaponPrizeIds { get; }
     public FrozenDictionary<string, DiceSkinDefinition> DiceSkins { get; }
     public FrozenDictionary<string, IReadOnlyList<DropGroupEntry>> DropGroups { get; }
     public FrozenDictionary<string, IReadOnlyList<DropSequenceItem>> DropSequences { get; }
@@ -101,6 +102,11 @@ public sealed class GachaCatalog
         DiceSkins = diceSkins;
         DropGroups = dropGroups;
         DropSequences = dropSequences;
+        GashaponPrizeIds = gashaponPools.Values
+            .SelectMany(pool => dropGroups.TryGetValue(pool.DropId, out var groups)
+                ? groups.Select(group => group.SequenceId) : [pool.DropId])
+            .SelectMany(sequence => dropSequences.GetValueOrDefault(sequence) ?? [])
+            .Select(item => item.ItemId).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
     }
 
     public static GachaCatalog Load(string directory)

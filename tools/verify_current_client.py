@@ -77,7 +77,9 @@ def main():
         assert abilities.pos == abilities.length
         passed('classic ability FastArray, weak object and scoped element handles decode completely')
         def move_sample(timestamp, z, mode):
-            body = Bits().write(32, struct.unpack('<I', struct.pack('<f', timestamp))[0])
+            # 1.5.14 FHTCharacterNetworkMoveData prefixes saved rotation and velocity.
+            body = Bits().write(3, 0).write(7, 1).write(3, 0)
+            body.write(32, struct.unpack('<I', struct.pack('<f', timestamp))[0])
             body.write(7, 1).write(3, 0)  # Three zero components, one bit each.
             body.write(7, 16).write(16, 10).write(16, 20).write(16, z & 0xffff)
             body.write(3, 0).write(3, 0)  # Rotation, flags, movement base and bone absent.

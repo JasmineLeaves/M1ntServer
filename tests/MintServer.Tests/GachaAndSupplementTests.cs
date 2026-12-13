@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
@@ -114,7 +115,7 @@ internal static class GachaAndSupplementTests
             Require(sr.SequenceEqual(["Emoji_1", "Emoji_2"]));
         });
 
-        Check("Client1514 profile binds 82 RPCs and queues initial Gacha and Social state", () =>
+        Check("Client1514 profile queues initial Gacha and Social state", () =>
         {
             var profile = MintServerProtocolProfiles.Client1514;
             Require(profile.ClientSha256 == "8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657");
@@ -202,6 +203,47 @@ internal static class GachaAndSupplementTests
                     var stateArchetype = world.Actors[stateGuid].Archetype;
                     var persistence = world.Player.Persistence!;
 
+                    ParameterWrapperEntry RecycleItems(params (string Id, long Quantity)[] entries) =>
+                        new(ParameterWrapperType.Array, null, SocialAndGachaWire.BuildBytes(ms =>
+                        {
+                            SocialAndGachaWire.WriteInt32(ms, entries.Length);
+                            foreach (var (id, quantity) in entries)
+                            {
+                                SocialAndGachaWire.WriteTaggedName(ms, "CycleItemID", id);
+                                SocialAndGachaWire.WriteTaggedInt64(ms, "Num", quantity);
+                                SocialAndGachaWire.WriteTaggedStructEnd(ms);
+                            }
+                        }));
+                    var currency = assets.Gacha.GashaponPrizeIds.First();
+                    GrantCurrency(persistence, currency, 2);
+                    var before = persistence.Snapshot;
+                    var otherPrize = assets.Gacha.GashaponPrizeIds.First(id => id != currency);
+                    var missing = world.Gacha.HandleGashapon(stateGuid, (int)GashaponMsgCToS.Recycle,
+                        [RecycleItems((currency, 1), (otherPrize, 1))]);
+                    Require(!missing.Success && persistence.Snapshot.Revision == before.Revision);
+                    var recycle = world.Gacha.HandleGashapon(stateGuid, (int)GashaponMsgCToS.Recycle,
+                        [RecycleItems((currency, 1), (currency.ToUpperInvariant(), 2))]);
+                    Require(!recycle.Success && recycle.Rewards.Count == 0);
+                    Require(persistence.Snapshot.Revision == before.Revision && db.LoadPlayer(alice)!.Revision == before.Revision);
+                    Require(persistence.Snapshot.Inventory.Single().Quantity == 2);
+                    var invalid = RecycleItems((currency, 1), (currency, 0));
+                    foreach (var malformed in new[] { invalid, invalid with { BinaryData = invalid.BinaryData[..^1] } })
+                    {
+                        try
+                        {
+                            world.Gacha.HandleGashapon(stateGuid, (int)GashaponMsgCToS.Recycle, [malformed]);
+                            throw new InvalidOperationException("Invalid recycle entry accepted.");
+                        }
+                        catch (InvalidDataException) { }
+                        Require(persistence.Snapshot.Revision == before.Revision);
+                    }
+                    var recycled = world.Gacha.HandleGashapon(stateGuid, (int)GashaponMsgCToS.Recycle,
+                        [RecycleItems((currency, 1), (currency, 1))]);
+                    Require(recycled.Success && persistence.Snapshot.Revision == before.Revision + 1);
+                    var credit = persistence.Snapshot.Inventory.Single();
+                    Require(credit.InstanceId == before.NextItemId && credit.TemplateId == assets.Gacha.GashaponBase.ReplacementId);
+                    Require(credit.Quantity == 2L * assets.Gacha.GashaponBase.ReplacementFraction);
+
                     // 1. Gashapon machine draw & insufficient currency rejection
                     var gashaPool = assets.Gacha.GashaponPools.Keys.First();
                     var openGasha = new BitWriter();
@@ -209,10 +251,12 @@ internal static class GachaAndSupplementTests
                     SocialAndGachaWire.WriteWrapperArray(openGasha, []);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponRPC), openGasha.Buffer.Reader());
 
+                    before = persistence.Snapshot;
                     var gashaDrawFail = new BitWriter();
                     gashaDrawFail.U32((uint)GashaponMsgCToS.Raffle);
                     SocialAndGachaWire.WriteWrapperArray(gashaDrawFail, [SocialAndGachaWire.WrapBool(true), SocialAndGachaWire.WrapName(gashaPool)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponRPC), gashaDrawFail.Buffer.Reader());
+                    Require(persistence.Snapshot.Revision == before.Revision);
                     var clientGashaIdx = profile.Rpc(MintServerRpc.ClientGashaponRPC);
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r =>
                     {
@@ -222,6 +266,10 @@ internal static class GachaAndSupplementTests
                     }));
 
                     GrantCurrency(persistence, assets.Gacha.GashaponBase.CurrencyId, 20);
+                    before = persistence.Snapshot;
+                    var ticket = world.Gacha.HandleGashapon(stateGuid, (int)GashaponMsgCToS.Recycle,
+                        [RecycleItems((assets.Gacha.GashaponBase.CurrencyId, 1))]);
+                    Require(!ticket.Success && persistence.Snapshot.Revision == before.Revision);
                     world.ActorObject(stateGuid).Rpcs.Clear();
                     var gashaDrawOk = new BitWriter();
                     gashaDrawOk.U32((uint)GashaponMsgCToS.Raffle);
@@ -235,13 +283,29 @@ internal static class GachaAndSupplementTests
                     }));
 
                     // 2. Blind-box draw, skip anim toggle & paginated records
-                    var box = assets.Gacha.BlindBoxes.Values.First();
+                    var box = assets.Gacha.BlindBoxes["MangHe_bsj"];
                     if (box.PaySteps.Count > 0)
                         GrantCurrency(persistence, box.PaySteps[0].ItemId, 10000);
                     world.ActorObject(stateGuid).Rpcs.Clear();
+                    before = persistence.Snapshot;
                     var bbDraw = new BitWriter();
                     bbDraw.Write(3, (ulong)GashaponLotteryMsgCTS.LotteryReq);
                     SocialAndGachaWire.WriteWrapperArray(bbDraw, [SocialAndGachaWire.WrapInt32(1), SocialAndGachaWire.WrapName(box.BoxId)]);
+                    void Sql(string sql)
+                    {
+                        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+                            { DataSource = Path.Combine(dir.FullName, "test.sqlite3"), Pooling = false }.ToString());
+                        connection.Open();
+                        using var command = connection.CreateCommand();
+                        command.CommandText = sql;
+                        command.ExecuteNonQuery();
+                    }
+                    Sql("CREATE TRIGGER reject_gacha BEFORE INSERT ON player_features WHEN NEW.feature_key='gacha.v1' BEGIN SELECT RAISE(ABORT,'fixture gacha'); END;");
+                    var pendingInventory = world.ActorObject(conn.Controller).Rpcs.Count;
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponLotteryRpc), bbDraw.Buffer.Reader());
+                    Require(before.Revision == db.LoadPlayer(alice)!.Revision && before.Revision == persistence.Snapshot.Revision);
+                    Require(world.ActorObject(conn.Controller).Rpcs.Count == pendingInventory && world.ActorObject(stateGuid).Rpcs.Count == 0);
+                    Sql("DROP TRIGGER reject_gacha");
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponLotteryRpc), bbDraw.Buffer.Reader());
                     var clientBbIdx = profile.Rpc(MintServerRpc.ClientGashaponLotteryRpc);
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r =>
@@ -251,6 +315,21 @@ internal static class GachaAndSupplementTests
                         return rr.Bit() && rr.Read(2) == (byte)GashaponLotteryMsgSTC.LotteryRec;
                     }));
 
+                    Require(persistence.Snapshot.Revision == before.Revision + 1);
+                    Require(db.LoadPlayer(alice)!.Features["gacha.v1"].Deserialize<PersistentGachaState>()!.BlindBoxRecords.Count == 1);
+                    var payId = box.PaySteps[0].ItemId;
+                    var restCost = box.PaySteps.Where(p => p.ItemId == payId && p.MinCount > 1).Sum(p => p.Price);
+                    GrantCurrency(persistence, payId, restCost);
+                    before = persistence.Snapshot;
+                    var remainder = world.Gacha.HandleGashaponLottery(stateGuid, GashaponLotteryMsgCTS.LotteryReq,
+                        [SocialAndGachaWire.WrapInt32(14), SocialAndGachaWire.WrapName(box.BoxId.ToUpperInvariant())]);
+                    Require(remainder.Success && remainder.Rewards.Count == 14 && persistence.Snapshot.Revision == before.Revision + 1);
+                    var boxSave = db.LoadPlayer(alice)!.Features["gacha.v1"].Deserialize<PersistentGachaState>()!.BlindBoxes[box.BoxId];
+                    Require(boxSave.DrawsDone == 15 && boxSave.DrawnCounts["DiceNormal:10"] == 1 && boxSave.DrawnCounts["DiceNormal:3"] == 1);
+                    Require(!persistence.Snapshot.Inventory.Any(i => i.TemplateId == payId));
+                    var exhausted = world.Gacha.HandleGashaponLottery(stateGuid, GashaponLotteryMsgCTS.LotteryReq,
+                        [SocialAndGachaWire.WrapInt32(1), SocialAndGachaWire.WrapName(box.BoxId)]);
+                    Require(!exhausted.Success && persistence.Snapshot.Revision == before.Revision + 1);
                     var bbSkip = new BitWriter();
                     bbSkip.Write(3, (ulong)GashaponLotteryMsgCTS.LotteryRecordSkipAnim);
                     SocialAndGachaWire.WriteWrapperArray(bbSkip, [SocialAndGachaWire.WrapBool(true)]);
@@ -278,10 +357,16 @@ internal static class GachaAndSupplementTests
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerMonopolyRpc), choose.Buffer.Reader());
 
                     world.ActorObject(stateGuid).Rpcs.Clear();
+                    before = persistence.Snapshot;
+                    var preview = world.Gacha.HandleMonopoly(stateGuid, MonopolyRpcMsgCToS.PreRollDiceRequest,
+                        [SocialAndGachaWire.WrapName(mod.ModuleId), SocialAndGachaWire.WrapBool(true)]);
+                    Require(preview.Success && preview.Rewards.Count == 0 && persistence.Snapshot.Revision == before.Revision);
                     var rollTen = new BitWriter();
                     rollTen.Write(4, (ulong)MonopolyRpcMsgCToS.RollDiceRequest);
                     SocialAndGachaWire.WriteWrapperArray(rollTen, [SocialAndGachaWire.WrapName(mod.ModuleId), SocialAndGachaWire.WrapBool(true)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerMonopolyRpc), rollTen.Buffer.Reader());
+                    Require(persistence.Snapshot.Revision == before.Revision + 1);
+                    Require(db.LoadPlayer(alice)!.Features["gacha.v1"].Deserialize<PersistentGachaState>()!.MonopolyRecords.Count == 10);
                     var clientMonoIdx = profile.Rpc(MintServerRpc.ClientMonopolyRpc);
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r =>
                     {
@@ -326,6 +411,8 @@ internal static class GachaAndSupplementTests
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerEditPlayerInfoRPC), signReq.Buffer.Reader());
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientEditPlayerInfoRPC)));
 
+                    Require(persistence.Snapshot.Signature == "Hello MintServer");
+                    Require(world.ActorObject(stateGuid).Layout.Get<string>("sign_content") == "Hello MintServer");
                     var bdayReq = new BitWriter();
                     bdayReq.U32((uint)EditPlayerInfoCToS.EditPlayerInfoBirthday);
                     SocialAndGachaWire.WriteWrapperArray(bdayReq, [SocialAndGachaWire.WrapString("05-20")]);
@@ -342,6 +429,7 @@ internal static class GachaAndSupplementTests
                     // 6. Appearance RPC (EquipDyeReq + EquipFashionMask)
                     world.ActorObject(stateGuid).Rpcs.Clear();
                     var mintSelection = assets.Appearance.Selection("1019", null);
+                    world.ActorObject(conn.Controller).Rpcs.Clear();
                     var dyeReq = new BitWriter();
                     dyeReq.Write(3, (ulong)AppearanceMsgCToS.EquipDyeReq);
                     SocialAndGachaWire.WriteWrapperArray(dyeReq, [
@@ -352,19 +440,67 @@ internal static class GachaAndSupplementTests
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), dyeReq.Buffer.Reader());
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientAppearanceRpc)));
 
+                    var pawn = world.ActorObject(world.Player.PawnGuid).Layout;
+                    Require(pawn.Get<int>("dye_id") == 2);
+                    var updated = world.ActorObject(conn.Controller).Rpcs.Single(r => r.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data.Reader();
+                    Require(updated.Bit() && updated.Packed() == world.Player.InventoryGuid.Value && updated.Bit());
+                    Require(updated.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 43 && updated.Bit() && updated.Read(16) == 1);
+                    Require(updated.Name().Text == "1019");
+                    void Equip(string id, string fashion)
+                    {
+                        var request = new BitWriter();
+                        request.Write(3, (ulong)AppearanceMsgCToS.EquipReq);
+                        SocialAndGachaWire.WriteWrapperArray(request, [SocialAndGachaWire.WrapName(id), SocialAndGachaWire.WrapName(fashion)]);
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), request.Buffer.Reader());
+                    }
+                    before = persistence.Snapshot;
+                    world.ActorObject(stateGuid).Rpcs.Clear();
+                    Equip("missing", CharacterData.LegacyDefaultFashionId);
+                    Equip("1019", "Fashion_1020_1");
+                    Require(persistence.Snapshot.Revision == before.Revision && world.ActorObject(stateGuid).Rpcs.Count == 0);
+                    Sql("CREATE TRIGGER reject_appearance BEFORE UPDATE ON players BEGIN SELECT RAISE(ABORT,'fixture appearance'); END;");
+                    Equip("1019", "Fashion_1019_1");
+                    Require(world.ActorObject(stateGuid).Rpcs.Count == 0 && pawn.Get<int>("dye_id") == 2);
+                    Require(before.Revision == persistence.Snapshot.Revision && before.Revision == db.LoadPlayer(alice)!.Revision);
+                    Sql("DROP TRIGGER reject_appearance");
+                    Equip("1019", "Fashion_1019_1");
+                    Require(pawn.Get<UnrealName>("fashion_id").Text == "Fashion_1019_1" && pawn.Get<int>("dye_id") == -1);
+                    Equip("1019", mintSelection.FashionId);
+                    Require(pawn.Get<UnrealName>("fashion_id").Text == CharacterData.LegacyDefaultFashionId && pawn.Get<int>("dye_id") == 2);
                     var maskReq = new BitWriter();
                     maskReq.Write(3, (ulong)AppearanceMsgCToS.EquipFashionMask);
                     SocialAndGachaWire.WriteWrapperArray(maskReq, [SocialAndGachaWire.WrapName("1019"), SocialAndGachaWire.WrapInt64(5)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), maskReq.Buffer.Reader());
                     Require(world.ActorObject(world.Player.PawnGuid).Layout.Get<ulong>("appearance_option_mask") == 5UL);
 
+                    world.Player.SetAppearanceMask("1090", 7UL);
+                    Require(pawn.Get<ulong>("appearance_option_mask") == 5UL);
+
                     // 7. Compose RPC (real transactional recipe execution via InventoryRecipeService)
-                    var composeTarget = assets.Inventory.ComposeIds.FirstOrDefault();
-                    if (assets.Inventory.Available && composeTarget != null && world.Player.InventoryRecipes != null)
                     {
+                        const string composeTarget = "Equipment_OrangeTicket";
+                        Require(assets.Inventory.ComposeIds.Contains(composeTarget) && !assets.Inventory.ComposeIds.Contains("Equipment_BlueTicket"));
                         foreach (var reqPiece in assets.Inventory.Recipe(false, composeTarget))
-                            world.Player.InventoryRecipes.Grant(reqPiece.TemplateId, reqPiece.Quantity, $"seed-cmp-{reqPiece.TemplateId}");
+                            world.Player.InventoryRecipes!.Grant(reqPiece.TemplateId, reqPiece.Quantity, $"seed-cmp-{reqPiece.TemplateId}");
                         world.ActorObject(stateGuid).Rpcs.Clear();
+                        before = persistence.Snapshot;
+                        foreach (var (type, amount) in new[]
+                        {
+                            (-1, SocialAndGachaWire.WrapInt32(1)),
+                            (ComposeRpcHandler.ComposeMsgType, SocialAndGachaWire.WrapBool(true)),
+                            (ComposeRpcHandler.ComposeMsgType, SocialAndGachaWire.WrapInt64(long.MaxValue))
+                        })
+                        {
+                            var invalidRecipe = new BitWriter();
+                            SocialAndGachaWire.WriteHottaRpcMessage(invalidRecipe, new([SocialAndGachaWire.WrapName(composeTarget), amount], type));
+                            RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerComposeRPC), invalidRecipe.Buffer.Reader());
+                            Require(persistence.Snapshot.Revision == before.Revision && world.ActorObject(stateGuid).Rpcs.Count == 0);
+                        }
+                        var missingCount = new BitWriter();
+                        SocialAndGachaWire.WriteHottaRpcMessage(missingCount,
+                            new([SocialAndGachaWire.WrapName(composeTarget)], ComposeRpcHandler.ComposeMsgType));
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerComposeRPC), missingCount.Buffer.Reader());
+                        Require(persistence.Snapshot.Revision == before.Revision && world.ActorObject(stateGuid).Rpcs.Count == 0);
                         var composeReq = new BitWriter();
                         SocialAndGachaWire.WriteHottaRpcMessage(composeReq, new([
                             SocialAndGachaWire.WrapName(composeTarget),
@@ -372,6 +508,17 @@ internal static class GachaAndSupplementTests
                         ], ComposeRpcHandler.ComposeMsgType));
                         RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerComposeRPC), composeReq.Buffer.Reader());
                         Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientComposeRPC)));
+                        var crafted = persistence.Snapshot;
+                        Require(crafted.Revision == before.Revision + 1);
+                        Require(crafted.Features[InventoryRecipeService.FeatureKey].GetRawText() == before.Features[InventoryRecipeService.FeatureKey].GetRawText());
+                        var decompose = new BitWriter();
+                        SocialAndGachaWire.WriteHottaRpcMessage(decompose, new([SocialAndGachaWire.WrapName(composeTarget),
+                            new(ParameterWrapperType.UInt32, null, [1, 0, 0, 0])], ComposeRpcHandler.DecomposeMsgType));
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerComposeRPC), decompose.Buffer.Reader());
+                        Require(persistence.Snapshot.Revision == crafted.Revision + 1);
+                        long Count(PlayerData data, string item) => data.Inventory.Where(i => i.TemplateId == item).Sum(i => i.Quantity);
+                        Require(Count(persistence.Snapshot, composeTarget) == Count(before, composeTarget));
+                        Require(Count(persistence.Snapshot, "Equipment_PurpleTicket") == Count(before, "Equipment_PurpleTicket"));
                     }
 
                     // 8. Custom map mark RPCs (Add, Modify, persist, and Delete)
@@ -434,12 +581,49 @@ internal static class GachaAndSupplementTests
                     RpcDispatcher.Dispatch(session, world.Player.PawnGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerUpdateSaveChatEmojis), spoofEmoji.Buffer.Reader());
                 }
 
+                // A new character grant must register just the new identity, without restarting the pawn.
+                var limitedConfig = new MintServerConfiguration { ProtocolProfile = profile.ClientVersion, UnlockAllCharacters = false };
+                using (var limited = new MintServerWorld(assets, limitedConfig, db, packetProjection: new PlayerPacketProjection()))
+                {
+                    limited.Player.LoadAccount(db, bob);
+                    var conn = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12346)), 100, 200, _ => { });
+                    var session = new MintServerSession(conn, limited);
+                    session.Login("bob");
+                    session.Join();
+                    limited.Player.AcknowledgePossession(conn.Controller, limited.Player.PawnGuid);
+                    var pool = assets.Gacha.Modules["Lottery_AnHunQu"];
+                    var cost = pool.MainCostItem!;
+                    var saves = limited.Player.Persistence!;
+                    GrantCurrency(saves, cost.ItemId, cost.Quantity);
+                    var state = new PersistentGachaState();
+                    state.MonopolyPools[pool.ModuleId] = new() { ModuleId = pool.ModuleId, CardPollCount = pool.PoolGuaranteeCount - 1 };
+                    saves.SetFeature("gacha.v1", JsonSerializer.SerializeToElement(state));
+                    var beforeDraw = saves.Snapshot;
+                    Require(beforeDraw.Characters.All(c => assets.Characters[c.Key].CharacterId != "1004"));
+                    var roll = new BitWriter();
+                    roll.Write(4, (ulong)MonopolyRpcMsgCToS.RollDiceRequest);
+                    SocialAndGachaWire.WriteWrapperArray(roll, [SocialAndGachaWire.WrapName(pool.ModuleId), SocialAndGachaWire.WrapBool(false)]);
+                    var controllerRpcs = limited.ActorObject(conn.Controller).Rpcs;
+                    controllerRpcs.Clear();
+                    var actor = limited.Player.StateGuid;
+                    RpcDispatcher.Dispatch(session, actor, limited.Actors[actor].Archetype, profile.Rpc(MintServerRpc.ServerMonopolyRpc), roll.Buffer.Reader());
+                    var afterDraw = db.LoadPlayer(bob)!;
+                    Require(afterDraw.Revision == beforeDraw.Revision + 1 && afterDraw.Characters.Count == beforeDraw.Characters.Count + 1);
+                    var awarded = afterDraw.Characters.Single(c => assets.Characters[c.Key].CharacterId == "1004");
+                    Require(afterDraw.Features["gacha.v1"].Deserialize<PersistentGachaState>()!.MonopolyPools[pool.ModuleId].CardPollCount == 0);
+                    var packet = controllerRpcs.Single(r => r.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data.Reader();
+                    Require(packet.Bit() && packet.Packed() == limited.Player.InventoryGuid.Value && packet.Bit());
+                    Require(packet.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 3 && packet.Bit() && packet.Read(16) == 1);
+                    Require(packet.Name().Text == "1004" && packet.U32() == awarded.Slot && packet.U32() == awarded.Serial);
+                    Require(!controllerRpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientRetryClientRestart)));
+                }
+
                 // Reconnect & verify persistence of gacha state, blind-box skip, emojis, remarks, and chat history
                 var reloaded = db.LoadPlayer(alice)!;
                 var gachaJson = reloaded.Features["gacha.v1"].Deserialize<PersistentGachaState>()!;
                 Require(gachaJson.SkipBlindBoxAnim);
                 Require(gachaJson.MonopolyRecords.Count == 10);
-                Require(gachaJson.BlindBoxRecords.Count == 1);
+                Require(gachaJson.BlindBoxRecords.Count == 15);
                 Require(gachaJson.MonopolyPools.Values.Any(p => p.SelectedCharacter && p.ChooseItemId == "1019" && p.TotalPollCount == 10));
 
                 var savedEmojis = reloaded.Features["social.emojis.v1"].Deserialize<string[]>()!;
@@ -448,6 +632,7 @@ internal static class GachaAndSupplementTests
                 Require(remarks[bob] == "BestFriend");
                 var chatHistory = new SocialService(db.Social).History(alice, SocialService.Gm.Id);
                 Require(chatHistory.Any(m => m.Text == "[emoji] mint_smile"));
+                Require(reloaded.Signature == "Hello MintServer");
                 var savedProfile = reloaded.Features["player.profile.v1"];
                 Require(savedProfile.GetProperty("Signature").GetString() == "Hello MintServer");
                 Require(savedProfile.GetProperty("Birthday").GetString() == "05-20");
@@ -455,7 +640,33 @@ internal static class GachaAndSupplementTests
                 var reloadedMint = reloaded.Characters.First(c => c.Key == "Player_019_Mint");
                 Require(reloadedMint.DyeId == 2);
                 var savedMasks = reloaded.Features["appearance.masks.v1"].Deserialize<Dictionary<string, ulong>>()!;
-                Require(savedMasks["1019"] == 5UL);
+                Require(savedMasks["1019"] == 5UL && savedMasks["1090"] == 7UL);
+                // A pre-fix save has a stale root signature and the actual edit only in player.profile.v1.
+                reloaded.Signature = "old root";
+                var legacyRevision = db.SavePlayer(reloaded);
+                using (var reconnect = new MintServerWorld(assets, config, db, packetProjection: new PlayerPacketProjection()))
+                {
+                    reconnect.Player.LoadAccount(db, alice);
+                    var conn = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12345)), 100, 200, _ => { });
+                    var session = new MintServerSession(conn, reconnect);
+                    session.Login("alice");
+                    session.Join();
+                    Require(reconnect.ActorObject(reconnect.Player.StateGuid).Layout.Get<string>("sign_content") == "Hello MintServer");
+                    var pawn = reconnect.ActorObject(reconnect.Player.PawnGuid).Layout;
+                    Require(pawn.Get<int>("dye_id") == 2 && pawn.Get<ulong>("appearance_option_mask") == 5UL);
+                    PlayerInitializationSender.QueueActorItems(reconnect, conn);
+                    Require(reconnect.ActorObject(reconnect.Player.StateGuid).Rpcs.Any(r =>
+                    {
+                        if (r.Index != profile.Rpc(MintServerRpc.ClientEditPlayerInfoRPC)) return false;
+                        var reader = r.Data.Reader();
+                        return reader.Bit() && reader.U32() == (uint)EditPlayerInfoSToC.UpdatePlayerInfoBirthday
+                            && SocialAndGachaWire.UnwrapNameOrString(SocialAndGachaWire.ReadWrapperArray(reader).Single()) == "05-20";
+                    }));
+                    Require(db.LoadPlayer(alice)!.Revision == legacyRevision);
+                    reconnect.Player.UpdateProfile(p => p.Signature = "");
+                    Require(reconnect.ActorObject(reconnect.Player.StateGuid).Layout.Get<string>("sign_content") == "");
+                    Require(PlayerProfileState.SignatureFor(db.LoadPlayer(alice)!) == "");
+                }
                 var reloadedMarks = reloaded.Features[MapMarkRpcHandler.CustomMarksFeatureKey]
                     .Deserialize<List<MapMarkRpcHandler.CustomMarkRecord>>()!;
                 Require(reloadedMarks.Count == 1 && reloadedMarks[0].IconIndex == 5 && reloadedMarks[0].Description == "Boss Spot");

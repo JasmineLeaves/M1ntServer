@@ -12,7 +12,7 @@ using MintServer.Util;
 
 namespace MintServer.GameServer.Game.MintServer.Player;
 
-public sealed class MintServerPlayerService(MintServerWorld world)
+public sealed partial class MintServerPlayerService(MintServerWorld world)
 {
     private const float MoveTimestampPeriod = 240F;
     private const double MoveTimestampToleranceSeconds = 1;
@@ -369,8 +369,8 @@ public sealed class MintServerPlayerService(MintServerWorld world)
         state.Set("role_id", saved == null ? defaultRoleId : checked((ulong)saved.AccountId)); state.Set("role_level", saved?.Level ?? 60U);
         var defaultName = world.Profile.UsesReferenceLayouts ? "EbonCore" : "Molly";
         state.Set("player_name_private", saved?.Name ?? defaultName); state.Set("str_role_name", saved?.Name ?? defaultName);
-        state.Set("sign_content", saved?.Signature ?? (world.Profile.UsesReferenceLayouts
-            ? "discord.gg/reversedrooms" : "github.com/xibei1204/M1ntServer"));
+        state.Set("sign_content", saved != null ? PlayerProfileState.SignatureFor(saved)
+            : world.Profile.UsesReferenceLayouts ? "discord.gg/reversedrooms" : "github.com/xibei1204/M1ntServer");
         var defaultAvatarId = world.Profile.UsesReferenceLayouts ? ReferenceDefaultAvatarId : PlayerData.DefaultAvatarId;
         state.Set("avatar_id", UnrealName.Custom(saved?.AvatarId ?? defaultAvatarId));
         controller.Set("pawn", pawnGuid);
@@ -484,6 +484,9 @@ public sealed class MintServerPlayerService(MintServerWorld world)
             : world.Assets.Appearance.ActorSelection(config.CharacterId, savedCharacter);
         character.Initialize("fashion_id", UnrealName.Custom(appearance.FashionId));
         character.Initialize("dye_id", appearance.DyeId);
+        if (!world.Profile.UsesReferenceLayouts && Data is { } data && character.Fields.Any(f => f.Name == "appearance_option_mask")
+            && ReadMasks(data).TryGetValue(config.CharacterId, out var mask))
+            character.Initialize("appearance_option_mask", mask);
         if (layouts.Weapon is { } equipped)
         {
             var mesh = world.Guids.Dynamic("CharacterMesh0"); world.Attach(mesh, guid);

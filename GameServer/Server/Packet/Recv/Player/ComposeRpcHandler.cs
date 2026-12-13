@@ -12,7 +12,6 @@ public static class ComposeRpcHandler
     public const int ComposeMsgType = 0x63;
     public const int DecomposeMsgType = 0x65;
     private static readonly Logger Logger = new("MintServerCompose");
-    private static long _operationSeq;
 
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target, BitReader reader)
     {
@@ -30,29 +29,25 @@ public static class ComposeRpcHandler
             if (world.Player.InventoryRecipes == null)
                 throw new InvalidOperationException("Inventory recipe service is unavailable for this session.");
 
-            if (args.Count < 1)
-                throw new InvalidDataException("Compose RPC requires an item ID parameter.");
+            if (msg.MessageType is not (ComposeMsgType or DecomposeMsgType) || args.Count != 2)
+                throw new InvalidDataException("Expected compose or decompose with an item ID and batch count.");
 
             var itemId = SocialAndGachaWire.UnwrapNameOrString(args[0]).Trim();
             if (string.IsNullOrEmpty(itemId) || itemId.Length > 128 || itemId.Any(char.IsControl))
                 throw new InvalidDataException("Invalid compose item ID.");
 
-            var batches = 1;
-            if (args.Count >= 2 && args[1].Type is ParameterWrapperType.Int32 or ParameterWrapperType.Int64 or ParameterWrapperType.UInt32 or ParameterWrapperType.UInt64)
-                batches = checked((int)SocialAndGachaWire.UnwrapInt64(args[1]));
+            var batches = checked((int)SocialAndGachaWire.UnwrapInt64(args[1]));
             if (batches is <= 0 or > 9999)
                 throw new InvalidDataException($"Invalid compose batch count {batches}.");
 
-            var decompose = msg.MessageType == DecomposeMsgType;
-            var opId = $"rpc-compose-{(decompose ? "dec" : "cmp")}-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}-{Interlocked.Increment(ref _operationSeq)}";
-            var applied = world.Player.InventoryRecipes.Execute(decompose, itemId, batches, opId);
-            if (applied) world.Mail.SyncInventory();
+            world.Player.InventoryRecipes.ExecuteRpc(msg.MessageType == DecomposeMsgType, itemId, batches);
+            world.Mail.SyncInventory();
 
             if (world.Profile.TryRpc(MintServerRpc.ClientComposeRPC, out var clientIdx))
             {
                 world.ActorObject(world.Player.StateGuid).Rpcs.Add(PlayerRpcPackets.Build(clientIdx,
                     w => SocialAndGachaWire.WriteHottaRpcMessage(w, new([
-                        SocialAndGachaWire.WrapBool(applied),
+                        SocialAndGachaWire.WrapBool(true),
                         SocialAndGachaWire.WrapName(itemId),
                         SocialAndGachaWire.WrapInt32(batches)
                     ], msg.MessageType))));

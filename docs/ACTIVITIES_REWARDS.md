@@ -82,7 +82,9 @@ python tools/import_inventory_packages.py --source .local/character-growth-20261
 
 参考 `Lacrimosa/GameServer/Game/Inventory/InventoryManager.cs` 的角色库存管理和 `Lacrimosa/GameServer/Game/Quest/QuestManager.cs` 的初始化职责；其中任务同步只有空数组，本副本没有可直接移植的签到、活动进度、体力或邮件结算。这里沿用 MintServer 的事务快照和世界线程约定。
 
-签到、活动和体力使用控制台。配方原生入口 `ServerComposeRPC=601` 的操作 97、98 依次读取物品名和正 int32 次数。两者的成功响应为 `ClientComposeRPC=257` 的操作 113，携带一个 `FAwardInfo` 数组。结构内部归档与客户端金币余额同步待确认，合成、分解继续使用上面的控制台指令。 [配方证据](protocol-update/2026-11-28/inventory-recipes/evidence.json)
+签到、活动和体力使用控制台。1.5.14 的 `ServerComposeRPC` 与 `ClientComposeRPC` 绑定见 [SDK 证据](protocol-update/2026-12-05/sdk-network-evidence.json)。当前处理器保留已有合成、分解子类型，要求物品 ID 和正整数批次。未知类型、缺失批次和溢出在扣料前拒绝。可靠通道按序号去重。请求没有已确认的业务操作 ID，因此不写入控制台的操作凭据表，跨序号或跨连接的相同请求无法据此判定为重试。
+
+[旧构建配方证据](protocol-update/2026-11-28/inventory-recipes/evidence.json) 记录了请求 97、98 与响应 113（`FAwardInfo` 数组），与当前处理器的子类型不同。未将这些旧构建编号迁入 1.5.14。新版客户端实际子类型、奖励弹窗归档和金币栏同步仍需验证。
 
 客户端通过已认证的 SDK 连接接收收件箱记录，背包通过 UDP 库存通知更新。邮件奖励弹窗待确认独立事件载荷。
 

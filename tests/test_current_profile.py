@@ -147,7 +147,7 @@ class SdkUpdateTests(unittest.TestCase):
         evidence_bytes = generate_nte_1514_profile.EVIDENCE.read_bytes()
         evidence = generate_nte_1514_profile.load_saved_evidence(evidence_bytes)
         self.assertEqual(evidence['network_version'], 1039291632)
-        self.assertEqual(len(evidence['rpcs']), 106)
+        self.assertEqual(len(evidence['rpcs']), 119)
         self.assertEqual(len(evidence['fields']), 197)
         self.assertEqual(len(evidence['bounds']), 17)
         self.assertEqual(evidence['missing_fields'], [])
