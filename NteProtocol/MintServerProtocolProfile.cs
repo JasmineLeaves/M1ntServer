@@ -109,7 +109,20 @@ public enum MintServerRpc
     ServerActivateGameEffectsWithClassByActor,
     ServerAbilityFunction,
     ServerEditPlayerInfoRPC,
-    ClientEditPlayerInfoRPC
+    ClientEditPlayerInfoRPC,
+    ServerAppearanceRpc,
+    ClientAppearanceRpc,
+    ServerComposeRPC,
+    ClientComposeRPC,
+    ServerAddMiniMapCustomMarkIcon,
+    ServerModifyMiniMapCustomMarkIcon,
+    ServerDeleteMiniMapCustomMarkIcon,
+    ServerDeleteAllMiniMapCustomMarkIcons,
+    ClientDeleteMiniMapCustomMarkIcon,
+    ServerCharacterForkChange,
+    ServerCharacterForkUnequiped,
+    ServerEquipmentItemLocked,
+    ServerForkItemLocked
 }
 
 public sealed record MintServerRpcBinding(MintServerRpc Rpc, string Layout, uint Index, bool Server);

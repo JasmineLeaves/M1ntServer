@@ -24,6 +24,7 @@ public sealed class InventoryCatalog
 
     public static InventoryCatalog Empty { get; } = new([], [], [], []);
     public bool Available => _items.Count != 0;
+    internal IEnumerable<string> ComposeIds => _compose.Keys;
 
     private sealed record PackageSource(string File, string Package, string Sha256, int Rows);
     private sealed record Resource(string Format, string ModuleSha256, PackageSource[] Sources,

@@ -158,6 +158,25 @@ public enum EditPlayerInfoSToC : int
     SynMedalIds = 17,
 }
 
+public enum AppearanceMsgCToS : byte
+{
+    BuyReq = 0,
+    EquipReq = 1,
+    EquipDyeReq = 2,
+    EquipFashionMask = 3,
+    FashionAlternateReq = 4,
+    FashionAlternateExcludeReq = 5,
+    EquipDecorationReq = 6,
+}
+
+public enum AppearanceMsgSToC : byte
+{
+    BuyRsp = 0,
+    EquipRsp = 1,
+    UnlockFashionDye = 2,
+    UnlockDecorationRsp = 3,
+}
+
 public sealed record ParameterWrapperEntry(ParameterWrapperType Type, string? CustomTypeName, byte[] BinaryData);
 
 public sealed record HottaRpcEnvelope(IReadOnlyList<ParameterWrapperEntry> Parameters, int MessageType);

@@ -9,6 +9,7 @@ using MintServer.GameServer.Game.MintServer.Social;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
+using MintServer.GameServer.Server.Packet.Recv.Player;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
@@ -33,7 +34,13 @@ internal static class GachaAndSupplementTests
             if (!condition) throw new InvalidOperationException("Gacha/Supplement assertion failed: " + expression);
         }
 
-        static string FindResourcesDir() => TestAssets.ResolveResourcesDirectory();
+        static string FindResourcesDir()
+        {
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl")))
+                root = root.Parent;
+            return Path.Combine(root?.FullName ?? throw new DirectoryNotFoundException("Resources"), "Resources");
+        }
 
         Check("actual 1.5.14 resources resolve Adler weapon, Elyms abilities, CurveTables, Localization, WorldEntities, and GachaCatalog", () =>
         {
@@ -332,6 +339,95 @@ internal static class GachaAndSupplementTests
                         RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerEditPlayerInfoRPC), avatarReq.Buffer.Reader());
                     }
 
+                    // 6. Appearance RPC (EquipDyeReq + EquipFashionMask)
+                    world.ActorObject(stateGuid).Rpcs.Clear();
+                    var mintSelection = assets.Appearance.Selection("1019", null);
+                    var dyeReq = new BitWriter();
+                    dyeReq.Write(3, (ulong)AppearanceMsgCToS.EquipDyeReq);
+                    SocialAndGachaWire.WriteWrapperArray(dyeReq, [
+                        SocialAndGachaWire.WrapName("1019"),
+                        SocialAndGachaWire.WrapName(mintSelection.FashionId),
+                        SocialAndGachaWire.WrapInt32(2)
+                    ]);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), dyeReq.Buffer.Reader());
+                    Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientAppearanceRpc)));
+
+                    var maskReq = new BitWriter();
+                    maskReq.Write(3, (ulong)AppearanceMsgCToS.EquipFashionMask);
+                    SocialAndGachaWire.WriteWrapperArray(maskReq, [SocialAndGachaWire.WrapName("1019"), SocialAndGachaWire.WrapInt64(5)]);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), maskReq.Buffer.Reader());
+                    Require(world.ActorObject(world.Player.PawnGuid).Layout.Get<ulong>("appearance_option_mask") == 5UL);
+
+                    // 7. Compose RPC (real transactional recipe execution via InventoryRecipeService)
+                    var composeTarget = assets.Inventory.ComposeIds.FirstOrDefault();
+                    if (assets.Inventory.Available && composeTarget != null && world.Player.InventoryRecipes != null)
+                    {
+                        foreach (var reqPiece in assets.Inventory.Recipe(false, composeTarget))
+                            world.Player.InventoryRecipes.Grant(reqPiece.TemplateId, reqPiece.Quantity, $"seed-cmp-{reqPiece.TemplateId}");
+                        world.ActorObject(stateGuid).Rpcs.Clear();
+                        var composeReq = new BitWriter();
+                        SocialAndGachaWire.WriteHottaRpcMessage(composeReq, new([
+                            SocialAndGachaWire.WrapName(composeTarget),
+                            SocialAndGachaWire.WrapInt32(1)
+                        ], ComposeRpcHandler.ComposeMsgType));
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerComposeRPC), composeReq.Buffer.Reader());
+                        Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientComposeRPC)));
+                    }
+
+                    // 8. Custom map mark RPCs (Add, Modify, persist, and Delete)
+                    var addMark1 = new BitWriter();
+                    addMark1.Bit(true); addMark1.String("bigworld");
+                    addMark1.Bit(true); addMark1.Name(UnrealName.Custom("AreaA"));
+                    addMark1.Bit(false); // FloorArea
+                    addMark1.Bit(true); addMark1.U32(1);
+                    addMark1.Bit(true); addMark1.Vector(new UnrealVector(100, 200, 300));
+                    addMark1.Bit(true); addMark1.U32(3);
+                    addMark1.Bit(true); addMark1.String("Chest Spot");
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAddMiniMapCustomMarkIcon), addMark1.Buffer.Reader());
+
+                    var addMark2 = new BitWriter();
+                    addMark2.Bit(true); addMark2.String("bigworld");
+                    addMark2.Bit(false); addMark2.Bit(false); addMark2.Bit(false);
+                    addMark2.Bit(true); addMark2.Vector(new UnrealVector(400, 500, 600));
+                    addMark2.Bit(true); addMark2.U32(2);
+                    addMark2.Bit(true); addMark2.String("Temp Mark");
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAddMiniMapCustomMarkIcon), addMark2.Buffer.Reader());
+
+                    var marksNow = world.Player.Persistence!.Snapshot.Features[MapMarkRpcHandler.CustomMarksFeatureKey]
+                        .Deserialize<List<MapMarkRpcHandler.CustomMarkRecord>>()!;
+                    Require(marksNow.Count == 2);
+
+                    var modMark = new BitWriter();
+                    modMark.Bit(true); modMark.String(marksNow[0].UniqueId);
+                    modMark.Bit(true); modMark.U32(5);
+                    modMark.Bit(true); modMark.String("Boss Spot");
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerModifyMiniMapCustomMarkIcon), modMark.Buffer.Reader());
+
+                    world.ActorObject(stateGuid).Rpcs.Clear();
+                    var delMark = new BitWriter();
+                    delMark.Bit(true); delMark.String(marksNow[1].UniqueId);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerDeleteMiniMapCustomMarkIcon), delMark.Buffer.Reader());
+                    Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientDeleteMiniMapCustomMarkIcon)));
+
+                    // 9. Equipment/Fork lock and exclusive equip/unequip RPCs
+                    var equipForkA = new BitWriter();
+                    equipForkA.Bit(true); equipForkA.U32(1); equipForkA.U32(101);
+                    equipForkA.Bit(true); equipForkA.U32(2); equipForkA.U32(201);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerCharacterForkChange), equipForkA.Buffer.Reader());
+
+                    var equipForkB = new BitWriter();
+                    equipForkB.Bit(true); equipForkB.U32(1); equipForkB.U32(102);
+                    equipForkB.Bit(true); equipForkB.U32(2); equipForkB.U32(201);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerCharacterForkChange), equipForkB.Buffer.Reader());
+
+                    var lockEquip = new BitWriter();
+                    lockEquip.Bit(true); lockEquip.U32(3); lockEquip.U32(301); lockEquip.Bit(true);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerEquipmentItemLocked), lockEquip.Buffer.Reader());
+
+                    var lockFork = new BitWriter();
+                    lockFork.Bit(true); lockFork.U32(2); lockFork.U32(201); lockFork.Bit(true);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerForkItemLocked), lockFork.Buffer.Reader());
+
                     // Spoofed actor is rejected cleanly without mutating state
                     var spoofEmoji = new BitWriter();
                     SocialAndGachaWire.WriteSaveChatEmojis(spoofEmoji, ["Spoofed"]);
@@ -356,6 +452,19 @@ internal static class GachaAndSupplementTests
                 Require(savedProfile.GetProperty("Signature").GetString() == "Hello MintServer");
                 Require(savedProfile.GetProperty("Birthday").GetString() == "05-20");
                 if (assets.AvatarIds.Count > 0) Require(reloaded.AvatarId == assets.AvatarIds[0]);
+                var reloadedMint = reloaded.Characters.First(c => c.Key == "Player_019_Mint");
+                Require(reloadedMint.DyeId == 2);
+                var savedMasks = reloaded.Features["appearance.masks.v1"].Deserialize<Dictionary<string, ulong>>()!;
+                Require(savedMasks["1019"] == 5UL);
+                var reloadedMarks = reloaded.Features[MapMarkRpcHandler.CustomMarksFeatureKey]
+                    .Deserialize<List<MapMarkRpcHandler.CustomMarkRecord>>()!;
+                Require(reloadedMarks.Count == 1 && reloadedMarks[0].IconIndex == 5 && reloadedMarks[0].Description == "Boss Spot");
+                var reloadedEquip = reloaded.Features[EquipmentRpcHandler.EquipmentFeatureKey]
+                    .Deserialize<EquipmentRpcHandler.EquipmentState>()!;
+                Require(!reloadedEquip.EquippedForks.ContainsKey("1:101")
+                    && reloadedEquip.EquippedForks["1:102"] == "2:201"
+                    && reloadedEquip.LockedEquipments.Contains("3:301")
+                    && reloadedEquip.LockedForks.Contains("2:201"));
             }
             finally { dir.Delete(recursive: true); }
         });

@@ -105,7 +105,7 @@ internal sealed class CharacterAppearanceCatalog
             .OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new CharacterFashionDye(pair.Key, pair.Value))).ToArray();
     }
 
-    private string? ResolveId(string characterId, string id)
+    internal string? ResolveId(string characterId, string id)
     {
         if (NameComparer.Equals(id, CharacterData.LegacyDefaultFashionId))
             return _defaults.GetValueOrDefault(characterId) ?? CharacterData.LegacyDefaultFashionId;

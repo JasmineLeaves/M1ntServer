@@ -118,7 +118,20 @@
     ["ServerActivateGameEffectsWithClassByActor", "HTPlayerCharacter", 78, true, "/Script/HTGame.HTAbilityCharacter.ServerActivateGameEffectsWithClassByActor", 2461349093],
     ["ServerAbilityFunction", "HTPlayerCharacter", 185, true, "/Script/HTGame.HTPlayerCharacter.ServerAbilityFunction", 2689164047],
     ["ServerEditPlayerInfoRPC", "PlayerState", 615, true, "/Script/HTGame.HTPlayerState.ServerEditPlayerInfoRPC", 0],
-    ["ClientEditPlayerInfoRPC", "PlayerState", 276, false, "/Script/HTGame.HTPlayerState.ClientEditPlayerInfoRPC", 0]
+    ["ClientEditPlayerInfoRPC", "PlayerState", 276, false, "/Script/HTGame.HTPlayerState.ClientEditPlayerInfoRPC", 0],
+    ["ServerAppearanceRpc", "PlayerState", 555, true, "/Script/HTGame.HTPlayerState.ServerAppearanceRpc", 0],
+    ["ClientAppearanceRpc", "PlayerState", 219, false, "/Script/HTGame.HTPlayerState.ClientAppearanceRpc", 0],
+    ["ServerComposeRPC", "PlayerState", 601, true, "/Script/HTGame.HTPlayerState.ServerComposeRPC", 0],
+    ["ClientComposeRPC", "PlayerState", 257, false, "/Script/HTGame.HTPlayerState.ClientComposeRPC", 0],
+    ["ServerAddMiniMapCustomMarkIcon", "PlayerState", 551, true, "/Script/HTGame.HTPlayerState.ServerAddMiniMapCustomMarkIcon", 0],
+    ["ServerModifyMiniMapCustomMarkIcon", "PlayerState", 692, true, "/Script/HTGame.HTPlayerState.ServerModifyMiniMapCustomMarkIcon", 0],
+    ["ServerDeleteMiniMapCustomMarkIcon", "PlayerState", 609, true, "/Script/HTGame.HTPlayerState.ServerDeleteMiniMapCustomMarkIcon", 0],
+    ["ServerDeleteAllMiniMapCustomMarkIcons", "PlayerState", 608, true, "/Script/HTGame.HTPlayerState.ServerDeleteAllMiniMapCustomMarkIcons", 0],
+    ["ClientDeleteMiniMapCustomMarkIcon", "PlayerState", 268, false, "/Script/HTGame.HTPlayerState.ClientDeleteMiniMapCustomMarkIcon", 0],
+    ["ServerCharacterForkChange", "PlayerState", 578, true, "/Script/HTGame.HTPlayerState.ServerCharacterForkChange", 0],
+    ["ServerCharacterForkUnequiped", "PlayerState", 579, true, "/Script/HTGame.HTPlayerState.ServerCharacterForkUnequiped", 0],
+    ["ServerEquipmentItemLocked", "PlayerState", 636, true, "/Script/HTGame.HTPlayerState.ServerEquipmentItemLocked", 0],
+    ["ServerForkItemLocked", "PlayerState", 654, true, "/Script/HTGame.HTPlayerState.ServerForkItemLocked", 0]
   ],
   "fields": [
     ["HTAttributeSet", "hp_max_base", 1, "PropertyF32", 0, 0, 56],

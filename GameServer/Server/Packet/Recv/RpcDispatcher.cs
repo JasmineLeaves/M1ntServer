@@ -37,6 +37,20 @@ public static class RpcDispatcher
                 PlayerRpcHandler.HandleRename(world, reader); break;
             case MintServerRpc.ServerEditPlayerInfoRPC:
                 PlayerProfileRpcHandler.Handle(session, actor, target, reader); break;
+            case MintServerRpc.ServerAppearanceRpc:
+                AppearanceRpcHandler.Handle(session, actor, target, reader); break;
+            case MintServerRpc.ServerComposeRPC:
+                ComposeRpcHandler.Handle(session, actor, target, reader); break;
+            case MintServerRpc.ServerAddMiniMapCustomMarkIcon:
+            case MintServerRpc.ServerModifyMiniMapCustomMarkIcon:
+            case MintServerRpc.ServerDeleteMiniMapCustomMarkIcon:
+            case MintServerRpc.ServerDeleteAllMiniMapCustomMarkIcons:
+                MapMarkRpcHandler.Handle(session, actor, target, rpc, reader); break;
+            case MintServerRpc.ServerCharacterForkChange:
+            case MintServerRpc.ServerCharacterForkUnequiped:
+            case MintServerRpc.ServerEquipmentItemLocked:
+            case MintServerRpc.ServerForkItemLocked:
+                EquipmentRpcHandler.Handle(session, actor, target, rpc, reader); break;
             case MintServerRpc.ServerMailRPC:
                 MailRpcHandler.Handle(session, actor, target, reader); break;
             case MintServerRpc.ServerGashaponLotteryRpc:

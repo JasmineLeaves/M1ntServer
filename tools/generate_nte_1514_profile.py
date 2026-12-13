@@ -83,6 +83,19 @@ ADDITIONAL_RPCS_1514 = (
     ('ServerAbilityFunction', 'HTPlayerCharacter', True, '/Script/HTGame.HTPlayerCharacter.ServerAbilityFunction'),
     ('ServerEditPlayerInfoRPC', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerEditPlayerInfoRPC'),
     ('ClientEditPlayerInfoRPC', 'PlayerState', False, '/Script/HTGame.HTPlayerState.ClientEditPlayerInfoRPC'),
+    ('ServerAppearanceRpc', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerAppearanceRpc'),
+    ('ClientAppearanceRpc', 'PlayerState', False, '/Script/HTGame.HTPlayerState.ClientAppearanceRpc'),
+    ('ServerComposeRPC', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerComposeRPC'),
+    ('ClientComposeRPC', 'PlayerState', False, '/Script/HTGame.HTPlayerState.ClientComposeRPC'),
+    ('ServerAddMiniMapCustomMarkIcon', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerAddMiniMapCustomMarkIcon'),
+    ('ServerModifyMiniMapCustomMarkIcon', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerModifyMiniMapCustomMarkIcon'),
+    ('ServerDeleteMiniMapCustomMarkIcon', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerDeleteMiniMapCustomMarkIcon'),
+    ('ServerDeleteAllMiniMapCustomMarkIcons', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerDeleteAllMiniMapCustomMarkIcons'),
+    ('ClientDeleteMiniMapCustomMarkIcon', 'PlayerState', False, '/Script/HTGame.HTPlayerState.ClientDeleteMiniMapCustomMarkIcon'),
+    ('ServerCharacterForkChange', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerCharacterForkChange'),
+    ('ServerCharacterForkUnequiped', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerCharacterForkUnequiped'),
+    ('ServerEquipmentItemLocked', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerEquipmentItemLocked'),
+    ('ServerForkItemLocked', 'PlayerState', True, '/Script/HTGame.HTPlayerState.ServerForkItemLocked'),
 )
 
 ADDITIONAL_FIELDS_1514 = (
