@@ -1,5 +1,5 @@
-using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 using MintServer.Configuration;
 using MintServer.NteProtocol;
 using MintServer.Util;
@@ -10,13 +10,12 @@ public sealed class PatcherServer(MintServerConfiguration config, NativeAuthenti
     NativePhoneAccounts? phoneAccounts = null) : IDisposable
 {
     private static readonly Logger Logger = new("MintServerPatcher");
-    private readonly HttpListener _listener = new();
-    private Task? _worker;
-    private volatile bool _stopping;
-    private byte[]? _serverList;
-    private readonly CancellationTokenSource _stop = new();
     private readonly NativeAuthHttp? _nativeAuth = authentication == null ? null : new(authentication, phoneAccounts);
     private readonly string _root = Path.GetFullPath(Path.Combine(config.AssetDirectory, "patchersdk")) + Path.DirectorySeparatorChar;
+    private readonly CancellationTokenSource _stop = new();
+    private KestrelHttpHost? _http;
+    private volatile bool _stopping;
+    private byte[]? _serverList;
 
     public void Start()
     {
@@ -54,75 +53,67 @@ public sealed class PatcherServer(MintServerConfiguration config, NativeAuthenti
             server["SessionName"] = "MintServer";
             _serverList = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(list);
         }
-        _listener.Prefixes.Add($"http://{MintServerConfiguration.Endpoint(config.PatcherAddress)}/");
-        _listener.Start();
-        _worker = Run();
+        _http = KestrelHttpHost.Create(MintServerConfiguration.Endpoint(config.PatcherAddress), HandleAsync);
+        _http.Start();
     }
 
-    private async Task Run()
+    private async Task HandleAsync(HttpContext context)
     {
         try
         {
-            while (!_stopping)
+            if (_nativeAuth != null && await _nativeAuth.TryHandleAsync(context, _stop.Token))
             {
-                var context = await _listener.GetContextAsync();
-                try
+                return;
+            }
+            var path = Uri.UnescapeDataString(context.Request.Path.Value ?? "/");
+            var method = context.Request.Method;
+            if (_serverList != null && IsServerListPath(path))
+            {
+                if (method is not ("GET" or "HEAD"))
                 {
-                    if (_nativeAuth != null && await _nativeAuth.TryHandleAsync(context, _stop.Token))
-                    {
-                        continue;
-                    }
-                    var path = Uri.UnescapeDataString(context.Request.Url?.AbsolutePath ?? "/");
-                    var file = Path.GetFullPath(Path.Combine(_root, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
-                    if (_serverList != null && IsServerListPath(path))
-                    {
-                        if (context.Request.HttpMethod is not ("GET" or "HEAD"))
-                        {
-                            context.Response.StatusCode = 405;
-                            continue;
-                        }
-                        context.Response.ContentType = "application/json";
-                        context.Response.ContentLength64 = _serverList.Length;
-                        if (context.Request.HttpMethod == "GET")
-                        {
-                            await context.Response.OutputStream.WriteAsync(_serverList);
-                        }
-                    }
-                    else if (!file.StartsWith(_root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)
-                        || HasReparsePoint(file))
-                    {
-                        context.Response.StatusCode = 404;
-                        context.Response.ContentType = "text/plain; charset=utf-8";
-                        var message = System.Text.Encoding.UTF8.GetBytes("requested asset was not found");
-                        context.Response.ContentLength64 = message.Length;
-                        if (context.Request.HttpMethod != "HEAD") await context.Response.OutputStream.WriteAsync(message);
-                    }
-                    else if (context.Request.HttpMethod is not ("GET" or "HEAD")) context.Response.StatusCode = 405;
-                    else
-                    {
-                        await using var input = File.OpenRead(file);
-                        context.Response.ContentLength64 = input.Length;
-                        context.Response.ContentType = Path.GetExtension(file).ToLowerInvariant() switch
-                        {
-                            ".json" => "application/json", ".jpg" or ".jpeg" => "image/jpeg",
-                            ".png" => "image/png", ".html" => "text/html", ".txt" => "text/plain",
-                            _ => "application/octet-stream"
-                        };
-                        if (context.Request.HttpMethod == "GET") await input.CopyToAsync(context.Response.OutputStream);
-                    }
+                    context.Response.StatusCode = 405;
+                    return;
                 }
-                catch (OperationCanceledException) when (_stopping)
+                context.Response.ContentType = "application/json";
+                context.Response.ContentLength = _serverList.Length;
+                if (method == "GET")
                 {
-                    // Shutdown cancels a pending authentication body before waiting for the HTTP worker.
+                    await context.Response.Body.WriteAsync(_serverList, context.RequestAborted);
                 }
-                catch (Exception exception) when (exception is IOException or HttpListenerException or ArgumentException or UnauthorizedAccessException)
+                return;
+            }
+            var file = Path.GetFullPath(Path.Combine(_root, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
+            if (!file.StartsWith(_root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)
+                || HasReparsePoint(file))
+            {
+                context.Response.StatusCode = 404;
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                var message = System.Text.Encoding.UTF8.GetBytes("requested asset was not found");
+                context.Response.ContentLength = message.Length;
+                if (method != "HEAD") await context.Response.Body.WriteAsync(message, context.RequestAborted);
+            }
+            else if (method is not ("GET" or "HEAD")) context.Response.StatusCode = 405;
+            else
+            {
+                await using var input = File.OpenRead(file);
+                context.Response.ContentLength = input.Length;
+                context.Response.ContentType = Path.GetExtension(file).ToLowerInvariant() switch
                 {
-                    Logger.Debug($"Patcher request ended: {exception.Message}");
-                }
-                finally { context.Response.Close(); }
+                    ".json" => "application/json", ".jpg" or ".jpeg" => "image/jpeg",
+                    ".png" => "image/png", ".html" => "text/html", ".txt" => "text/plain",
+                    _ => "application/octet-stream"
+                };
+                if (method == "GET") await input.CopyToAsync(context.Response.Body, context.RequestAborted);
             }
         }
-        catch (Exception exception) when (_stopping && exception is HttpListenerException or ObjectDisposedException) { }
+        catch (OperationCanceledException) when (_stopping || context.RequestAborted.IsCancellationRequested)
+        {
+            // Shutdown or client disconnect cancels a pending request.
+        }
+        catch (Exception exception) when (exception is IOException or BadHttpRequestException or ArgumentException or UnauthorizedAccessException)
+        {
+            Logger.Debug($"Patcher request ended: {exception.Message}");
+        }
     }
 
     private static bool IsServerListPath(string path) =>
@@ -142,7 +133,6 @@ public sealed class PatcherServer(MintServerConfiguration config, NativeAuthenti
 
     public void ThrowIfFailed()
     {
-        if (_worker?.IsFaulted == true) _worker.GetAwaiter().GetResult();
     }
 
     public void Dispose()
@@ -150,14 +140,7 @@ public sealed class PatcherServer(MintServerConfiguration config, NativeAuthenti
         if (_stopping) return;
         _stopping = true;
         _stop.Cancel();
-        _listener.Close();
-        try
-        {
-            _worker?.GetAwaiter().GetResult();
-        }
-        finally
-        {
-            _stop.Dispose();
-        }
+        _http?.Stop();
+        _stop.Dispose();
     }
 }

@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.NteProtocol.ChatSdk;
@@ -23,12 +24,12 @@ public sealed class ChatSdkServer : IDisposable
     private readonly MintServerDatabase? _database;
     private readonly CancellationTokenSource _stop = new();
     private readonly TcpListener _tcpListener;
-    private readonly HttpListener _httpListener = new();
+    private readonly IPEndPoint _httpEndpoint;
+    private KestrelHttpHost? _http;
     private readonly ConcurrentDictionary<long, ChatSession> _online = new();
     private readonly List<Task> _workers = [];
     private readonly object _workersGate = new();
     private Task? _tcpAccept;
-    private Task? _httpAccept;
     private long _sequence;
 
     private sealed class ChatSession(long accountId, string deviceId, TcpClient client)
@@ -53,17 +54,15 @@ public sealed class ChatSdkServer : IDisposable
         _authentication = authentication;
         _database = database;
         _tcpListener = new TcpListener(MintServerConfiguration.Endpoint(config.ChatSdkAddress));
-        var httpEndpoint = MintServerConfiguration.Endpoint(config.ChatSdkHttpAddress);
-        var host = httpEndpoint.Address.Equals(IPAddress.Any) ? "+" : httpEndpoint.Address.ToString();
-        _httpListener.Prefixes.Add($"http://{host}:{httpEndpoint.Port}/");
+        _httpEndpoint = MintServerConfiguration.Endpoint(config.ChatSdkHttpAddress);
     }
 
     public void Start()
     {
         _tcpListener.Start();
-        _httpListener.Start();
+        _http = KestrelHttpHost.Create(_httpEndpoint, HandleHttpAsync);
+        _http.Start();
         _tcpAccept = AcceptTcpAsync();
-        _httpAccept = AcceptHttpAsync();
     }
 
     private async Task AcceptTcpAsync()
@@ -79,21 +78,6 @@ public sealed class ChatSdkServer : IDisposable
         }
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
         catch (SocketException) when (_stop.IsCancellationRequested) { }
-    }
-
-    private async Task AcceptHttpAsync()
-    {
-        try
-        {
-            while (!_stop.IsCancellationRequested)
-            {
-                var context = await _httpListener.GetContextAsync().WaitAsync(_stop.Token);
-                TrackWorker(HandleHttpAsync(context));
-            }
-        }
-        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-        catch (HttpListenerException) when (_stop.IsCancellationRequested) { }
-        catch (ObjectDisposedException) when (_stop.IsCancellationRequested) { }
     }
 
     private void TrackWorker(Task worker)
@@ -279,12 +263,12 @@ public sealed class ChatSdkServer : IDisposable
         }
     }
 
-    private async Task HandleHttpAsync(HttpListenerContext context)
+    private async Task HandleHttpAsync(HttpContext context)
     {
         try
         {
-            var path = context.Request.Url?.AbsolutePath ?? "/";
-            var query = ParseQuery(context.Request.Url?.Query);
+            var path = context.Request.Path.Value ?? "/";
+            var query = ParseQuery(context.Request.QueryString.Value);
             var body = await ReadBodyAsync(context.Request);
             Dictionary<string, string>? jsonBody = null;
             if (!string.IsNullOrWhiteSpace(body) && body.TrimStart().StartsWith('{'))
@@ -321,15 +305,14 @@ public sealed class ChatSdkServer : IDisposable
             var bytes = JsonSerializer.SerializeToUtf8Bytes(responsePayload, JsonOptions);
             context.Response.StatusCode = 200;
             context.Response.ContentType = "application/json; charset=utf-8";
-            context.Response.ContentLength64 = bytes.Length;
-            await context.Response.OutputStream.WriteAsync(bytes, _stop.Token);
-            context.Response.OutputStream.Close();
+            context.Response.ContentLength = bytes.Length;
+            await context.Response.Body.WriteAsync(bytes, context.RequestAborted);
         }
-        catch (Exception ex) when (ex is HttpListenerException or IOException or OperationCanceledException) { }
+        catch (Exception ex) when (ex is BadHttpRequestException or IOException or OperationCanceledException) { }
         catch (Exception ex)
         {
             Logger.Warn($"ChatSDK HTTP error: {ex.Message}");
-            try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
+            try { context.Response.StatusCode = 500; } catch { }
         }
     }
 
@@ -467,10 +450,9 @@ public sealed class ChatSdkServer : IDisposable
         return result;
     }
 
-    private static async Task<string> ReadBodyAsync(HttpListenerRequest request)
+    private static async Task<string> ReadBodyAsync(HttpRequest request)
     {
-        if (!request.HasEntityBody) return "";
-        using var reader = new StreamReader(request.InputStream, request.ContentEncoding ?? Encoding.UTF8);
+        using var reader = new StreamReader(request.Body, Encoding.UTF8);
         return await reader.ReadToEndAsync();
     }
 
@@ -478,12 +460,11 @@ public sealed class ChatSdkServer : IDisposable
     {
         _stop.Cancel();
         try { _tcpListener.Stop(); } catch { }
-        try { _httpListener.Stop(); _httpListener.Close(); } catch { }
+        _http?.Stop();
         foreach (var session in _online.Values)
             try { session.Client.Dispose(); } catch { }
         _online.Clear();
         try { _tcpAccept?.Wait(1000); } catch { }
-        try { _httpAccept?.Wait(1000); } catch { }
         _stop.Dispose();
     }
 }
