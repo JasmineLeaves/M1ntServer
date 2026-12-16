@@ -203,7 +203,9 @@ public static class SocialAndGachaWire
     public static IReadOnlyList<ParameterWrapperEntry> ReadWrapperArray(BitReader reader, int maxCount = 32)
     {
         if (!reader.Bit()) return [];
-        var count = checked((int)reader.Read(16));
+        // Real 1.5.14 client (fadia-rs appearance.rs p28a capture): FParameterWrapperArray
+        // count is a 32-bit int; reading u16 misaligns every wrapper that follows.
+        var count = checked((int)reader.U32());
         if (count > maxCount) throw new InvalidDataException($"ParameterWrapperArray exceeds {maxCount} items.");
         var items = new ParameterWrapperEntry[count];
         for (var i = 0; i < count; i++)
@@ -218,14 +220,14 @@ public static class SocialAndGachaWire
             var data = reader.Bytes(len);
             items[i] = new(type, customName, data);
         }
-        _ = reader.U32(); // ReadParameterIndex
+        // The real 1.5.14 client sends no trailing ReadParameterIndex after the wrappers.
         return items;
     }
 
     public static void WriteWrapperArray(BitWriter writer, IReadOnlyList<ParameterWrapperEntry> items)
     {
         writer.Bit(true);
-        writer.Write(16, checked((ushort)items.Count));
+        writer.U32(checked((uint)items.Count));
         foreach (var item in items)
         {
             writer.Write(8, (ulong)item.Type);
@@ -234,7 +236,7 @@ public static class SocialAndGachaWire
             writer.U32(checked((uint)item.BinaryData.Length));
             writer.Bytes(item.BinaryData);
         }
-        writer.U32(0); // ReadParameterIndex
+        // No trailing ReadParameterIndex in the 1.5.14 FParameterWrapperArray.
     }
 
     public static HottaRpcEnvelope ReadHottaRpcMessage(BitReader reader)

@@ -31,9 +31,9 @@ mod differential {
             out.write_bit(true).unwrap(); out.byte_align().unwrap();
             let custom: Vec<_> = object.rep_layout.serialize_custom_properties(true).unwrap()
                 .iter().map(|(index, data)| serde_json::json!([index, hex::encode(data)])).collect();
-            let rpcs: Vec<_> = object.queued_rpcs.iter().filter(|(index, _)| *index != 470)
+            let rpcs: Vec<_> = object.queued_rpcs.iter().filter(|(index, _)| *index != 486)
                 .map(|(index, data)| serde_json::json!([index, hex::encode(data)])).collect();
-            let hotta = object.queued_rpcs.iter().find(|(index, _)| *index == 470).map(|(_, data)| {
+            let hotta = object.queued_rpcs.iter().find(|(index, _)| *index == 486).map(|(_, data)| {
                 use crate::logic::rpc::RpcArgument;
                 use bitstream_io::BitRead;
                 let mut reader = fadia_engine::util::InBitReader::new(std::io::Cursor::new(data.as_ref()));
@@ -73,6 +73,9 @@ mod differential {
         world.notify_control_message(&mut connection, net::ControlChannelMessage::Login(net::Login(
             "response".into(), "/Game/test".into(), 0, "9_1337".into(), "Windows".into()))).unwrap();
         world.notify_control_message(&mut connection, net::ControlChannelMessage::Join(net::Join())).unwrap();
+        // The stage machine drains possession before dispatching the bootstrap;
+        // the differential harness feeds the 208 uplink directly instead.
+        connection.pending_join = false;
         // Normalize project branding while leaving the third-party source copy unchanged.
         for object in world.objects.values_mut() {
             if object.rep_layout.as_ref().type_id() == TypeId::of::<PlayerState>() {
@@ -84,7 +87,7 @@ mod differential {
         let spawn = capture(&world);
         let controller = *world.player_controller_map.get(&logic::actor::NetPlayerIndex(0)).unwrap();
         let archetype = world.actors.get(&controller).unwrap().archetype_guid;
-        let handler = world.objects.get(&archetype).unwrap().rep_layout.get_handler_func(197).unwrap();
+        let handler = world.objects.get(&archetype).unwrap().rep_layout.get_handler_func(208).unwrap();
         handler(RpcContext { actor_guid: controller, self_guid: archetype, world: &mut world, connection: &mut connection },
             InRPC { rep_index: 197, data: Box::from([]) }).unwrap();
         let initialized = capture(&world);

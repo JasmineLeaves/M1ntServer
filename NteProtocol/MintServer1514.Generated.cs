@@ -130,6 +130,11 @@ public static partial class MintServerProtocolProfiles
         new(MintServerRpc.ServerCharacterForkUnequiped, "PlayerState", 579, true),
         new(MintServerRpc.ServerEquipmentItemLocked, "PlayerState", 636, true),
         new(MintServerRpc.ServerForkItemLocked, "PlayerState", 654, true),
+        new(MintServerRpc.ServerAddItemsToQuickBarList, "PlayerState", 549, true),
+        new(MintServerRpc.ServerAddItemToQuickBarForce, "PlayerState", 550, true),
+        new(MintServerRpc.ServerChangeEquippedQuickBarItems, "PlayerState", 567, true),
+        new(MintServerRpc.ServerRevertQuickBarListToCustomize, "PlayerState", 763, true),
+        new(MintServerRpc.ClientRepQuickBarInfoChanged, "PlayerState", 393, false),
     ],
     [
         new("HTAttributeSet", "hp_max_base", 1, "PropertyF32", 0),

@@ -431,6 +431,7 @@ internal static class GachaAndSupplementTests
                     var mintSelection = assets.Appearance.Selection("1019", null);
                     world.ActorObject(conn.Controller).Rpcs.Clear();
                     var dyeReq = new BitWriter();
+                    dyeReq.Bit(true); // leading parameter send bit (real 1.5.14 client framing)
                     dyeReq.Write(3, (ulong)AppearanceMsgCToS.EquipDyeReq);
                     SocialAndGachaWire.WriteWrapperArray(dyeReq, [
                         SocialAndGachaWire.WrapName("1019"),
@@ -449,6 +450,7 @@ internal static class GachaAndSupplementTests
                     void Equip(string id, string fashion)
                     {
                         var request = new BitWriter();
+                        request.Bit(true); // leading parameter send bit (real 1.5.14 client framing)
                         request.Write(3, (ulong)AppearanceMsgCToS.EquipReq);
                         SocialAndGachaWire.WriteWrapperArray(request, [SocialAndGachaWire.WrapName(id), SocialAndGachaWire.WrapName(fashion)]);
                         RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), request.Buffer.Reader());
@@ -468,6 +470,7 @@ internal static class GachaAndSupplementTests
                     Equip("1019", mintSelection.FashionId);
                     Require(pawn.Get<UnrealName>("fashion_id").Text == CharacterData.LegacyDefaultFashionId && pawn.Get<int>("dye_id") == 2);
                     var maskReq = new BitWriter();
+                    maskReq.Bit(true); // leading parameter send bit (real 1.5.14 client framing)
                     maskReq.Write(3, (ulong)AppearanceMsgCToS.EquipFashionMask);
                     SocialAndGachaWire.WriteWrapperArray(maskReq, [SocialAndGachaWire.WrapName("1019"), SocialAndGachaWire.WrapInt64(5)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), maskReq.Buffer.Reader());

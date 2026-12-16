@@ -1,5 +1,7 @@
 using MintServer.NteProtocol;
+using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
+using MintServer.GameServer.Game.MintServer.Assets;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Inventory;
 
@@ -31,7 +33,21 @@ public static class PlayerInitializationSender
 
         if (!world.Profile.UsesReferenceLayouts)
         {
-            QueueFormations(world);
+            // The 1.5.14 dress-up list follows real ITEM_TYPE_FASHION backpack
+            // stacks: the client auto-uses them on receipt and unlocks the
+            // appearance. Deliver the account's backpack items on join so every
+            // granted outfit shows up in the wardrobe.
+            var backpackRpcs = world.ActorObject(connection.Controller).Rpcs;
+            foreach (var item in world.Player.SavedData?.Inventory ?? [])
+            {
+                if (item.Container != InventoryCatalog.Backpack || item.InstanceId <= 0 || item.Quantity <= 0) continue;
+                backpackRpcs.Add(world.PacketProjection.InventoryStackItem(world.Player.InventoryGuid, item, false, world.Profile));
+            }
+        }
+
+        if (!world.Profile.UsesReferenceLayouts)
+        {
+            QueueFormations(world, connection);
         }
 
         world.ActorObject(connection.Controller).Rpcs.Add(
@@ -42,6 +58,8 @@ public static class PlayerInitializationSender
         var saved = world.Profile.UsesReferenceLayouts ? null : world.Player.SavedData;
         state.Rpcs.Add(PlayerRpcPackets.PlayerProperties(snapshot.State, world.Assets, world.Profile, showAllGameUi,
             saved?.WorldLevel ?? 5, saved?.MaximumWorldLevel ?? 5));
+        // Replay the last bag quick-bar save so the world shortcut bar is restored.
+        if (!world.Profile.UsesReferenceLayouts) Recv.Player.QuickBarRpcHandler.QueueSavedEquipped(world, snapshot.State);
         state.Rpcs.AddRange(PlayerRpcPackets.Initialization(world.Profile,
             showAllGameUi ? notifications ?? world.Assets.FunctionActivationIds : [],
             showAllGameUi ? world.Assets.UiSwitchIds : []));
@@ -57,10 +75,10 @@ public static class PlayerInitializationSender
         if (added.Length == 0 || !snapshot.Inventory.Valid) return;
         world.ActorObject(connection.Controller).Rpcs.Add(
             InventoryRpcPackets.InitialInventoryItems(snapshot.Inventory, added, world.Profile));
-        QueueFormations(world);
+        QueueFormations(world, connection);
     }
 
-    public static void QueueFormations(MintServerWorld world, int? previousIndex = null)
+    public static void QueueFormations(MintServerWorld world, MintServerConnection connection, int? previousIndex = null)
     {
         if (world.Profile.UsesReferenceLayouts) return;
         var items = world.Player.GetActorItemsSnapshot();
@@ -68,6 +86,9 @@ public static class PlayerInitializationSender
         var snapshot = world.Player.GetFormationsSnapshot();
         var inventory = world.Objects[items.Inventory];
         inventory.Rpcs.Add(InventoryRpcPackets.CharacterFormations(snapshot.Formations, world.Profile));
+        if (connection.Controller.Valid)
+            world.ActorObject(connection.Controller).Rpcs.Add(
+                InventoryRpcPackets.CharacterFormationsOnController(snapshot.Formations));
         var current = snapshot.Formations[snapshot.CurrentIndex];
         var members = current.Slots.Select(character =>
             (character?.CharacterId ?? "None", character?.Slot ?? 0, character?.Serial ?? 0)).ToArray();

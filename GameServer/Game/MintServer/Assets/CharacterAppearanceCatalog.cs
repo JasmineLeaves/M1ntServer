@@ -14,14 +14,32 @@ internal sealed class CharacterAppearanceCatalog
     private static readonly StringComparer NameComparer = StringComparer.OrdinalIgnoreCase;
     private readonly FrozenDictionary<string, string> _defaults;
     private readonly FrozenDictionary<string, Appearance> _appearances;
+    private readonly FrozenDictionary<string, string[]> _byCharacter;
+    private readonly string[] _allFashionIds;
+    private readonly FrozenDictionary<string, string> _fashionItems;
 
-    public static CharacterAppearanceCatalog Empty { get; } = new(new(), new());
+    public static CharacterAppearanceCatalog Empty { get; } = new(new(), new(), new());
 
-    private CharacterAppearanceCatalog(Dictionary<string, string> defaults, Dictionary<string, Appearance> appearances)
+    private CharacterAppearanceCatalog(Dictionary<string, string> defaults, Dictionary<string, Appearance> appearances,
+        Dictionary<string, string[]> byCharacter, Dictionary<string, string>? fashionItems = null)
     {
         _defaults = defaults.ToFrozenDictionary(NameComparer);
         _appearances = appearances.ToFrozenDictionary(NameComparer);
+        _byCharacter = byCharacter.ToFrozenDictionary(NameComparer);
+        _fashionItems = (fashionItems ?? new()).ToFrozenDictionary(NameComparer);
+        _allFashionIds = byCharacter.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .SelectMany(pair => pair.Value).Distinct(NameComparer).ToArray();
     }
+
+    // Fashion outfits are actual backpack items (ITEM_TYPE_FASHION, e.g.
+    // Fashion_character_1057_02) whose ToolDatas unlock AppearanceID Fashion_1057_2.
+    public string? FashionItem(string fashionId) =>
+        _fashionItems.TryGetValue(fashionId, out var itemId) ? itemId : null;
+
+    public IReadOnlyList<string> Fashions(string characterId) =>
+        _byCharacter.TryGetValue(characterId, out var ids) ? ids : [];
+
+    public IReadOnlyList<string> AllFashionIds => _allFashionIds;
 
     public static CharacterAppearanceCatalog Load(string path)
     {
@@ -54,7 +72,11 @@ internal sealed class CharacterAppearanceCatalog
                 || !NameComparer.Equals(characterId, appearance.CharacterId) || !defaults.TryAdd(characterId, appearance.Id))
                 throw new InvalidDataException($"Invalid default fashion {id} for {characterId}: {path}");
         }
-        return new(defaults, appearances);
+        var byCharacter = new Dictionary<string, string[]>(NameComparer);
+        foreach (var (characterId, ids) in data.CharacterFashions)
+            byCharacter[characterId] = ids.Select(id => appearances[id].Id).Distinct(NameComparer).ToArray();
+        var fashionItems = LoadFashionItems(path, appearances);
+        return new(defaults, appearances, byCharacter, fashionItems);
 
         void Add(string id, string? characterId)
         {
@@ -135,4 +157,41 @@ internal sealed class CharacterAppearanceCatalog
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 254
         && !NameComparer.Equals(id, "None");
+
+    private static Dictionary<string, string> LoadFashionItems(string path, Dictionary<string, Appearance> appearances)
+    {
+        var map = new Dictionary<string, string>(NameComparer);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var itemConfig = Path.Combine(directory, "data", "DataTable", "Inventory", "DT_ItemConfig.jsonl");
+        if (!File.Exists(itemConfig)) return map;
+        foreach (var line in File.ReadLines(itemConfig))
+        {
+            if (!line.Contains("ItemToolData_UnlockAppearance", StringComparison.Ordinal)) continue;
+            try
+            {
+                using var document = JsonDocument.Parse(line);
+                var root = document.RootElement;
+                if (!root.TryGetProperty("row", out var rowElement) || root.GetProperty("row").ValueKind != JsonValueKind.String) continue;
+                if (!root.TryGetProperty("values", out var values)) continue;
+                if (!values.TryGetProperty("ItemType", out var itemType) || itemType.ValueKind != JsonValueKind.Object
+                    || !itemType.TryGetProperty("name", out var nameElement)
+                    || nameElement.GetString() != "EItemType::ITEM_TYPE_FASHION"
+                    || !values.TryGetProperty("ToolDatas", out var tools) || tools.ValueKind != JsonValueKind.Array) continue;
+                foreach (var tool in tools.EnumerateArray())
+                {
+                    if (!tool.TryGetProperty("_type", out var toolType)
+                        || !(toolType.GetString() ?? "").EndsWith("ItemToolData_UnlockAppearance", StringComparison.Ordinal)) continue;
+                    if (!tool.TryGetProperty("value", out var value) || !value.TryGetProperty("AppearanceID", out var appearanceId)) continue;
+                    var id = appearanceId.GetString();
+                    if (id == null || !appearances.ContainsKey(id)) continue;
+                    map.TryAdd(id, rowElement.GetString()!);
+                }
+            }
+            catch (JsonException)
+            {
+                // Ignore malformed rows: the item map is optional enrichment data.
+            }
+        }
+        return map;
+    }
 }

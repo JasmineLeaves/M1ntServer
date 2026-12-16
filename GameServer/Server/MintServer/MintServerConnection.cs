@@ -17,6 +17,7 @@ public sealed class MintServerConnection
     public MintServerSessionId Id { get; }
     public SortedDictionary<uint, ActorChannel> Channels { get; } = [];
     public NetworkGuid Controller { get; set; }
+    public bool HasPendingSends => _send.Count > 0;
     public string? UniqueId { get; set; }
     public uint NetSpeed { get; set; }
     public DateTimeOffset LastReceive { get; set; } = DateTimeOffset.UtcNow;
@@ -102,6 +103,7 @@ public sealed class MintServerConnection
 
     public void Flush()
     {
+        var burst = 0;
         do
         {
             var writer = new BitWriter();
@@ -117,6 +119,11 @@ public sealed class MintServerConnection
             // fadia-rs terminates the outgoing packet twice; the receiver drops both.
             writer.Bit(true);
             _output(writer.Terminate());
+            // 1.5.14 onboarding bursts (inventory + 190/300x111 + state deltas) can
+            // overflow the client's UDP receive buffer and lose reliable bunches
+            // (observed: Channel[5] Seq 320 missing, ready delta 330 queued forever).
+            // fadia-rs paces its join stream; keep 4 packets per millisecond here.
+            if (++burst % 4 == 0 && _send.Count > 0) System.Threading.Thread.Sleep(1);
         } while (_send.Count > 0);
     }
 }

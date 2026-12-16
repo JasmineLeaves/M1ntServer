@@ -28,6 +28,8 @@ public sealed class MintServerConfiguration
     public string RedirectUrl { get; set; } = " -HybridMode=1";
     public string PlayerCharacter { get; set; } = DefaultPlayerCharacter;
     public bool UnlockAllCharacters { get; set; } = true;
+    public bool UnlockAllFashions { get; set; }
+    public bool UnlockAllVehicleKeys { get; set; }
     public bool ShowAllGameUi { get; set; } = true;
     public bool UnlockAllMapRecords { get; set; } = true;
     public bool CombatPracticeEnabled { get; set; }

@@ -70,6 +70,11 @@ public static class RpcDispatcher
             case MintServerRpc.ServerUpgradeCharacterAbility:
             case MintServerRpc.ServerUpgradeCharacterAbilityToLevel:
                 CharacterCultivationRpcHandler.Handle(session, actor, target, rpc, reader); break;
+            case MintServerRpc.ServerAddItemsToQuickBarList:
+            case MintServerRpc.ServerAddItemToQuickBarForce:
+            case MintServerRpc.ServerChangeEquippedQuickBarItems:
+            case MintServerRpc.ServerRevertQuickBarListToCustomize:
+                QuickBarRpcHandler.Handle(session, actor, target, rpc, reader); break;
             case MintServerRpc.ServerMovePacked:
                 MovementRpcHandler.Handle(world, connection, actor, reader); break;
             case MintServerRpc.ServerTravelToTeleport:

@@ -19,6 +19,8 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
     private bool _trackUiUnlocksOnTick;
     private IReadOnlyList<string> _pendingUiUnlocks = [];
     private long? _lastRecordFailure;
+    private int _readyStage;
+    private long _readyDue;
     public bool CloseRequested { get; private set; }
     public MintServerConnection Connection { get; } = connection;
     public MintServerWorld World { get; } = world;
@@ -33,6 +35,9 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
     public void QueueActorItems()
     {
         if (!World.Player.StateGuid.Valid) return;
+        // Self-bootstrap already queued the initial state; a late 208 from the
+        // client must not replay PlayerProperties/initialization RPCs again.
+        if (_readyStage > 0 && _queuedActorItems) return;
         IReadOnlyList<string> notifications = _sentUiUnlocks ? [] : World.Player.UnseenUiUnlocks();
         World.Maps.Initialize();
         World.Mail.Refresh();
@@ -66,6 +71,7 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
     public void Join()
     {
         if (Connection.Controller.Valid || Connection.UniqueId == null) return;
+        if (!World.Profile.UsesReferenceLayouts) World.Player.DeferReadyFlag = true;
         var spawn = World.Join();
         if (spawn is not { } value) return;
 
@@ -85,6 +91,7 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
     public void Tick()
     {
         Connection.DispatchIncomingRpcs(this);
+        TickReady();
         World.TickCombat();
         World.Player.ExpireTeleport();
         TickRecords();
@@ -120,6 +127,39 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
         {
             var controllerChannel = Connection.Channels.Values.Single(channel => channel.Actor == sceneController);
             foreach (var bunch in controllerChannel.Tick(World)) Connection.Queue(bunch);
+        }
+    }
+
+    // fadia-rs P129_READY parity: do not flip server_ready_flag on receipt of
+    // ServerSetLockDirectionType. Wait until the client acknowledged possession,
+    // the initial bootstrap was queued, its packets drained, then 1.5 s per stage.
+    private void TickReady()
+    {
+        if (_readyStage >= 3) return;
+        // fadia-rs join_stage 8 calls run_join_bootstrap itself after possession;
+        // do not depend on the client's ServerRequestActorItems(208) here.
+        if (!World.Player.PossessionAcknowledged) return;
+        if (Connection.HasPendingSends) return;
+        var now = Stopwatch.GetTimestamp();
+        if (_readyStage == 0)
+        {
+            if (!_queuedActorItems) QueueActorItems();
+            _readyStage = 1;
+            _readyDue = now + Stopwatch.Frequency * 3 / 2;
+            Logger.Info("P129_READY stage=8 bootstrap queued; waiting 1.5s before PlayerState flag");
+            return;
+        }
+        if (now < _readyDue) return;
+        if (_readyStage == 1)
+        {
+            World.Player.BroadcastReadyFlag(9);
+            _readyStage = 2;
+            _readyDue = now + Stopwatch.Frequency * 3 / 2;
+        }
+        else if (_readyStage == 2)
+        {
+            World.Player.BroadcastReadyFlag(10);
+            _readyStage = 3;
         }
     }
 

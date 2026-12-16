@@ -32,7 +32,7 @@ public static class CharacterFormationRpcHandler
                 _ => false
             };
             CharacterActionWire.End(reader);
-            if (changed) PlayerInitializationSender.QueueFormations(world,
+            if (changed) PlayerInitializationSender.QueueFormations(world, session.Connection,
                 rpc == MintServerRpc.ServerActiveCharacterFormation ? previousIndex : null);
         }
         catch (Exception exception) when (exception is InvalidDataException or OverflowException

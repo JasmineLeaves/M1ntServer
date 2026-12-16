@@ -122,7 +122,12 @@ public enum MintServerRpc
     ServerCharacterForkChange,
     ServerCharacterForkUnequiped,
     ServerEquipmentItemLocked,
-    ServerForkItemLocked
+    ServerForkItemLocked,
+    ServerAddItemsToQuickBarList,
+    ServerAddItemToQuickBarForce,
+    ServerChangeEquippedQuickBarItems,
+    ServerRevertQuickBarListToCustomize,
+    ClientRepQuickBarInfoChanged
 }
 
 public sealed record MintServerRpcBinding(MintServerRpc Rpc, string Layout, uint Index, bool Server);

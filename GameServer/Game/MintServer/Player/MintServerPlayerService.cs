@@ -85,6 +85,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
     }
     private long _lastPossessionAttempt = Stopwatch.GetTimestamp();
     private bool _possessionAcknowledged;
+    private bool _lockDirectionRequested;
     private NetworkGuid _state;
     private NetworkGuid _pawn;
     private NetworkGuid _inventory;
@@ -112,6 +113,10 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
     public NetworkGuid PawnGuid => _pawn;
     public NetworkGuid InventoryGuid => _inventory;
     public bool PossessionAcknowledged => _possessionAcknowledged;
+    public bool LockDirectionRequested => _lockDirectionRequested;
+    // Set by MintServerSession for the 1.5.14 join flow: the initial pawn ready
+    // flag is staged in BroadcastReadyFlag(10); later character switches ack as before.
+    public bool DeferReadyFlag { get; set; }
     internal bool FormationReplicationPending { get; private set; }
     public UnrealVector? PendingTeleport => _teleportDestination;
     internal bool AwaitingMapTransfer => _nativeTeleportId != null;
@@ -303,6 +308,8 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         var defaultAvatarId = world.Profile.UsesReferenceLayouts ? ReferenceDefaultAvatarId : PlayerData.DefaultAvatarId;
         _persistence = new(database, world.Assets, accountId, world.Config.PlayerCharacter, defaultAvatarId,
             unlockAllCharacters: UnlockAllCharacters);
+        if (world.Config.UnlockAllFashions) UnlockAllFashions();
+        if (world.Config.UnlockAllVehicleKeys) GrantAllVehicleKeys();
         Cultivation = world.Profile.UsesReferenceLayouts ? null : new(_persistence, world.Assets);
         InventoryRecipes = !world.Profile.UsesReferenceLayouts && world.Assets.Inventory.Available ? new(_persistence, world.Assets.Inventory) : null;
         _sessionFormations = null;
@@ -316,6 +323,61 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             Activities = new(_persistence, world.Assets.Activities);
             Activities.Status();
         }
+    }
+
+    // "全皮肤": persist every catalog fashion of each owned character into the
+    // account's FashionDyes map, so the inventory detail array carries all skins.
+    private void UnlockAllFashions()
+    {
+        if (_persistence == null || world.Profile.UsesReferenceLayouts) return;
+        var catalog = world.Assets.Appearance;
+        if (catalog.AllFashionIds.Count == 0) return;
+        _persistence.Update(data =>
+        {
+            foreach (var row in data.Characters)
+            {
+                if (!world.Assets.Characters.TryGetValue(row.Key, out var definition)) continue;
+                foreach (var id in catalog.Fashions(definition.CharacterId)) row.FashionDyes.TryAdd(id, -1);
+            }
+            // The 1.5.14 client treats fashion outfits as real backpack items
+            // (Fashion_character_1057_02 -> ItemToolData_UnlockAppearance
+            // AppearanceID Fashion_1057_2, bAutoUseWhenAdd). Grant every mapped
+            // fashion item so the client auto-uses and unlocks the appearance.
+            var granted = 0;
+            foreach (var fashionId in catalog.AllFashionIds)
+            {
+                var itemId = catalog.FashionItem(fashionId);
+                if (itemId == null) continue;
+                if (data.Inventory.Any(i => string.Equals(i.TemplateId, itemId, StringComparison.OrdinalIgnoreCase))) continue;
+                var instanceId = data.NextItemId;
+                data.NextItemId = checked(instanceId + 1);
+                data.Inventory.Add(new() { InstanceId = instanceId, Container = InventoryCatalog.Backpack, TemplateId = itemId, Quantity = 1 });
+                granted++;
+            }
+            if (granted > 0) Logger.Info($"UnlockAllFashions: granted {granted} fashion backpack items");
+        });
+        Logger.Info($"UnlockAllFashions: {catalog.AllFashionIds.Count} fashion ids across {_persistence.Current.Characters.Count} owned characters");
+    }
+
+    // "全载具钥匙": the 1.5.14 client represents every vehicle as a backpack key item
+    // (DT_VehicleItemData row ids, see VehicleKeys.AllIds). Grant all missing keys so the
+    // vehicle list shows every car as owned. Idempotent: existing keys are kept as-is.
+    private void GrantAllVehicleKeys()
+    {
+        if (_persistence == null || world.Profile.UsesReferenceLayouts) return;
+        var granted = 0;
+        _persistence.Update(data =>
+        {
+            foreach (var itemId in VehicleKeys.AllIds)
+            {
+                if (data.Inventory.Any(i => string.Equals(i.TemplateId, itemId, StringComparison.OrdinalIgnoreCase))) continue;
+                var instanceId = data.NextItemId;
+                data.NextItemId = checked(instanceId + 1);
+                data.Inventory.Add(new() { InstanceId = instanceId, Container = InventoryCatalog.Backpack, TemplateId = itemId, Quantity = 1 });
+                granted++;
+            }
+            if (granted > 0) Logger.Info($"GrantAllVehicleKeys: granted {granted} vehicle key items");
+        });
     }
 
     public PlayerSpawnState Spawn(string uniqueId)
@@ -513,7 +575,12 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
     {
         if (pawn != _pawn || !pawn.Valid || !world.Combat.IsAlive(pawn)
             || world.ActorObject(pawn).Layout.Get<NetworkGuid>("controller") != controller) return;
-        world.ActorObject(pawn).Layout.Set("server_ready_flag", true);
+        // fadia-rs parity: during the initial join the pawn ready flag is staged in
+        // BroadcastReadyFlag(10) after the state drain. Character switches (DeferReadyFlag
+        // is false once the join completed) still flip it on the possession ACK.
+        var deferFirstAck = DeferReadyFlag;
+        DeferReadyFlag = false;
+        if (!deferFirstAck) world.ActorObject(pawn).Layout.Set("server_ready_flag", true);
         if (!_possessionAcknowledged && world.Profile == MintServerProtocolProfiles.Client1514)
             Logger.Info($"{world.Profile.ClientVersion} 客户端已确认接管当前角色。");
         _possessionAcknowledged = true;
@@ -1221,7 +1288,25 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
 
     private static bool ValidMemberIndex(IReadOnlyList<PlayerFormationData> formations, int index) => index is >= 0 and < 4;
 
-    public void SetLockDirection() { if (_state.Valid) world.ActorObject(_state).Layout.Set("server_ready_flag", true); }
+    public void SetLockDirection() { _lockDirectionRequested = true; }
+
+    // fadia-rs P129_READY parity: PlayerState handle=35 first (stage 9), then the
+    // controlled character handle=89/94 (stage 10), after possession ACK, the
+    // initial state drain and a 1.5 s spacing between the two stages.
+    public void BroadcastReadyFlag(int stage)
+    {
+        if (stage == 9 && _state.Valid)
+        {
+            world.ActorObject(_state).Layout.Set("server_ready_flag", true);
+            Logger.Info($"P129_READY stage=9 target=PlayerState handle=35 actor={_state.Value} ack={_possessionAcknowledged} bootstrap_drained=true");
+        }
+        else if (stage == 10 && _pawn.Valid)
+        {
+            world.ActorObject(_pawn).Layout.Set("server_ready_flag", true);
+            DeferReadyFlag = false;
+            Logger.Info($"P129_READY stage=10 target=Character handle=89 actor={_pawn.Value} ack={_possessionAcknowledged} bootstrap_drained=true");
+        }
+    }
     public void Rename(string name)
     {
         if (!_state.Valid || string.IsNullOrWhiteSpace(name) || name.Length > 128) return;
