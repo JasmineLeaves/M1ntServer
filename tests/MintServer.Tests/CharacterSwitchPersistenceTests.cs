@@ -143,6 +143,10 @@ internal static class CharacterSwitchPersistenceTests
         session.Login(admission.Issue(id, IPAddress.Loopback));
         session.Join();
         world.Player.AcknowledgePossession(connection.Controller, world.Player.PawnGuid);
+        // 1.5.14 join stages ready on PlayerState then Character; simulate the
+        // completed staging so the pawn is in the same state as a live session.
+        world.Player.BroadcastReadyFlag(9);
+        world.Player.BroadcastReadyFlag(10);
         return session;
     }
 

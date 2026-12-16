@@ -79,7 +79,8 @@ public sealed class BitReader(byte[] data, int? bitLength = null)
     {
         if (Bit()) return new UnrealName(Packed(), null);
         var value = String();
-        _ = U32();
+        var number = U32();
+        if (number != 0) value += "_" + (number - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         return new UnrealName(0, value);
     }
 
@@ -163,7 +164,22 @@ public sealed class BitWriter
     {
         Bit(name.Text == null);
         if (name.Text == null) Packed(name.Index);
-        else { String(name.Text); U32(0); }
+        else
+        {
+            var text = name.Text;
+            var split = text.LastIndexOf('_');
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            if (split > 8 && text.StartsWith("Fashion_", StringComparison.Ordinal)
+                && uint.TryParse(text.AsSpan(split + 1), System.Globalization.NumberStyles.None, culture, out var n)
+                && n < int.MaxValue && text[(split + 1)..] == n.ToString(culture))
+            {
+                String(text[..split]);
+                U32(n + 1);
+                return;
+            }
+            String(text);
+            U32(0);
+        }
     }
 
     public void Vector(UnrealVector value) { F64(value.X); F64(value.Y); F64(value.Z); }

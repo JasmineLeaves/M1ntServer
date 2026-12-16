@@ -1,7 +1,7 @@
-using System.Net;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using MintServer.Util;
 
 namespace MintServer.WebServer.MintServer;
@@ -13,16 +13,16 @@ public sealed class NativeAuthHttp(NativeAuthentication authentication, NativePh
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly Logger PhoneLogger = new("NativePhoneAuth");
 
-    public async Task<bool> TryHandleAsync(HttpListenerContext context, CancellationToken stopping)
+    public async Task<bool> TryHandleAsync(HttpContext context, CancellationToken stopping)
     {
-        var path = context.Request.Url?.AbsolutePath;
+        var path = context.Request.Path.Value;
         var phonePath = path is "/c/api/config/getV2" or "/c/api/phone/password/exist" or "/c/api/phone/login/password";
         if (path is not ("/sso/api/getLoginData" or "/sso/api/login" or "/openApi/third/pwNativeLogin")
             && !(phonePath && phoneAccounts != null))
         {
             return false;
         }
-        if (context.Request.HttpMethod != "POST")
+        if (context.Request.Method != "POST")
         {
             await Error(context, 405, "POST is required.", stopping);
             return true;
@@ -89,7 +89,7 @@ public sealed class NativeAuthHttp(NativeAuthentication authentication, NativePh
         return true;
     }
 
-    private async Task HandlePhone(HttpListenerContext context, string? path, Dictionary<string, string> fields,
+    private async Task HandlePhone(HttpContext context, string? path, Dictionary<string, string> fields,
         NativePhoneAccounts accounts, CancellationToken stopping)
     {
         if (path == "/c/api/config/getV2")
@@ -158,9 +158,9 @@ public sealed class NativeAuthHttp(NativeAuthentication authentication, NativePh
         }
     }
 
-    private static async Task<Dictionary<string, string>> ReadFields(HttpListenerRequest request, CancellationToken cancellation)
+    private static async Task<Dictionary<string, string>> ReadFields(HttpRequest request, CancellationToken cancellation)
     {
-        if (request.ContentLength64 > MaximumBodyBytes)
+        if (request.ContentLength is > MaximumBodyBytes)
         {
             throw new InvalidDataException("Native authentication body exceeds its limit.");
         }
@@ -168,7 +168,7 @@ public sealed class NativeAuthHttp(NativeAuthentication authentication, NativePh
         var buffer = new byte[4096];
         while (true)
         {
-            var read = await request.InputStream.ReadAsync(buffer, cancellation);
+            var read = await request.Body.ReadAsync(buffer, cancellation);
             if (read == 0)
             {
                 break;
@@ -229,18 +229,18 @@ public sealed class NativeAuthHttp(NativeAuthentication authentication, NativePh
         }
     }
 
-    private static async Task Error(HttpListenerContext context, int status, string message, CancellationToken stopping)
+    private static async Task Error(HttpContext context, int status, string message, CancellationToken stopping)
     {
         context.Response.StatusCode = status;
         await Reply(context, new { code = 1, message }, stopping);
     }
 
-    private static async Task Reply(HttpListenerContext context, object payload, CancellationToken stopping)
+    private static async Task Reply(HttpContext context, object payload, CancellationToken stopping)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers["Cache-Control"] = "no-store";
-        context.Response.ContentLength64 = bytes.Length;
-        await context.Response.OutputStream.WriteAsync(bytes, stopping);
+        context.Response.ContentLength = bytes.Length;
+        await context.Response.Body.WriteAsync(bytes, stopping);
     }
 }

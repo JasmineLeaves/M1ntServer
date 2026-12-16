@@ -40,6 +40,10 @@ def main():
     directory = Path(tempfile.mkdtemp(prefix='mintserver-mintserver-rust-'))
     shutil.copytree(reference / 'lib', directory / 'lib')
     shutil.copytree(reference / 'servers/game-server', directory / 'servers/game-server')
+    # Carry the reference's cargo source replacement (e.g. the rsproxy mirror);
+    # offline resolution against the default crates.io index fails otherwise.
+    if (reference / '.cargo').is_dir():
+        shutil.copytree(reference / '.cargo', directory / '.cargo')
     for name in ('Cargo.toml', 'Cargo.lock'):
         shutil.copy2(reference / name, directory / name)
     manifest = directory / 'servers/game-server/Cargo.toml'
@@ -56,7 +60,7 @@ def main():
                        CARGO_TARGET_DIR=str(ROOT / '.local/fadia-reference-target'))
     result = subprocess.run(['cargo', 'test', '--manifest-path', str(directory / 'Cargo.toml'), '-p',
                              'fadia-game-server', '--offline', 'differential::export_vectors', '--', '--exact'],
-                            cwd=directory, env=environment, timeout=240)
+                            cwd=directory, env=environment, timeout=1800)
     if result.returncode:
         raise SystemExit(result.returncode)
     fixture = json.loads(args.output.read_text(encoding='utf-8'))

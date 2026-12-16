@@ -338,9 +338,9 @@ internal static class MailTests
         Require(reader.U32() == 0 && reader.Read(64) == 0 && reader.Read(64) == 0);
         for (var index = 0; index < 6; index++) Require(reader.Read(16) == 0);
         Require(reader.F64() == 0 && reader.Read(64) == 0 && !reader.Bit() && reader.U32() == 0 && reader.String() == "");
-        Require(reader.Bit() && reader.Read(16) == 1 && reader.Read(6) == (set ? 7UL : 6UL));
-        var name = reader.Name(); Require(name.Text == null && name.Index == 0 && reader.Read(16) == (set ? 8UL : 4UL));
-        Require((set ? reader.Read(64) : reader.U32()) == (set ? (ulong)amount : 0) && reader.U32() == 0 && reader.Remaining == 0);
+        Require(reader.Bit() && reader.U32() == 1 && reader.Read(8) == (set ? 7UL : 6UL));
+        Require(reader.U32() == (set ? 8U : 4U));
+        Require((set ? reader.Read(64) : reader.U32()) == (set ? (ulong)amount : 0) && reader.Remaining == 0);
         return (slot, serial);
     }
 

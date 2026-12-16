@@ -34,14 +34,16 @@ public static class InventoryRpcPackets
             writer.Bit(false);
             writer.U32(0);
             writer.String("");
-            writer.Bit(true); // ParameterWrapperArray argument: native ADD reads int32 flags; SETAMOUNT reads int64.
-            writer.Write(16, 1);
-            writer.Write(6, setAmount ? 7UL : 6UL);
-            writer.Name(new(0, null));
-            writer.Write(16, setAmount ? 8UL : 4UL);
+            // ParameterWrapperArray: u32 count, then u8 wrapper type (no custom
+            // name outside 36-38), u32 payload length, payload bytes — the same
+            // framing as SocialAndGachaWire.WriteWrapperArray. Native ADD reads
+            // an int32 flags payload; SETAMOUNT reads an int64 quantity.
+            writer.Bit(true);
+            writer.U32(1);
+            writer.Write(8, setAmount ? 7UL : 6UL);
+            writer.U32(setAmount ? 8U : 4U);
             if (setAmount) writer.Write(64, checked((ulong)item.Quantity));
             else writer.U32(0);
-            writer.U32(0);
         });
     }
 
@@ -67,21 +69,30 @@ public static class InventoryRpcPackets
         IReadOnlyList<CharacterFormationSnapshot> formations, MintServerProtocolProfile profile)
     {
         return Send.Player.PlayerRpcPackets.Build(profile.Rpc(MintServerRpc.ClientSetCharacterFormations), writer =>
+            WriteFormations(writer, formations));
+    }
+
+    // fadia-rs parity: 1.5.14 HTPlayerController::Client_SetCharacterFormations = 110,
+    // same CharacterFormations payload as the InventoryComponent RPC 5.
+    public static (uint Index, BitBuffer Data) CharacterFormationsOnController(
+        IReadOnlyList<CharacterFormationSnapshot> formations)
+        => Send.Player.PlayerRpcPackets.Build(110, writer => WriteFormations(writer, formations));
+
+    private static void WriteFormations(BitWriter writer, IReadOnlyList<CharacterFormationSnapshot> formations)
+    {
+        writer.Write(16, checked((ushort)formations.Count));
+        foreach (var formation in formations)
         {
-            writer.Write(16, checked((ushort)formations.Count));
-            foreach (var formation in formations)
+            writer.String(formation.Name);
+            writer.String(formation.UgcId);
+            writer.Write(16, checked((ushort)formation.Slots.Count));
+            foreach (var character in formation.Slots)
             {
-                writer.String(formation.Name);
-                writer.String(formation.UgcId);
-                writer.Write(16, checked((ushort)formation.Slots.Count));
-                foreach (var character in formation.Slots)
-                {
-                    writer.Name(UnrealName.Custom(character?.CharacterId ?? "None"));
-                    writer.U32(character?.Slot ?? 0);
-                    writer.U32(character?.Serial ?? 0);
-                }
+                writer.Name(UnrealName.Custom(character?.CharacterId ?? "None"));
+                writer.U32(character?.Slot ?? 0);
+                writer.U32(character?.Serial ?? 0);
             }
-        });
+        }
     }
 
     public static (uint Index, BitBuffer Data) CurrentFormationIndex(int oldIndex, int newIndex,

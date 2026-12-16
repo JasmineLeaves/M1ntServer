@@ -331,7 +331,7 @@ internal static class CurrentClientTests
             var reader = rpc.Data.Reader();
             Require(reader.Bit() && reader.Read(16) == 1 && reader.Read(2) == 0);
             Require(reader.U32() == 0 && reader.Packed() == 26);
-            Require(reader.U32() == MintServerLayouts.HottaProperties.Length);
+            Require(reader.U32() == MintServerLayouts.HottaProperties.Length + 1); // + UnlockedFashionDyeDataArray
         });
         Check("current UI unlock payload contains complete FNames and disabling only clears that property", () =>
         {
