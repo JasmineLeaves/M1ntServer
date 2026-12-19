@@ -1,3 +1,4 @@
+using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.NteProtocol.Wire;
 using MintServer.Util;
@@ -11,8 +12,7 @@ public static class MailRpcHandler
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target, BitReader reader)
     {
         var world = session.World;
-        if (!world.Player.PossessionAcknowledged || !world.Player.StateGuid.Valid || actor != world.Player.StateGuid
-            || target != world.Actors[world.Player.StateGuid].Archetype) return;
+        if (!RpcGuard.OwnsPlayerState(session, actor, target)) return;
         try
         {
             var request = MailWire.Read(reader); // Validate the complete request before changing durable state.

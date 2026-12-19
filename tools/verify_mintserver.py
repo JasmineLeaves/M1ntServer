@@ -16,7 +16,7 @@ import mintserver_wire as wire
 from mintserver_wire import Bits, ROOT, UdpClient, flat_field, flat_string, sdk_frame, sdk_read
 
 ASSETS = ROOT / 'Resources'
-NETWORK_VERSION = 1039291632
+NETWORK_VERSION = 665400085
 
 
 def port(kind=socket.SOCK_STREAM):
@@ -126,12 +126,8 @@ def assert_released(server):
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'Player_019_Mint'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-                if not field['reference_custom_index']})
+    release, version, rpc = wire.load_current_profile('Player_019_Mint')
+    assert version == NETWORK_VERSION
     count = 0
 
     def passed(name):
@@ -144,7 +140,7 @@ def main():
     pending_sdk = None
     try:
         server.start()
-        passed('the default 1.5.14 entry starts all three C# services using isolated configuration')
+        passed(f'the default {release} entry starts all three C# services using isolated configuration')
         startup = (server.directory / 'server.log').read_text(encoding='utf-8')
         deadline = time.monotonic() + 2
         while 'Type stop to shut down.' not in startup and time.monotonic() < deadline:
@@ -154,7 +150,7 @@ def main():
         modules = re.findall(r'^\[\d{2}:\d{2}:\d{2}\] \[(\w+)\] \[INFO\]', startup, re.M)
         assert modules == ['Program', 'Program', 'Program', 'Program', 'Resources', 'Resources', 'GameServer', 'GameSDK', 'WebServer', 'Program'], startup
         assert '[Program] [INFO] Log file: ' in startup and any((server.directory / 'Logs').glob('mintserver-*.log'))
-        assert 'MintServer starting...' in startup and 'Game profile: Neverness to Everness 1.5.14' in startup
+        assert 'MintServer starting...' in startup and f'Game profile: Neverness to Everness {release}' in startup
         assert f'Game server listening on {server.config["UdpAddress"]} (UDP)' in startup
         assert f'GameSDK server listening on {server.config["GameSdkAddress"]} (TCP)' in startup
         assert f'HTTP server listening on http://{server.config["PatcherAddress"]}/' in startup
@@ -202,7 +198,7 @@ def main():
         assert state['equipped_players'] == [client.actors[4][0]]
         assert character['fashion_id'] == 'DefaultFashion' and character['dye_id'] == -1
         assert character['server_ready_flag'] is False
-        assert any(rpc == 42 for channel, _, rpc, _ in client.rpcs if channel == 3)
+        assert any(index == rpc['ClientRestart'] for channel, _, index, _ in client.rpcs if channel == 3)
         passed('UDP cookie handshake, control login/join, spawn, exports and all six actor channels decode')
 
         abilities = next(data for _, name, index, data in client.rpcs if name == 'AbilitySystemComponent' and index == 7)
@@ -217,29 +213,36 @@ def main():
         assert abilities.pos == abilities.length
         passed('profile-adjusted attributes and custom FastArray ability replication decode completely')
 
-        client.rpc(3, 69, Bits().packed(client.actors[4][0]))
+        client.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(client.actors[4][0]))
         assert client.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is True
         passed('character readiness transitions only after possession acknowledgment')
         before = len(client.rpcs)
-        client.rpc(3, 208)
+        client.rpc(3, rpc['ServerRequestActorItems'])
         initial = client.rpcs[before:]
         function_table = json.loads((ASSETS / 'DataAssets/DataAssetSet/FunctionUnlock/FunctionUnlockDataTable.json')
                                     .read_text(encoding='utf-8'))[0]['Rows']
         expected_functions = list(dict.fromkeys(row['ID'] for row in function_table.values()
                                                if row['ID'].casefold() != 'none'))
         indices = [index for _, name, index, _ in initial if name == 'PlayerState']
-        expected_init = [486, 265, 383, 382] + [300] * len(expected_functions) + [167]
+        expected_init = [
+            rpc['ClientPlayerProperties'], rpc['ClientDataLayer'], rpc['ClientSubmittedQuest'], rpc['ClientQuestInfo']
+        ] + [rpc['ClientFunctionUnlock']] * len(expected_functions) + [rpc['ClientInitialRpcsFinished']]
         assert indices[:len(expected_init)] == expected_init, indices
-        assert set(indices[len(expected_init):]) <= {313, 450, 162, 463, 465}, indices[len(expected_init):]
+        post_init_allowed = {
+            rpc['ClientInitAndReliableLotteryInfo'], rpc['ClientSyncMonopolyLotteryGiftDatas'],
+            rpc['Client_Friend_RPC'], rpc['ClientUpdateChatChannelId'], rpc['ClientUpdateSaveChatEmojis']
+        }
+        assert set(indices[len(expected_init):]) <= post_init_allowed, indices[len(expected_init):]
         activated = []
         for channel, name, index, argument in initial:
-            if name != 'PlayerState' or index != 300:
+            if name != 'PlayerState' or index != rpc['ClientFunctionUnlock']:
                 continue
             assert channel == 5 and argument.read(1) == 1
             activated.append(argument.name())
             assert argument.pos == argument.length
         assert activated == expected_functions
-        inventory = next(data for _, name, index, data in initial if name == 'InventoryComponent' and index == 6)
+        inventory = next(data for _, name, index, data in initial
+                         if name == 'InventoryComponent' and index == rpc['ClientSetCharacterItems'])
         assert inventory.read(1) == 1 and inventory.read(16) == 4
         character_id = inventory.name()
         blueprint = json.loads((ASSETS / 'Blueprints/Character/Player/Player_019_Mint.json').read_text(encoding='utf-8'))
@@ -248,9 +251,9 @@ def main():
         for _ in range(3):
             assert inventory.name() == 'None' and inventory.read(32) == inventory.read(32) == 0
         assert inventory.pos == inventory.length
-        ready = next(data for _, _, index, data in initial if index == 265)
+        ready = next(data for _, _, index, data in initial if index == rpc['ClientDataLayer'])
         assert ready.read(1) == 1 and ready.read(16) == ready.read(32) == 0 and ready.read(32) == 0x2B
-        properties = next(data for _, _, index, data in initial if index == 486)
+        properties = next(data for _, _, index, data in initial if index == rpc['ClientPlayerProperties'])
         assert properties.read(1) == 1 and properties.read(16) == 1 and properties.read(2) == 0
         assert properties.read(32) == 0 and properties.packed() == client.actors[5][0]
         property_count = properties.read(32)
@@ -267,16 +270,16 @@ def main():
         unlock_count = unlocks.read(16)
         assert [unlocks.name() for _ in range(unlock_count)] == [row['ID'] for row in function_table.values()]
         assert unlocks.length - unlocks.pos < 8 and unlocks.read(unlocks.length - unlocks.pos) == 0
-        passed('fragmented inventory/Hotta property arrays and readiness RPC order match 1.5.14')
+        passed(f'fragmented inventory/Hotta property arrays and readiness RPC order match {release}')
         passed('UI unlock property decodes as uint16 count and FNames, including the number suffix and final bit padding')
         passed('every unique non-None function receives its native activation event on the owning PlayerState')
 
-        client.rpc(5, 711, Bits().string('CSharp-loopback'))
+        client.rpc(5, rpc['ServerPlayerRename'], Bits().string('CSharp-loopback'))
         assert client.properties[5, 'PlayerState']['str_role_name'] == 'CSharp-loopback'
         before = len(client.rpcs)
-        client.rpc(5, 497)
-        assert any(channel == 5 and index == 166 for channel, _, index, _ in client.rpcs[before:])
-        client.rpc(3, 214)
+        client.rpc(5, rpc['ServerHeartbeat'])
+        assert any(channel == 5 and index == rpc['ClientHeartbeatResponse'] for channel, _, index, _ in client.rpcs[before:])
+        client.rpc(3, rpc['ServerSetLockDirectionType'])
         assert client.properties[5, 'PlayerState']['server_ready_flag'] is True
         passed('rename, heartbeat response and state readiness RPCs update the owning session')
 
@@ -288,8 +291,8 @@ def main():
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as malformed:
             for data in (b'\0', b'\xff' * 14, b'\0' * 1201):
                 malformed.sendto(data, ('127.0.0.1', server.udp))
-        before = len(client.rpcs); client.rpc(5, 497)
-        assert any(index == 166 for _, _, index, _ in client.rpcs[before:])
+        before = len(client.rpcs); client.rpc(5, rpc['ServerHeartbeat'])
+        assert any(index == rpc['ClientHeartbeatResponse'] for _, _, index, _ in client.rpcs[before:])
         passed('malformed UDP packets do not stop other sessions')
 
         pending_sdk = socket.create_connection(('127.0.0.1', server.sdk), timeout=2)

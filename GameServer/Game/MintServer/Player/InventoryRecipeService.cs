@@ -2,7 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer.Activities;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 
 namespace MintServer.GameServer.Game.MintServer.Player;

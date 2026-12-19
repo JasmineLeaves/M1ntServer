@@ -1,4 +1,5 @@
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 
 namespace MintServer.Tests;
 
@@ -11,21 +12,12 @@ internal static class TestAssets
         new(ids.ToDictionary(id => id, _ => new InventoryItemDefinition("STACK", maxAmount, true)),
             new() { ["CONSUMABLE"] = new(capacity, false, ["STACK"]) }, [], []);
 
-    public static string ResolveResourcesDirectory()
+    public static string Create(params string[] rootFiles)
     {
-        var envSource = Environment.GetEnvironmentVariable("MINTSERVER_RESOURCES");
-        if (!string.IsNullOrWhiteSpace(envSource) && System.IO.Directory.Exists(Path.Combine(envSource, "Blueprints")))
-            return Path.GetFullPath(envSource);
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !System.IO.Directory.Exists(Path.Combine(root.FullName, "Resources", "Blueprints")))
             root = root.Parent;
-        return Path.Combine(root?.FullName
-            ?? throw new DirectoryNotFoundException("Reference assets not found. Clone https://github.com/JasmineLeaves/NTE-Resources into 'Resources' or set MINTSERVER_RESOURCES."), "Resources");
-    }
-
-    public static string Create(params string[] rootFiles)
-    {
-        var source = ResolveResourcesDirectory();
+        var source = Path.Combine(root?.FullName ?? throw new DirectoryNotFoundException("Reference assets"), "Resources");
         var target = System.IO.Directory.CreateTempSubdirectory("mintserver-reference-assets-").FullName;
         foreach (var file in rootFiles)
             File.Copy(Path.Combine(source, file), Path.Combine(target, file));

@@ -1,3 +1,4 @@
+using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
 using MintServer.GameServer.Game.MintServer.State;
 
@@ -10,7 +11,7 @@ public static class ReplicationPackets
         switch (field.Kind)
         {
             case "PropertyNetRole": writer.Write(3, Convert.ToUInt64(field.Value)); break;
-            case "PropertyWeaponHoldState": writer.Write(2, Convert.ToUInt64(field.Value)); break;
+            case "PropertyWeaponHoldState": writer.Write(MintServerProtocolProfiles.WeaponHoldStateBits, Convert.ToUInt64(field.Value)); break;
             case "PropertyBool": writer.Bit((bool)field.Value); break;
             case "PropertyU8": writer.Write(8, Convert.ToUInt64(field.Value)); break;
             case "PropertyU32": case "GameplayAbilityHandle": writer.U32(Convert.ToUInt32(field.Value)); break;

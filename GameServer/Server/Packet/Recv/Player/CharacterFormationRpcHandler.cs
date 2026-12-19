@@ -1,3 +1,4 @@
+using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.GameServer.Game.MintServer;
@@ -15,7 +16,7 @@ public static class CharacterFormationRpcHandler
         MintServerRpc rpc, BitReader reader)
     {
         var world = session.World;
-        if (actor != world.Player.StateGuid || target != world.Actors[world.Player.StateGuid].Archetype) return;
+        if (!RpcGuard.OwnsPlayerState(session, actor, target, requirePossession: false)) return;
 
         try
         {

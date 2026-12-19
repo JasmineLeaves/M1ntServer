@@ -2,7 +2,8 @@ using System.Diagnostics;
 using MintServer.Authentication;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer.Activities;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.NteProtocol.Wire;
 
 namespace MintServer.GameServer.Game.MintServer.Player;

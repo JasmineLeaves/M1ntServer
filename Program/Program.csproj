@@ -7,7 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Common\Common.csproj" />
+    <ProjectReference Include="..\GameData\GameData.csproj" />
     <ProjectReference Include="..\GameServer\GameServer.csproj" />
     <ProjectReference Include="..\WebServer\WebServer.csproj" />
     <ProjectReference Include="..\Command\Command.csproj" />
@@ -19,9 +23,9 @@
     <Content Include="..\tools\manage_native_accounts.py" Link="tools\manage_native_accounts.py"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\Resources\**\*"
-             Exclude="..\Resources\.git\**;..\Resources\.gitignore;..\Resources\README.md"
-             Condition="Exists('..\Resources')"
              Link="Resources\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\licenses\fadia-rs.LICENSE" Link="licenses\fadia-rs.LICENSE" Condition="Exists('..\licenses\fadia-rs.LICENSE')"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -8,7 +8,7 @@
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
   <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-14-239120?style=for-the-badge&logo=csharp" alt="C# 14" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="License: GPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/Client-1.5.14-orange?style=for-the-badge" alt="Client 1.5.14" />
+  <img src="https://img.shields.io/badge/Client-1.6.5-orange?style=for-the-badge" alt="Client 1.6.5" />
   <a href="https://github.com/JasmineLeaves/NTE-Resources"><img src="https://img.shields.io/badge/Resources-NTE--Resources-2ea44f?style=for-the-badge&logo=github" alt="NTE-Resources" /></a>
 </p>
 
@@ -20,7 +20,7 @@
 
 - [x] **Authentication & Networking** — HTTP directory/static server (`10001`), TCP GameSDK (`30031`), and Unreal UDP game server (`30150`)
 - [x] **Local Account Modes & Persistence** — Sandbox mode, native SSO account/password login (`--native-login`, auto-register in SQLite), local phone login (`--phone-login`), and SQLite persistence (`PlayerData/MintServer.sqlite3`)
-- [x] **World Entry & Initialization (1.5.14)** — Verified real-client entry into the overworld (`native-current`, `NetworkVersion = 1039291632`, default character `Player_019_Mint`), unlock-all public characters (27), and UI feature switch sync
+- [x] **World Entry & Initialization (1.6.5)** — Updated protocol profile and entry checks for 1.6.5 (`native-current`, `NetworkVersion = 665400085`, default character `Player_019_Mint`), unlock-all public characters (27), and UI feature switch sync
 - [x] **Console & GM Commands** — Built-in interactive server console (`/help`, `/players`, `/tp`, `/scene`, `/combat`, `/activity`, `/inventory`, `/friend`, `/chat`, `/account`, etc.)
 
 ### Partially Implemented / Incomplete

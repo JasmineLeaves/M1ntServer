@@ -1,9 +1,12 @@
+using MintServer.GameData.Models;
+using MintServer.GameServer.Game.MintServer.Player;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Inventory;
@@ -46,7 +49,7 @@ internal static class CharacterPageTests
             };
             var packet = InventoryRpcPackets.InitialInventoryItems(new(28), items, Profile);
             var decoded = schema.Decode(packet.Data, 28);
-            Require(packet.Index == 133 && decoded.Count == 2, "Both owned characters need complete native records.");
+            Require(packet.Index == Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage) && decoded.Count == 2, "Both owned characters need complete native records.");
             Verify(decoded[0], items[0]);
             Verify(decoded[1], items[1]);
             Require(Detail(decoded[0])["BreakRewardGetLevels"]!.AsArray().Select(value => value!.GetValue<int>()).SequenceEqual([1, 2]),
@@ -88,24 +91,24 @@ internal static class CharacterPageTests
         Check("catalog defaults are explicit and unknown characters keep their legacy selection", () =>
         {
             var catalog = appearanceAssets.Appearance;
-            Require(catalog.Selection("1019", null) == new CharacterFashionDye("Fashion_1019_0", -1)
-                && catalog.Selection("1090", null) == new CharacterFashionDye("Fashion_1090_0", -1)
-                && catalog.Selection("1056", null) == new CharacterFashionDye("DefaultFashion", -1),
+            Require(PlayerAppearanceState.Selection(catalog, "1019", null) == new CharacterFashionDye("Fashion_1019_0", -1)
+                && PlayerAppearanceState.Selection(catalog, "1090", null) == new CharacterFashionDye("Fashion_1090_0", -1)
+                && PlayerAppearanceState.Selection(catalog, "1056", null) == new CharacterFashionDye("DefaultFashion", -1),
                 "Catalogued defaults must come from the table and missing rows must retain the legacy default.");
             var explicitDefault = new CharacterData { FashionId = "Fashion_1019_0", DyeId = 3 };
-            Require(catalog.ActorSelection("1019", explicitDefault) == new CharacterFashionDye("DefaultFashion", 3),
+            Require(PlayerAppearanceState.ActorSelection(catalog, "1019", explicitDefault) == new CharacterFashionDye("DefaultFashion", 3),
                 "The default model must be selected through the native marker, preserving its saved dye.");
             var historyOnly = new CharacterData { FashionDyes = new() { ["fashion_1019_0"] = 5, ["DefaultFashion"] = 7 } };
-            Require(catalog.Selection("1019", historyOnly) == new CharacterFashionDye("Fashion_1019_0", 5)
-                && catalog.ActorSelection("1019", historyOnly) == new CharacterFashionDye("DefaultFashion", 5),
+            Require(PlayerAppearanceState.Selection(catalog, "1019", historyOnly) == new CharacterFashionDye("Fashion_1019_0", 5)
+                && PlayerAppearanceState.ActorSelection(catalog, "1019", historyOnly) == new CharacterFashionDye("DefaultFashion", 5),
                 "A legacy default marker with only saved dye history must restore the catalogued default dye.");
             historyOnly.FashionId = "Fashion_1019_0";
-            Require(catalog.Selection("1019", historyOnly) == new CharacterFashionDye("Fashion_1019_0", -1),
+            Require(PlayerAppearanceState.Selection(catalog, "1019", historyOnly) == new CharacterFashionDye("Fashion_1019_0", -1),
                 "An explicit current fashion and its dye take precedence over history.");
             var saved = new CharacterData { FashionId = "CustomOldFashion", DyeId = 2,
                 FashionDyes = new() { ["Fashion_1019_0"] = 4, ["Glide_all_Default"] = 8, ["OldFashion"] = 3 } };
-            var selected = catalog.Selection("1056", saved);
-            Require(catalog.Dyes("1056", saved, selected).SequenceEqual(new CharacterFashionDye[]
+            var selected = PlayerAppearanceState.Selection(catalog, "1056", saved);
+            Require(PlayerAppearanceState.Dyes(catalog, "1056", saved, selected).SequenceEqual(new CharacterFashionDye[]
             {
                 new("CustomOldFashion", 2), new("OldFashion", 3)
             }), "Characters with missing rows keep unclassified legacy IDs, excluding known foreign or non-fashion IDs.");
@@ -174,7 +177,8 @@ internal static class CharacterPageTests
                     && activeItem.FashionId == "Fashion_1019_1" && activeItem.DyeId == 6,
                     "Actor and inventory must use the same normalized active selection.");
                 session.QueueActorItems();
-                var packet = world.ActorObject(connection.Controller).Rpcs.Last(rpc => rpc.Index == 133);
+                var invRpc = Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage);
+                var packet = world.ActorObject(connection.Controller).Rpcs.Last(rpc => rpc.Index == invRpc);
                 var decoded = schema.Decode(packet.Data, snapshot.Inventory.Value);
                 Require(decoded.Count == 4, "Appearance projection must not add owned characters.");
                 foreach (var item in snapshot.Details)
@@ -182,7 +186,7 @@ internal static class CharacterPageTests
                 var rpcs = world.ActorObject(connection.Controller).Rpcs;
                 var previousCount = rpcs.Count;
                 session.QueueActorItems();
-                var replay = rpcs.Skip(previousCount).Where(rpc => rpc.Index == 133).ToArray();
+                var replay = rpcs.Skip(previousCount).Where(rpc => rpc.Index == invRpc).ToArray();
                 Require(replay.Length == 2, "A repeated request must rebuild missing items and reload existing details.");
                 var registered = schema.Decode(replay[0].Data, snapshot.Inventory.Value);
                 var reloaded = schema.Decode(replay[1].Data, snapshot.Inventory.Value, 43);
@@ -256,7 +260,7 @@ internal static class CharacterPageTests
                     for (var repeat = 0; repeat < 2; repeat++)
                     {
                         PlayerInitializationSender.QueueActorItems(world, connection);
-                        var packet = world.ActorObject(connection.Controller).Rpcs.Last(rpc => rpc.Index == 133);
+                        var packet = world.ActorObject(connection.Controller).Rpcs.Last(rpc => rpc.Index == Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage));
                         var decoded = schema.Decode(packet.Data, snapshot.Inventory.Value);
                         Require(decoded.Count == 6, "Repeated initialization must include all owned characters.");
                         foreach (var item in snapshot.Details)
@@ -326,7 +330,7 @@ internal static class CharacterPageTests
         var detail = Detail(decoded);
         Require(decoded["ItemID"]!.GetValue<string>() == expected.ItemId && decoded["UniqueID"]!["solt"]!.GetValue<uint>() == expected.Slot
             && decoded["UniqueID"]!["serial"]!.GetValue<uint>() == expected.Serial, "Native item identity differs from its owning character.");
-        Require(detail["CharacterLevel"]!.GetValue<int>() == expected.Level && detail["Exp"]!.GetValue<int>() == expected.Experience
+        Require(detail["CharacterLevel"]!.GetValue<int>() == expected.Level && (detail["EXP"] ?? detail["Exp"])!.GetValue<int>() == expected.Experience
             && detail["BreakthroughLevel"]!.GetValue<int>() == expected.BreakthroughLevel
             && detail["AwakenLevel"]!.GetValue<int>() == expected.AwakenLevel, "Native progression differs from the save.");
         var skills = detail["SkillLevelData"]!.AsArray();
@@ -389,63 +393,46 @@ internal static class CharacterPageTests
         throw new InvalidOperationException("Invalid character page data was accepted.");
     }
 
-    // Field order and types come from native registrations, independently of the C# writer.
+    // Field order and types come from 1.6.5 native registrations, independently of the C# writer.
     internal sealed class NativeSchema : IDisposable
     {
         private readonly JsonDocument _characters;
-        private readonly JsonDocument _inventory;
-        private readonly JsonDocument _growth;
         private readonly JsonElement _fields;
 
         public NativeSchema()
         {
             var root = new DirectoryInfo(AppContext.BaseDirectory);
-            while (root != null && !File.Exists(Path.Combine(root.FullName, "docs/protocol-update/2026-11-20/character-item-evidence.json")))
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "docs/protocol-update/2026-12-19/character-item-evidence.json")))
             {
                 root = root.Parent;
             }
-            var source = root?.FullName ?? throw new DirectoryNotFoundException("Native character evidence");
-            _characters = JsonDocument.Parse(File.ReadAllText(Path.Combine(source, "docs/protocol-update/2026-11-20/character-item-evidence.json")));
-            _inventory = JsonDocument.Parse(File.ReadAllText(Path.Combine(source, "docs/protocol-update/2026-11-15/out/inventory-notify-evidence.json")));
-            _growth = JsonDocument.Parse(File.ReadAllText(Path.Combine(source, "docs/protocol-update/2026-11-22/character-cultivation/protocol.spec.json")));
+            var source = root?.FullName ?? throw new DirectoryNotFoundException("Native 1.6.5 character evidence");
+            _characters = JsonDocument.Parse(File.ReadAllText(Path.Combine(source, "docs/protocol-update/2026-12-19/character-item-evidence.json")));
             _fields = _characters.RootElement.GetProperty("struct_fields");
         }
 
         public List<JsonObject> Decode(BitBuffer data, uint inventory, uint notifyType = 3)
         {
-            var reader = data.Reader();
-            Require(reader.Bit() && reader.Packed() == inventory && reader.Bit() && reader.Read(7) == notifyType && reader.Bit(), "Invalid native inventory header.");
+            var outer = data.Reader();
+            Require(outer.Bit() && outer.Packed() == inventory && outer.Bit() && outer.Read(7) == notifyType && outer.Bit(), "Invalid native inventory header.");
+            var payloadLen = checked((int)outer.Read(16));
+            var payload = outer.Bytes(payloadLen);
+            Require(!outer.Bit() && outer.Remaining == 0, "Native inventory outer RPC parameters were not consumed completely.");
+            var reader = InventoryPayloadCodec.DecodeUncompressed(payload).Reader();
             var count = reader.Read(16);
             var items = new List<JsonObject>();
             for (var index = 0UL; index < count; index++)
             {
-                var item = new JsonObject();
-                foreach (var field in _inventory.RootElement.GetProperty("item_fields").EnumerateArray())
-                {
-                    var name = field.GetProperty("name").GetString()!;
-                    item[name] = field.GetProperty("kind").GetString() switch
-                    {
-                        "StructProperty" => ReadStruct(reader, "HTItemNetID"),
-                        "ArrayProperty" => ReadArray(reader, name == "CharacterNetInfo" ? "CharacterItemNetInfo" : name),
-                        "NameProperty" => JsonValue.Create(reader.Name().Text),
-                        "Int64Property" => JsonValue.Create(unchecked((long)reader.Read(64))),
-                        "IntProperty" => JsonValue.Create(unchecked((int)reader.U32())),
-                        "DoubleProperty" => JsonValue.Create(reader.F64()),
-                        "BoolProperty" => JsonValue.Create(reader.Bit()),
-                        "StrProperty" => JsonValue.Create(reader.String()),
-                        _ => throw new InvalidDataException("Unconfirmed native inventory field: " + name)
-                    };
-                }
-                items.Add(item);
+                items.Add(ReadStruct(reader, "HTItemNetInfo"));
             }
-            Require(!reader.Bit() && reader.Remaining == 0, "Native inventory fields were not consumed completely.");
+            Require(reader.Remaining == 0, "Native inventory ItemPayload fields were not consumed completely.");
             return items;
         }
 
         private JsonObject ReadStruct(BitReader reader, string name)
         {
             var result = new JsonObject();
-            var fields = _fields.TryGetProperty(name, out var captured) ? captured : _growth.RootElement.GetProperty("struct_fields").GetProperty(name);
+            var fields = _fields.GetProperty(name);
             foreach (var field in fields.EnumerateArray())
             {
                 result[field.GetProperty("name").GetString()!] = field.GetProperty("kind").GetString() switch
@@ -465,7 +452,7 @@ internal static class CharacterPageTests
             var name = element.StartsWith('F') ? element[1..] : element;
             for (var index = 0UL; index < count; index++)
             {
-                result.Add(_fields.TryGetProperty(name, out _) || _growth.RootElement.GetProperty("struct_fields").TryGetProperty(name, out _) ? ReadStruct(reader, name)
+                result.Add(_fields.TryGetProperty(name, out _) ? ReadStruct(reader, name)
                     : ReadValue(reader, name == "std::int32_t" ? "Int32" : name));
             }
             return result;
@@ -474,21 +461,25 @@ internal static class CharacterPageTests
         private static JsonNode? ReadValue(BitReader reader, string kind) => kind switch
         {
             "Name" or "NameProperty" => JsonValue.Create(reader.Name().Text),
+            "String" or "StrProperty" => JsonValue.Create(reader.String()),
             "Int32" or "IntProperty" => JsonValue.Create(unchecked((int)reader.U32())),
             "UInt32" => JsonValue.Create(reader.U32()),
+            "Int64" or "Int64Property" => JsonValue.Create(unchecked((long)reader.Read(64))),
             "Float" => JsonValue.Create(reader.F32()),
             "Double" => JsonValue.Create(reader.F64()),
             "Bool" or "BoolProperty" => JsonValue.Create(reader.Bit()),
             "Byte" => JsonValue.Create(reader.Read(8)),
             "Class" => JsonValue.Create(reader.Packed()),
+            "SoftClass" => ReadSoftObjectPath(reader),
             _ => throw new InvalidDataException("Unconfirmed nonempty native character field: " + kind)
         };
+
+        private static JsonNode? ReadSoftObjectPath(BitReader reader) =>
+            JsonValue.Create(reader.String());
 
         public void Dispose()
         {
             _characters.Dispose();
-            _inventory.Dispose();
-            _growth.Dispose();
         }
     }
 }

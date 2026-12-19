@@ -22,12 +22,7 @@ def move(timestamp, location):
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'Player_019_Mint'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-                if not field['reference_custom_index']})
+    _, _, rpc = wire.load_current_profile('Player_019_Mint')
     server = Server()
     server.config['Map'] = 'bigworld'
     client = None
@@ -57,8 +52,8 @@ def main():
         client = enter(server)
         check('map /Game/Maps/Map_bigworld/XL_map_bigworld_test' in (server.directory / 'server.log').read_text(encoding='utf-8'),
               'map alias resolves before welcome and actor initialization')
-        client.rpc(3, 69, Bits().packed(client.actors[4][0]))
-        client.rpc(3, 177, Bits().name('unobserved-teleport-id'))
+        client.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(client.actors[4][0]))
+        client.rpc(3, rpc['ServerTravelToTeleport'], Bits().name('unobserved-teleport-id'))
         check(not any(index == 13 for _, _, index, _ in client.rpcs), 'unknown map-button destination sends no fake successful teleport')
         command('/players')
         check(wait_log('UID 1204:'), 'player list exposes the role UID instead of the temporary admission identifier')

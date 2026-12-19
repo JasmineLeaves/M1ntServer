@@ -28,13 +28,7 @@ def opaque_query(value):
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] not in (None, 'player_033_adler'):
-            continue
-        wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-            field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-            if not field['reference_custom_index']})
+    release, version, rpc = wire.load_current_profile('player_033_adler')
     server = Server()
     account_file = server.directory / 'phones.json'
     unused_sso = server.directory / 'unused-sso.json'
@@ -118,11 +112,11 @@ def main():
         message, travel = sdk_read(sdk)
         assert message == 1117 and flat_string(travel, 4) == server.config['AdvertisedGameAddress']
         passed('phone-issued token passes SDK type-2 login and fragmented TCP Travel')
-        udp = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True); udp.handshake()
-        assert udp.control(0, Bits().write(8, 1).write(32, 1039291632).string('').write(16, 0))[0][0] == 3
+        udp = UdpClient(server.udp, network_version=version, player_state_channel_open=True); udp.handshake()
+        assert udp.control(0, Bits().write(8, 1).write(32, version).string('').write(16, 0))[0][0] == 3
         assert udp.control(5, Bits().string('response').string('/Game/test').write(8, 0).string(flat_string(travel, 1)).string('Windows'))[0][0] == 1
         udp.control(4, Bits().write(32, 100000)); udp.control(9)
-        udp.rpc(3, 69, Bits().packed(udp.actors[4][0]))
+        udp.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(udp.actors[4][0]))
         assert udp.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is True
         passed('phone login reaches UDP actors and possession in the independent decoder')
         sdk.close(); sdk = None; udp.sock.close(); udp = None

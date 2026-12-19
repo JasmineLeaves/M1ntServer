@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
@@ -14,9 +15,7 @@ public static class PlayerProfileRpcHandler
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target, BitReader reader)
     {
         var world = session.World;
-        if (!world.Player.PossessionAcknowledged || !world.Player.StateGuid.Valid || actor != world.Player.StateGuid
-            || target != world.Actors[world.Player.StateGuid].Archetype)
-            return;
+        if (!RpcGuard.OwnsPlayerState(session, actor, target)) return;
 
         try
         {

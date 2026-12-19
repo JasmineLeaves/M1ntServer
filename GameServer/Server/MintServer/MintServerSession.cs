@@ -10,9 +10,19 @@ using MintServer.Util;
 namespace MintServer.GameServer.Server.MintServer;
 
 /// <summary>Owns the server-side orchestration between one UDP connection and one game world.</summary>
-public sealed class MintServerSession(MintServerConnection connection, MintServerWorld world) : IDisposable
+public sealed class MintServerSession : IDisposable
 {
+    private readonly IReadOnlyCollection<MintServerSession>? peers;
+    public MintServerSession(MintServerConnection connection, MintServerWorld world,
+        IReadOnlyCollection<MintServerSession>? peers = null)
+    {
+        Connection = connection;
+        World = world;
+        this.peers = peers;
+        _replicationProjector = new(world, connection);
+    }
     private static readonly Logger Logger = new("MintServerRecords");
+    private readonly PlayerReplicationProjector _replicationProjector;
     private bool _disposed;
     private bool _queuedActorItems;
     private bool _sentUiUnlocks;
@@ -20,8 +30,13 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
     private IReadOnlyList<string> _pendingUiUnlocks = [];
     private long? _lastRecordFailure;
     public bool CloseRequested { get; private set; }
-    public MintServerConnection Connection { get; } = connection;
-    public MintServerWorld World { get; } = world;
+    public MintServerConnection Connection { get; }
+    public MintServerWorld World { get; }
+
+    // The live view is owned and enumerated only by the UDP receive thread.
+    internal bool IsAccountOnline(long id) => IsPresent(id) || peers?.Any(peer => peer.IsPresent(id)) == true;
+
+    private bool IsPresent(long id) => !_disposed && !CloseRequested && World.Player.StateGuid.Valid && World.AccountId == id;
 
     public void Receive(BitReader reader)
     {
@@ -37,7 +52,7 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
         World.Maps.Initialize();
         World.Mail.Refresh();
         PlayerInitializationSender.QueueActorItems(World, Connection, notifications, reloadExistingCharacters: _queuedActorItems);
-        if (!_queuedActorItems && World.Profile == MintServerProtocolProfiles.Client1514)
+        if (!_queuedActorItems && World.Profile == MintServerProtocolProfiles.Client165)
             Logger.Info($"{World.Profile.ClientVersion} 已收到角色物品请求，库存和 PlayerState 首次初始化已入队。");
         _queuedActorItems = true;
         World.Maps.QueueSync();
@@ -59,7 +74,7 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
             writer.String(World.Config.GameName);
             writer.String(World.Config.RedirectUrl);
         });
-        if (World.Profile == MintServerProtocolProfiles.Client1514)
+        if (World.Profile == MintServerProtocolProfiles.Client165)
             Logger.Info($"{World.Profile.ClientVersion} UDP 登录已接受，已发送 Welcome。");
     }
 
@@ -78,12 +93,13 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
         Connection.Open(7, World.DataLayers, World);
         World.Player.OpenCharacterChannels(Connection);
         PlayerLifecycleSender.QueueSpawn(World, value);
-        if (World.Profile == MintServerProtocolProfiles.Client1514)
+        if (World.Profile == MintServerProtocolProfiles.Client165)
             Logger.Info($"{World.Profile.ClientVersion} Join 已处理，已建立角色通道并排队首次接管。");
     }
 
     public void Tick()
     {
+        World.PlayerInstance.Tick(TimeSpan.FromMilliseconds(50), Stopwatch.GetTimestamp());
         Connection.DispatchIncomingRpcs(this);
         World.TickCombat();
         World.Player.ExpireTeleport();
@@ -148,6 +164,7 @@ public sealed class MintServerSession(MintServerConnection connection, MintServe
     {
         if (_disposed) return;
         _disposed = true;
+        _replicationProjector.Dispose();
         World.Dispose();
     }
 }

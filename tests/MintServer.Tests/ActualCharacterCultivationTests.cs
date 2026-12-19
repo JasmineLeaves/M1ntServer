@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.NteProtocol;
@@ -54,6 +55,15 @@ internal static class ActualCharacterCultivationTests
                 catch (InvalidDataException) { }
                 Require(before == JsonSerializer.Serialize(database.LoadPlayer(account)));
             }
+            foreach (var wrong in new[] { "EquipmentUpMaterial_lv1", "WeaponUpMaterial_lv1", "MovablePlayer" })
+            {
+                Require(!assets.Cultivation.ExperienceMaterials.ContainsKey(wrong));
+                persistence.SetInventoryQuantity("backpack", wrong, 1);
+                var instance = persistence.Snapshot.Inventory.Single(item => item.TemplateId == wrong);
+                var invalid = CharacterCultivationService.InventoryIdentity(instance.InstanceId);
+                Unchanged(() => service.Execute(MintServerRpc.ServerCharacterUpgrade, new(identity, [new(invalid, 1)])));
+            }
+            Console.WriteLine("[PASS] Actual cultivation rejects equipment, fork and MovablePlayer EXP before spending");
             Unchanged(() => service.Execute(MintServerRpc.ServerUpgradeCharacterAbility, new(identity, [], skill)));
             persistence.Update(data => data.Characters.Single(character => character.Key == mint).Level = 20);
             Unchanged(() => service.Execute(MintServerRpc.ServerCharacterBreakthrough, new(identity, [])));
@@ -78,6 +88,39 @@ internal static class ActualCharacterCultivationTests
             var reopened = new PlayerPersistence(database, assets, account, mint);
             Require(reopened.Snapshot.Characters.Single(character => character.Key == mint).SkillLevels[skill] == 2);
             Console.WriteLine("[PASS] Actual cultivation decoded skill Map costs, stage prerequisite and database reconnect");
+            if (assets.Cultivation.ExperienceRules.ReturnOverflowCards)
+            {
+                var refundAccount = database.CreatePasswordAccount("actual-overflow-fixture", "test-password", 12347);
+                var refund = new PlayerPersistence(database, assets, refundAccount, mint);
+                var definition = assets.Cultivation.For(assets.Characters[mint].CharacterId);
+                var cap = definition.Breakthroughs[0].MaximumLevel;
+                var required = assets.Cultivation.ExperienceToNextLevel(definition, cap - 1);
+                var small = assets.Cultivation.ExperienceMaterials["CharacterUpMaterial_lv1"];
+                var large = assets.Cultivation.ExperienceMaterials["CharacterUpMaterial_lv2"];
+                var needed = small / 2;
+                refund.Update(data =>
+                {
+                    var row = data.Characters.Single(c => c.Key == mint);
+                    row.Level = cap - 1;
+                    row.Experience = required - needed;
+                });
+                refund.SetInventoryQuantity("backpack", "gold", 100000);
+                refund.SetInventoryQuantity("backpack", "CharacterUpMaterial_lv2", 2);
+                var material = refund.Snapshot.Inventory.Single(item => item.TemplateId == "CharacterUpMaterial_lv2");
+                var outcome = new CharacterCultivationService(refund, assets).Execute(MintServerRpc.ServerCharacterUpgrade,
+                    new(identity, [new(CharacterCultivationService.InventoryIdentity(material.InstanceId), 2)]));
+                var committed = database.LoadPlayer(refundAccount)!;
+                var returned = outcome.ReturnedCards!.Sum(card =>
+                {
+                    var stack = committed.Inventory.Single(item => CharacterCultivationService.InventoryIdentity(item.InstanceId) == card.Id);
+                    Require(stack.Quantity == card.Quantity && stack.TemplateId is "CharacterUpMaterial_lv1" or "CharacterUpMaterial_lv2");
+                    return card.Quantity * assets.Cultivation.ExperienceMaterials[stack.TemplateId];
+                });
+                Require(outcome.After.Level == cap && outcome.After.Experience == small - needed
+                    && returned + outcome.After.Experience + needed == 2 * large
+                    && committed.Inventory.Single(i => i.TemplateId == "gold").Quantity == 100000 - assets.Cultivation.ExperienceMaterialCosts["CharacterUpMaterial_lv1"].Single().Quantity);
+                Console.WriteLine("[PASS] Actual cultivation whole-card refund preserves EXP, currency and committed identities");
+            }
             var capturedAwaken = assets.Cultivation.Characters.SelectMany(pair => pair.Value.AwakenEffects.Values
                 .Select(effect => new { CharacterId = pair.Key, Definition = pair.Value, Effect = effect }))
                 .FirstOrDefault(candidate => candidate.Effect.MissingEvidence == null && candidate.Definition.MaximumAwakenLevel > 0

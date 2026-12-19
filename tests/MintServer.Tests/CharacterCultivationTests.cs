@@ -4,7 +4,8 @@ using System.Text.Json.Nodes;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
@@ -81,6 +82,45 @@ internal static class CharacterCultivationTests
             var exact = service.Execute(MintServerRpc.ServerCharacterUpgradeWithFullExps, new(new(1, 1), []));
             Require(exact.After.Level == 4 && exact.After.Experience == 0 && f.Quantity("gold") == 1000 && f.Quantity("ExpCard") == 10);
         });
+        Check("verified overflow returns whole cards once, keeps residual EXP and reports the credited identity", f =>
+        {
+            var path = Path.Combine(f.Root, "CharacterExperienceRules.json");
+            var rules = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            rules["RetainOverflow"] = false;
+            rules["ReturnOverflowCards"] = true;
+            File.WriteAllText(path, rules.ToJsonString());
+            var service = new CharacterCultivationService(f.Persistence, GameAssets.Load(f.Root));
+            var result = service.Execute(MintServerRpc.ServerCharacterUpgrade, new(new(1, 1), [new(f.CardId, 2)]));
+            Require(result.After.Level == 2 && result.After.Experience == 700 && f.Quantity("gold") == 800 && f.Quantity("ExpCard") == 9);
+            Require(result.ReturnedCards!.Single() == new CharacterExperienceMaterial(f.CardId, 1));
+            f.Unchanged(() => service.Execute(MintServerRpc.ServerCharacterUpgradeWithFullExps, new(new(1, 1), [])));
+            f.Persistence.Update(data =>
+            {
+                data.Characters[0].BreakthroughLevel = 1;
+                data.Characters[0].Experience = 2300;
+                data.Inventory.RemoveAll(row => row.TemplateId == "ExpCard");
+            });
+            var next = f.Persistence.Snapshot.NextItemId;
+            var saved = service.Execute(MintServerRpc.ServerCharacterUpgradeWithFullExps, new(new(1, 1), []));
+            Require(saved.After.Level == 4 && saved.After.Experience == 100 && f.Quantity("gold") == 800 && f.Quantity("ExpCard") == 1);
+            Require(saved.ReturnedCards!.Single() == new CharacterExperienceMaterial(CharacterCultivationService.InventoryIdentity(next), 1));
+            Require(f.Database.LoadPlayer(f.Account)!.NextItemId == next + 1);
+        });
+        Check("overflow card stack limit rolls back levels, experience and inventory", f =>
+        {
+            var path = Path.Combine(f.Root, "CharacterExperienceRules.json");
+            var rules = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            rules["RetainOverflow"] = false;
+            rules["ReturnOverflowCards"] = true;
+            File.WriteAllText(path, rules.ToJsonString());
+            var service = new CharacterCultivationService(f.Persistence, GameAssets.Load(f.Root));
+            f.Persistence.Update(data =>
+            {
+                data.Characters[0].Experience = 1300;
+                data.Inventory.Single(row => row.TemplateId == "ExpCard").Quantity = 10000;
+            });
+            f.Unchanged(() => service.Execute(MintServerRpc.ServerCharacterUpgradeWithFullExps, new(new(1, 1), [])));
+        });
         Check("skill source-level costs, multi-step prerequisites and idempotent target", f =>
         {
             f.Unchanged(() => f.Execute(MintServerRpc.ServerUpgradeCharacterAbilityToLevel, Skill, 3));
@@ -95,7 +135,7 @@ internal static class CharacterCultivationTests
             Require(f.Quantity("gold") == 700 && f.Quantity("material") == 5);
             f.Execute(MintServerRpc.ServerUpgradeCharacterAbility, "Passive_Test");
             Require(f.Character.SkillLevels["Passive_Test"] == 1);
-            var modifiers = f.Assets.Cultivation.AttributeModifiers(f.Assets.Cultivation.For("1019"), f.Character);
+            var modifiers = CharacterCultivationState.AttributeModifiers(f.Assets.Cultivation.For("1019"), f.Character);
             Near(f.Assets.CharacterAttributes.Calculate(f.Assets.Characters[Mint], 2, 1, modifiers).MaxHealth, 1800);
             f.Unchanged(() => f.Execute(MintServerRpc.ServerUpgradeCharacterAbility, "other-character-skill"));
         });
@@ -105,7 +145,7 @@ internal static class CharacterCultivationTests
             Require(awakened.After.AwakenLevel == 1 && awakened.After.AwakenEffects.SequenceEqual(["Effect2"]) && f.Quantity("shard") == 1);
             Near(awakened.Attributes.MaxHealth, 1500);
             var definition = f.Assets.Cultivation.For("1019");
-            Require(f.Assets.Cultivation.SkillLevel(definition, f.Character, Skill) == 3);
+            Require(CharacterCultivationState.SkillLevel(definition, f.Character, Skill) == 3);
             f.Unchanged(() => f.Execute(MintServerRpc.ServerCharacterAwaken, "Effect2"));
             f.Unchanged(() => f.Execute(MintServerRpc.ServerCharacterAwaken, "Unknown"));
             f.Execute(MintServerRpc.ServerCharacterAwaken, "Effect1");
@@ -179,7 +219,7 @@ internal static class CharacterCultivationTests
             CharacterCultivationRpcHandler.Handle(session, world.Player.StateGuid, world.Actors[world.Player.StateGuid].Archetype,
                 MintServerRpc.ServerCharacterUpgrade, request.Reader());
             var item = world.Player.GetActorItemsSnapshot().Details.Single();
-            CharacterPageTests.Verify(native.Decode(controller.Rpcs.Last(packet => packet.Index == 133).Data, world.Player.InventoryGuid.Value, 43).Single(), item);
+            CharacterPageTests.Verify(native.Decode(controller.Rpcs.Last(packet => packet.Index == world.Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data, world.Player.InventoryGuid.Value, 43).Single(), item);
             Require(item.Level == 2 && item.Experience == 700);
             Near(item.Attributes.MaxHealth,1100); Near(item.Vitals!.HealthPercent,0.75F); Near(item.Vitals.Charge,17);
             Near((float)world.Combat.Attribute(pawn,"HealthMax"),1100);
@@ -197,16 +237,31 @@ internal static class CharacterCultivationTests
             CharacterCultivationRpcHandler.Handle(session, world.Player.StateGuid, world.Actors[world.Player.StateGuid].Archetype,
                 MintServerRpc.ServerUpgradeCharacterAbility,skill.Buffer.Reader());
             Require(abilitySystem.Get<AbilityArray>("activatable_abilities").Items[0].Get<uint>("level")==2);
+            Require(world.Player.AbilityLevel(pawn, Skill.ToLowerInvariant()) == 2);
             Near((float)world.Combat.Attribute(pawn, "Attack"), 150);
             var awake = new BitWriter(); awake.Bit(true);awake.U32(1);awake.U32(1);awake.Bit(true);awake.Name(UnrealName.Custom("Effect2"));
             CharacterCultivationRpcHandler.Handle(session, world.Player.StateGuid, world.Actors[world.Player.StateGuid].Archetype,
                 MintServerRpc.ServerCharacterAwaken,awake.Buffer.Reader());
             item=world.Player.GetActorItemsSnapshot().Details.Single();
             Require(item.AwakenLevel==1 && item.Skills.Single().Level==4 && item.AwakenEffects.Single(effect=>effect.Id=="Effect2").Unlocked);
-            CharacterPageTests.Verify(native.Decode(controller.Rpcs.Last(packet => packet.Index == 133).Data, world.Player.InventoryGuid.Value, 43).Single(), item);
+            CharacterPageTests.Verify(native.Decode(controller.Rpcs.Last(packet => packet.Index == world.Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data, world.Player.InventoryGuid.Value, 43).Single(), item);
             Near(item.Vitals!.HealthPercent,0.75F); Near(item.Attributes.MaxHealth,1600);
             var zero = InventoryRpcPackets.StackItem(world.Player.InventoryGuid,new(){InstanceId=77,TemplateId="shard",Quantity=0},true,world.Profile);
             Require(zero.Data.Length>0);
+            var zr = zero.Data.Reader();
+            Require(zr.Bit() && zr.Packed() == world.Player.InventoryGuid.Value);
+            Require(zr.Bit() && zr.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 8UL && zr.Bit());
+            var zPayloadLen = checked((int)zr.Read(16));
+            zr.Bytes(zPayloadLen);
+            var zParams = SocialAndGachaWire.ReadWrapperArray(zr);
+            Require(zParams.Count == 1 && zParams[0].Type == ParameterWrapperType.Int64 && SocialAndGachaWire.UnwrapInt64(zParams[0]) == 0 && zr.Remaining == 0);
+            var addItem = InventoryRpcPackets.StackItem(world.Player.InventoryGuid,new(){InstanceId=78,TemplateId="shard",Quantity=5},false,world.Profile);
+            var ar = addItem.Data.Reader();
+            Require(ar.Bit() && ar.Packed() == world.Player.InventoryGuid.Value);
+            Require(ar.Bit() && ar.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 1UL && ar.Bit());
+            ar.Bytes(checked((int)ar.Read(16)));
+            var aParams = SocialAndGachaWire.ReadWrapperArray(ar);
+            Require(aParams.Count == 1 && aParams[0].Type == ParameterWrapperType.Int32 && SocialAndGachaWire.UnwrapInt32(aParams[0]) == 0 && ar.Remaining == 0);
         });
         Check("captured grants keep active skill details when upgrade maps are unresolved", f =>
         {
@@ -244,7 +299,7 @@ internal static class CharacterCultivationTests
             var persistence = new PlayerPersistence(f.Database, assets, f.Account, Mint);
             persistence.Update(data => data.Characters[0].SkillLevels["Mint_City"] = 2);
             var saved = new PlayerPersistence(f.Database, assets, f.Account, Mint).Snapshot.Characters.Single();
-            Require(assets.Cultivation.SkillLevel(definition, saved, "Mint_City") == 2);
+            Require(CharacterCultivationState.SkillLevel(definition, saved, "Mint_City") == 2);
             var before = JsonSerializer.Serialize(f.Database.LoadPlayer(f.Account));
             Reject(() => new CharacterCultivationService(persistence, assets).Execute(MintServerRpc.ServerUpgradeCharacterAbility,
                 new(new(1, 1), [], "Mint_City")));
@@ -298,10 +353,13 @@ internal static class CharacterCultivationTests
             var controller=world.ActorObject(session.Connection.Controller);
             var zeroUpdates=controller.Rpcs.Where(packet=>packet.Index==world.Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Count(packet=>
             {
-                var bits=packet.Data.Reader();
-                if(!bits.Bit())return false;
-                _=bits.Packed();
-                if(!bits.Bit()||bits.Read(7)!=8||!bits.Bit()||bits.Read(16)!=1)return false;
+                var outer=packet.Data.Reader();
+                if(!outer.Bit())return false;
+                _=outer.Packed();
+                if(!outer.Bit()||outer.Read(7)!=8||!outer.Bit())return false;
+                var payloadLen=checked((int)outer.Read(16));
+                var bits=InventoryPayloadCodec.DecodeUncompressed(outer.Bytes(payloadLen)).Reader();
+                if(bits.Read(16)!=1)return false;
                 _=bits.Name();_=bits.U32();_=bits.U32();
                 return bits.Read(64)==0;
             });

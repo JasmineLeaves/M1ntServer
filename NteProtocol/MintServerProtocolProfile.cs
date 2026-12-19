@@ -210,13 +210,13 @@ public sealed class MintServerProtocolProfile
 
     /// <summary>
     /// Returns the layout key for <paramref name="layout"/> and <paramref name="actualClass"/>.
-    /// In 1.5.14, all captured HTPlayerCharacter / WeaponBase Blueprint subclasses share the exact C++
+    /// In 1.5.14 and 1.6.5, all captured HTPlayerCharacter / WeaponBase Blueprint subclasses share the exact C++
     /// replicated field handles, so uncaptured subclasses fall back to the confirmed canonical template.
     /// </summary>
     public string ResolveLayoutKey(string layout, string? actualClass)
     {
         var key = LayoutKey(layout, actualClass);
-        if (_bounds.ContainsKey(key) || actualClass == null || ClientVersion != "1.5.14")
+        if (_bounds.ContainsKey(key) || actualClass == null || ClientVersion is not ("1.5.14" or "1.6.5"))
             return key;
         return layout switch
         {
@@ -242,11 +242,14 @@ public sealed class MintServerProtocolProfile
 
 public static partial class MintServerProtocolProfiles
 {
+    private const string PreviousClient1514Sha256 = "8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657";
+
     public static bool IsKnownClientSha256(string? sha256) =>
         !string.IsNullOrWhiteSpace(sha256) &&
         (sha256 == CurrentClient.ClientSha256 ||
          sha256 == NativeClient.ClientSha256 ||
-         sha256 == Client1514.ClientSha256);
+         sha256 == Client165.ClientSha256 ||
+         sha256 == PreviousClient1514Sha256);
 
     public static MintServerProtocolProfile Select(string id) => id switch
     {
@@ -255,11 +258,13 @@ public static partial class MintServerProtocolProfiles
             or "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec"
             or "1.5.13" or "native-c3d9eecfb185"
             or "c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3"
+            or "1.5.14" or "8cc26492f4d7" or "native-8cc26492f4d7"
+            or "8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657"
             => throw new InvalidDataException($"Protocol {id} is no longer supported. Remove ProtocolProfile from your configuration to use {MintServerProtocol.ClientVersion}."),
         "current" => CurrentClient,
         "native-current" => NativeClient,
-        _ when id == MintServerProtocol.ClientVersion || id == Client1514.ClientVersion
-            || id == Client1514.Id || id == Client1514.ClientSha256 || id == NativeClient.Id => Client1514,
+        _ when id == MintServerProtocol.ClientVersion || id == Client165.ClientVersion
+            || id == Client165.Id || id == Client165.ClientSha256 || id == NativeClient.Id => Client165,
         _ when id == CurrentClient.Id => CurrentClient,
         _ => throw new InvalidDataException($"Unknown protocol profile: {id}")
     };

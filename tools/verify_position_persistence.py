@@ -19,12 +19,7 @@ from verify_native_login import login_payload
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'player_033_adler'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-                if not field['reference_custom_index']})
+    release, version, rpc = wire.load_current_profile('player_033_adler')
     server = Server()
     account_path = server.directory / 'accounts.json'
     template_path = server.directory / 'server-list.json'
@@ -66,16 +61,16 @@ def main():
             sdk.sendall(sdk_frame(1106, login_payload(account_id, token)))
             message, travel = sdk_read(sdk)
             assert message == 1117
-        candidate = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True,
+        candidate = UdpClient(server.udp, network_version=version, player_state_channel_open=True,
                               expected_spawn=expected_spawn)
         try:
             candidate.handshake()
-            assert candidate.control(0, Bits().write(8, 1).write(32, 1039291632).string('').write(16, 0))[0][0] == 3
+            assert candidate.control(0, Bits().write(8, 1).write(32, version).string('').write(16, 0))[0][0] == 3
             assert candidate.control(5, Bits().string('response').string('/Game/test').write(8, 0)
                                      .string(flat_string(travel, 1)).string('Windows'))[0][0] == 1
             candidate.control(4, Bits().write(32, 100000))
             candidate.control(9)
-            candidate.rpc(3, 69, Bits().packed(candidate.actors[4][0]))
+            candidate.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(candidate.actors[4][0]))
             assert candidate.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is True
             assert candidate.spawn_positions[3] == candidate.spawn_positions[4]
             return candidate
@@ -132,7 +127,7 @@ def main():
         client = connect(token, final)
         check(all(abs(actual - expected) <= 0.050001 for actual, expected in zip(client.spawn_positions[4], final)),
               'a cold server restart restores the controller and pawn position within spawn quantization')
-        departed = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True)
+        departed = UdpClient(server.udp, network_version=version, player_state_channel_open=True)
         try:
             departed.handshake()
         finally:

@@ -1,10 +1,12 @@
+using MintServer.GameServer.Game.MintServer.Domain;
 using System.Net;
 using System.Net.Sockets;
 using MintServer.Configuration;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
@@ -26,7 +28,18 @@ internal static class MintServerTests
         static void Require(bool condition) { if (!condition) throw new InvalidOperationException("MintServer assertion failed."); }
         static byte[] Terminated(BitBuffer buffer) { var writer = new BitWriter(); writer.Bits(buffer); return writer.Terminate(); }
 
-        Check("packed integers, FString, FName and bit offsets round trip", () =>
+        Check("attribute RPC routes cover every server-bound RPC enum", () =>
+        {
+            var incoming = Enum.GetValues<MintServerRpc>().Where(rpc =>
+            {
+                var name = rpc.ToString();
+                return name.StartsWith("Server", StringComparison.Ordinal)
+                    || name.StartsWith("HTServer", StringComparison.Ordinal)
+                    || name.EndsWith("ToServer", StringComparison.Ordinal);
+            }).Distinct().ToArray();
+            Require(incoming.Length == RpcDispatcher.RegisteredRpcCount);
+            Require(incoming.All(RpcDispatcher.HasRoute));
+        });        Check("packed integers, FString, FName and bit offsets round trip", () =>
         {
             var writer = new BitWriter(); writer.Write(3, 5);
             uint[] values = [0, 1, 127, 128, 16383, 16384, uint.MaxValue];
@@ -148,6 +161,29 @@ internal static class MintServerTests
             session.Tick(); connection.Flush();
             Require(output.Count > 6 && output.All(packet => packet.Length <= 1200));
             Require(world.Objects.Values.All(value => value.Rpcs.Count == 0));
+        });
+        Check("shared GameWorld tracks PlayerInstance membership without sharing per-session actor state", () =>
+        {
+            var shared = new GameWorld(assets, config);
+            using var firstWorld = new MintServerWorld(assets, config, ReferenceProtocol.Profile,
+                packetProjection: new PlayerPacketProjection(), gameWorld: shared);
+            using var secondWorld = new MintServerWorld(assets, config, ReferenceProtocol.Profile,
+                packetProjection: new PlayerPacketProjection(), gameWorld: shared);
+            var firstConnection = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12345)), 100, 200, _ => { });
+            var secondConnection = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12346)), 100, 200, _ => { });
+            using var first = new MintServerSession(firstConnection, firstWorld);
+            using var second = new MintServerSession(secondConnection, secondWorld);
+            first.Login("world-one"); first.Join();
+            second.Login("world-two"); second.Join();
+            Require(shared.Players.Count == 2 && shared.Players.Contains(firstWorld.PlayerInstance)
+                && shared.Players.Contains(secondWorld.PlayerInstance));
+            Require(firstWorld.Actors.Count == secondWorld.Actors.Count
+                && !ReferenceEquals(firstWorld.Actors, secondWorld.Actors));
+            first.Dispose();
+            firstWorld.Events.Publish(new CharactersAcquiredEvent([config.PlayerCharacter]));
+            Require(shared.Players.Count == 1 && shared.Players.Contains(secondWorld.PlayerInstance));
+            second.Dispose();
+            Require(shared.Players.Count == 0);
         });
         Check("response projection does not acknowledge or mutate game state", () =>
         {

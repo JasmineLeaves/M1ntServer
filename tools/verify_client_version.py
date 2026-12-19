@@ -10,13 +10,7 @@ from verify_mintserver import Server, assert_released
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] not in (None, 'Player_019_Mint'):
-            continue
-        wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-            field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-            if not field['reference_custom_index']})
+    release, version, rpc = wire.load_current_profile('Player_019_Mint')
     server = Server()
     client = None
     count = 0
@@ -30,28 +24,28 @@ def main():
         checked = subprocess.run([str(server.binary), '--check-profile'],
                                  cwd=server.directory, capture_output=True, encoding='utf-8', timeout=15)
         assert checked.returncode == 0, checked.stdout + checked.stderr
-        assert 'client version: 1.5.14' in checked.stdout
-        assert 'Protocol profile: native-8cc26492f4d7' in checked.stdout
+        assert f'client version: {release}' in checked.stdout
+        assert 'Protocol profile: native-6417e7c8dbfb' in checked.stdout
         assert not server.path.exists(), 'check-profile must not create a runtime configuration'
-        for removed_args in (['--protocol-profile', '1.3.10'], ['--entry-test', '1.5.14']):
+        for removed_args in (['--protocol-profile', '1.3.10'], ['--entry-test', release]):
             rejected = subprocess.run([str(server.binary), *removed_args],
                                       cwd=server.directory, capture_output=True, encoding='utf-8', timeout=15)
             assert rejected.returncode != 0 and removed_args[0] in rejected.stdout + rejected.stderr
             assert not (server.directory / 'Config').exists()
-        passed('the diagnostic reports 1.5.14 and the removed CLI switches cannot start the server')
+        passed(f'the diagnostic reports {release} and the removed CLI switches cannot start the server')
 
-        checked14 = subprocess.run([str(server.binary), '--check-profile', '1.5.14'],
-                                   cwd=server.directory, capture_output=True, encoding='utf-8', timeout=15)
-        assert checked14.returncode == 0, checked14.stdout + checked14.stderr
-        assert 'client version: 1.5.14' in checked14.stdout
-        assert 'native-8cc26492f4d7' in checked14.stdout
-        assert ('Observed weapon class:' in checked14.stdout
-                and 'Weapon_Player_Mint_2_C' in checked14.stdout
-                and 'Profile codecs are available' in checked14.stdout
-                and not server.path.exists()), checked14.stdout
-        passed('1.5.14 explicit check-profile diagnostic reports ready cleanly')
+        checked165 = subprocess.run([str(server.binary), '--check-profile', release],
+                                    cwd=server.directory, capture_output=True, encoding='utf-8', timeout=15)
+        assert checked165.returncode == 0, checked165.stdout + checked165.stderr
+        assert f'client version: {release}' in checked165.stdout
+        assert 'native-6417e7c8dbfb' in checked165.stdout
+        assert ('Observed weapon class:' in checked165.stdout
+                and 'Weapon_Player_Mint_2_C' in checked165.stdout
+                and 'Profile codecs are available' in checked165.stdout
+                and not server.path.exists()), checked165.stdout
+        passed(f'{release} explicit check-profile diagnostic reports ready cleanly')
 
-        for retired in ('1.3.10', '1.5.6', 'native-64ed3cae0b5f', '1.5.13', 'native-c3d9eecfb185'):
+        for retired in ('1.3.10', '1.5.6', 'native-64ed3cae0b5f', '1.5.13', 'native-c3d9eecfb185', '1.5.14', 'native-8cc26492f4d7'):
             legacy = json.dumps(dict(server.config, ProtocolProfile=retired)).encode()
             server.path.write_bytes(legacy)
             for preset in ([], ['--symphonic'], ['--native-login'], ['--phone-login']):
@@ -61,28 +55,28 @@ def main():
                 assert rejected.returncode != 0 and f'Protocol {retired} is no longer supported' in output, output
                 assert 'listening' not in output and server.path.read_bytes() == legacy
                 assert_released(server)
-        passed('saved retired settings (1.3.10/1.5.6/1.5.13) are rejected before any preset or listener, without rewriting the file')
+        passed('saved retired settings (1.3.10/1.5.6/1.5.13/1.5.14) are rejected before any preset or listener, without rewriting the file')
 
         server.path.unlink()
         server.start()
         original_config = server.path.read_bytes()
         log = (server.directory / 'server.log').read_text(encoding='utf-8')
-        assert 'Game profile: Neverness to Everness 1.5.14;' in log
-        assert 'protocol profile: native-8cc26492f4d7' in log
-        assert '1.3.10' not in log and '1.5.6' not in log
-        passed('new defaults start three services with 1.5.14 natively')
+        assert f'Game profile: Neverness to Everness {release};' in log
+        assert 'protocol profile: native-6417e7c8dbfb' in log
+        assert '1.3.10' not in log and '1.5.6' not in log and '1.5.14' not in log
+        passed(f'new defaults start three services with {release} natively')
 
         with socket.create_connection(('127.0.0.1', server.sdk), timeout=2) as sdk:
-            opcode, version = sdk_read(sdk)
-            assert opcode == 1120 and flat_string(version, 0) == '20200704'
+            opcode, ver_payload = sdk_read(sdk)
+            assert opcode == 1120 and flat_string(ver_payload, 0) == '20200704'
             sdk.sendall(sdk_frame(1106, bytes.fromhex('080000000400040004000000')))
             opcode, travel = sdk_read(sdk)
             assert opcode == 1117 and flat_string(travel, 8).endswith('Player_019_Mint_C')
         passed('GameSDK wire version tag stays distinct and Travel uses observed Mint')
 
-        client = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True)
+        client = UdpClient(server.udp, network_version=version, player_state_channel_open=True)
         client.handshake()
-        controls = client.control(0, Bits().write(8, 1).write(32, 1039291632).string('').write(16, 0))
+        controls = client.control(0, Bits().write(8, 1).write(32, version).string('').write(16, 0))
         assert controls[0][0] == 3
         login = Bits().string('response').string('/Game/test').write(8, 0).string('9_1337').string('Windows')
         assert client.control(5, login)[0][0] == 1
@@ -94,12 +88,13 @@ def main():
         assert (pawn['item_net_id_solt'], pawn['item_net_id_serial']) == (1, 1)
         assert (state['curr_character_net_id_solt'], state['curr_character_net_id_serial']) == (1, 1)
         assert client.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is False
-        client.rpc(3, 69, Bits().packed(client.actors[4][0]))
+        client.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(client.actors[4][0]))
         assert client.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is True
         passed('default current checksum, actor layouts and possession round trip in the decoder')
 
-        client.rpc(3, 208)
-        inventory = next(args for _, name, index, args in client.rpcs if name == 'InventoryComponent' and index == 6)
+        client.rpc(3, rpc['ServerRequestActorItems'])
+        inventory = next(args for _, name, index, args in client.rpcs
+                         if name == 'InventoryComponent' and index == rpc['ClientSetCharacterItems'])
         assert inventory.read(1) == 1 and inventory.read(16) == 4 and inventory.name() == '1019'
         assert (inventory.read(32), inventory.read(32)) == (pawn['item_net_id_solt'], pawn['item_net_id_serial'])
         for _ in range(3):

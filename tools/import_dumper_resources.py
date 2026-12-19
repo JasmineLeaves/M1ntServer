@@ -24,14 +24,17 @@ def import_captures(captures: list[Path], output: Path, *, base_resources: Path 
         state = json.loads((capture / "resource_state.json").read_bytes())
         if state.get("success") is not True or state.get("status") not in {"complete", "complete_with_unresolved"}:
             raise ValueError(f"Capture is not finished successfully: {capture}")
-        if not state.get("build_sha256") or (build is not None and state["build_sha256"] != build):
-            raise ValueError("All captures must belong to the same verified build")
-        build = state["build_sha256"]
         is_base = base is not None and index == 0
+        if not state.get("build_sha256") or (not is_base and build is not None and state["build_sha256"] != build):
+            raise ValueError("All captures must belong to the same verified build")
+        if is_base:
+            base_build = state["build_sha256"]
+        else:
+            build = state["build_sha256"]
         if is_base:
             previous = json.loads((capture / "dumper_import.json").read_bytes())
             if (previous.get("format") != "MintServerDumperImport-v1"
-                    or previous.get("latest_build_sha256", previous.get("build_sha256")) != build
+                    or previous.get("latest_build_sha256", previous.get("build_sha256")) != base_build
                     or previous.get("resources") != state.get("resources")):
                 raise ValueError(f"Base import identity or count differs from resource state: {capture}")
             sources.extend(previous["sources"])

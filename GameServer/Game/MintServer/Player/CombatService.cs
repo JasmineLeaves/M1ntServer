@@ -1,4 +1,6 @@
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Models;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.NteProtocol.Wire;
 
@@ -8,12 +10,13 @@ public sealed record DamageResult(double Requested, double Absorbed, double Heal
 public sealed record ActiveEffect(long Id, string Definition, NetworkGuid Source, int Stacks, double? ExpiresAt);
 
 /// <summary>Authoritative combat values and timers, advanced exclusively by the world receive thread.</summary>
-public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvider = null)
+public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvider = null,
+    Func<NetworkGuid, string, uint?>? abilityLevel = null)
 {
     private sealed class EffectInstance(long id, EffectDefinition definition, NetworkGuid source, double now)
     {
         public long Id { get; } = id;
-        public EffectDefinition Definition { get; } = definition;
+        public EffectDefinition Definition { get; set; } = definition;
         public NetworkGuid Source { get; } = source;
         public int Stacks { get; set; } = 1;
         public double? Expires { get; set; } = definition.DurationType == EffectDuration.Timed ? now + definition.Duration : null;
@@ -139,6 +142,13 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
     public double CooldownRemaining(NetworkGuid actor, string tag) =>
         Math.Max(0, _actors[actor].Cooldowns.GetValueOrDefault(tag) - Now);
 
+    private double? Cooldown(NetworkGuid actor, AbilityDefinition ability, AbilityCombatDefinition definition)
+    {
+        if (definition.CooldownCurve == null) return definition.Cooldown;
+        var level = abilityLevel?.Invoke(actor, MintServerPlayerService.AbilityId(ability.Name));
+        return level is > 0 ? definition.CooldownAt(level.Value) : null;
+    }
+
     public bool CanActivate(NetworkGuid actor, AbilityDefinition ability)
     {
         if (!IsAlive(actor)) return false;
@@ -153,8 +163,19 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         };
         if (state.Effects.Values.Any(effect => effect.Definition.BlockedAbilities.Any(blocked => TagMatches(tag, blocked)))) return false;
         if (!catalog.Abilities.TryGetValue(ability.ReflectedClass, out var definition)) return true;
-        if (definition.CooldownTags.Any(cooldown => CooldownRemaining(actor, cooldown) > 0)) return false;
-        return definition.Costs.All(cost => cost.Magnitude <= 0 && Attribute(actor, cost.Attribute) >= -cost.Magnitude);
+        if (definition.UnsupportedCost != null) return false;
+        if (definition.CooldownTags.Count > 0 && (Cooldown(actor, ability, definition) is not { } duration
+            || !double.IsFinite(duration) || duration < 0 || definition.CooldownTags.Any(tag => CooldownRemaining(actor, tag) > 0)))
+            return false;
+        foreach (var group in definition.Costs.GroupBy(cost => cost.Attribute, StringComparer.Ordinal))
+        {
+            if (group.Any(cost => cost.Operation != EffectModifierOperation.AddBase || !double.IsFinite(cost.Magnitude) || cost.Magnitude > 0))
+                return false;
+            var total = -group.Sum(cost => cost.Magnitude);
+            if (!double.IsFinite(total) || state.Base.GetValueOrDefault(group.Key) < total || Attribute(actor, group.Key) < total)
+                return false;
+        }
+        return true;
     }
 
     public void CommitKnownAbilityValues(NetworkGuid actor, AbilityDefinition ability)
@@ -163,11 +184,13 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         if (!catalog.Abilities.TryGetValue(ability.ReflectedClass, out var definition)) return;
         if (!CanActivate(actor, ability)) throw new InvalidOperationException("Ability no longer satisfies combat requirements.");
         var state = _actors[actor];
-        // Unresolved native costs or curves are not replaced with zero-valued authored data.
-        if (definition.UnsupportedCost == null)
-            foreach (var cost in definition.Costs) SetBase(actor, cost.Attribute, state.Base.GetValueOrDefault(cost.Attribute) + cost.Magnitude);
-        if (definition.Cooldown is { } duration && duration > 0)
-            foreach (var tag in definition.CooldownTags) state.Cooldowns[tag] = Now + duration;
+        foreach (var group in definition.Costs.GroupBy(cost => cost.Attribute, StringComparer.Ordinal))
+            SetBase(actor, group.Key, state.Base.GetValueOrDefault(group.Key) + group.Sum(cost => cost.Magnitude));
+        if (Cooldown(actor, ability, definition) is { } duration && duration > 0)
+        {
+            var end = Now + duration;
+            foreach (var tag in definition.CooldownTags) state.Cooldowns[tag] = end;
+        }
         foreach (var effect in definition.ApplyOnStart) TryApplyEffect(actor, actor, effect, out _);
     }
 
@@ -186,16 +209,34 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         if (!catalog.Abilities.TryGetValue(ability.ReflectedClass, out var definition)
             || !definition.OwnerEvents.Contains(tag) || !definition.Events.TryGetValue(tag, out var effects)) return false;
         // Resolve the complete event before mutating health or buffs.
-        if (effects.Any(id => !catalog.Effects.TryGetValue(id, out var effect) || !CanApply(source, source, effect))) return false;
+        if (effects.Any(id => ResolveEffect(source, id) is not { } effect || !CanApply(source, source, effect))) return false;
         foreach (var effect in effects) TryApplyEffect(source, source, effect, out _);
         return true;
+    }
+
+    private EffectDefinition? ResolveEffect(NetworkGuid source, string effectId)
+    {
+        if (!catalog.Effects.TryGetValue(effectId, out var effect)) return null;
+        if (!effect.Executions.Any(ex => ex.HasLevelRates)) return effect;
+        var executions = effect.Executions.ToArray();
+        for (var i = 0; i < executions.Length; i++)
+        {
+            var execution = executions[i];
+            if (!execution.HasLevelRates) continue;
+            if (execution.AbilityId is not { Length: > 0 } id || id == "None"
+                || abilityLevel?.Invoke(source, id) is not { } level || execution.AtLevel(level) is not { } resolved)
+                return null;
+            executions[i] = resolved;
+        }
+        // Snapshot per application so a periodic effect never borrows a switched-in character's level.
+        return effect with { Executions = executions };
     }
 
     public bool TryApplyEffect(NetworkGuid source, NetworkGuid target, string effectId, out long instanceId)
     {
         EnsureOwner();
         instanceId = 0;
-        if (!catalog.Effects.TryGetValue(effectId, out var definition) || !CanApply(source, target, definition)) return false;
+        if (ResolveEffect(source, effectId) is not { } definition || !CanApply(source, target, definition)) return false;
         var state = _actors[target];
         foreach (var old in state.Effects.Values.Where(effect => definition.RemoveTags.Any(tag =>
             effect.Definition.Tags.Any(value => TagMatches(value, tag)))).ToArray()) RemoveEffect(target, old.Id);
@@ -209,6 +250,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             effect.Definition.Id == definition.Id && (definition.StackType == 2 || effect.Source == source));
         if (existing != null)
         {
+            if (existing.Source == source) existing.Definition = definition;
             existing.Stacks = Math.Min(existing.Stacks + 1, definition.StackLimit > 0 ? definition.StackLimit : int.MaxValue);
             if (definition.RefreshDuration && definition.DurationType == EffectDuration.Timed) existing.Expires = now + definition.Duration;
             if (definition.ResetPeriod) existing.NextPeriod = now + definition.Period;
@@ -442,7 +484,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                 || cls.EndsWith(".BP_ChiiChanExtraDamExecution_C", StringComparison.OrdinalIgnoreCase)
                 || cls.EndsWith(".BP_GingerbreadDuelDamageExecution_C", StringComparison.OrdinalIgnoreCase))
             {
-                var atkRate = ex.AtkRate != 0 ? ex.AtkRate : (ex.ScaleFor("SkillCoefficient") != 0 ? ex.ScaleFor("SkillCoefficient") : ex.ScaleFor("SkillCoefficientMult", 1.0));
+                var atkRate = ex.HasLevelRates || ex.AtkRate != 0 ? ex.AtkRate : (ex.ScaleFor("SkillCoefficient") != 0 ? ex.ScaleFor("SkillCoefficient") : ex.ScaleFor("SkillCoefficientMult", 1.0));
                 var critChance = Math.Clamp(Attribute(source, "CritChance") + ex.FixedCritRate, 0.0, 1.0);
                 var crit = critChance >= 1.0 || Random.Shared.NextDouble() < critChance;
                 var dmg = CombatRules.CalculateNativeDamage(
@@ -467,7 +509,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                     SetBase(source, "Charge", Math.Clamp(src.Base.GetValueOrDefault("Charge") + ex.ChargeAdd * stacks, 0, maxC > 0 ? maxC : double.MaxValue));
                 }
                 if (ex.UnbalValue != 0)
-                    src.Base["Unbal"] = Math.Max(0, dst.Base.GetValueOrDefault("Unbal") + ex.UnbalValue * stacks);
+                    dst.Base["Unbal"] = Math.Max(0, dst.Base.GetValueOrDefault("Unbal") + ex.UnbalValue * stacks);
                 if (ex.HeterochromeAdd != 0)
                     src.Base["Heterochrome"] = Math.Max(0, src.Base.GetValueOrDefault("Heterochrome") + ex.HeterochromeAdd * stacks);
             }
@@ -495,7 +537,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             else if (cls.EndsWith(".StrengthExecution", StringComparison.OrdinalIgnoreCase))
             {
                 var delta = ex.ScaleFor("SkillCoefficient", ex.ScaleFor("PParameter1")) * stacks;
-                SetBase(target, "Strength", Math.Max(0, dst.Base.GetValueOrDefault("Strength") + delta));
+                SetBase(target, "Strength", Math.Clamp(dst.Base.GetValueOrDefault("Strength") + delta, 0, dst.StrengthMax));
             }
             else if (cls.EndsWith(".UnbalExecution", StringComparison.OrdinalIgnoreCase))
             {
@@ -537,7 +579,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                 else Heal(target, amount);
                 continue;
             }
-            state.Base[modifier.Attribute] = modifier.Operation switch
+            var result = modifier.Operation switch
             {
                 EffectModifierOperation.AddBase or EffectModifierOperation.AddFinal => value + amount,
                 EffectModifierOperation.Override => modifier.Magnitude,
@@ -546,6 +588,10 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                 EffectModifierOperation.MultiplyCompound => value * Math.Pow(modifier.Magnitude, stacks),
                 _ => throw new InvalidDataException("Invalid instant effect operation.")
             };
+            if (modifier.Attribute == "Strength") SetBase(target, "Strength", Math.Clamp(result, 0, state.StrengthMax));
+            else if (modifier.Attribute == "Charge" && state.Base.ContainsKey("ChargeMax"))
+                SetBase(target, "Charge", Math.Clamp(result, 0, Math.Max(0, Attribute(target, "ChargeMax"))));
+            else state.Base[modifier.Attribute] = result;
         }
         Publish(target);
     }

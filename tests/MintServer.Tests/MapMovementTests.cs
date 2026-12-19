@@ -8,7 +8,8 @@ using MintServer.Command.Command;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
@@ -55,16 +56,14 @@ internal static class MapMovementTests
                 Require(player.LastMove?.Timestamp == 0.1F);
                 player.AcceptMove(controller, player.PawnGuid, new(239.95F, Outside, 1));
                 Require(player.LastMove?.Timestamp == 0.1F);
-                typeof(MintServerPlayerService).GetField("_lastMoveReceivedAt", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .SetValue(player, Stopwatch.GetTimestamp() - 150 * Stopwatch.Frequency);
+                player.MovementService.LastMoveReceivedAt = Stopwatch.GetTimestamp() - 150 * Stopwatch.Frequency;
                 player.AcceptMove(controller, player.PawnGuid, new(150.1F, Outside, 1));
                 Require(player.LastMove?.Timestamp == 150.1F);
                 player.AcceptMove(controller, player.PawnGuid, new(150F, Outside, 1));
                 Require(player.LastMove?.Timestamp == 150.1F);
                 player.AcceptMove(controller, player.PawnGuid, new(0.2F, Outside, 1));
                 Require(player.LastMove?.Timestamp == 150.1F);
-                typeof(MintServerPlayerService).GetField("_lastMoveReceivedAt", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .SetValue(player, Stopwatch.GetTimestamp() - 91 * Stopwatch.Frequency);
+                player.MovementService.LastMoveReceivedAt = Stopwatch.GetTimestamp() - 91 * Stopwatch.Frequency;
                 player.AcceptMove(controller, player.PawnGuid, new(0.2F, Outside, 1));
                 Require(player.LastMove?.Timestamp == 0.2F);
             });
@@ -83,8 +82,7 @@ internal static class MapMovementTests
                 {
                     Require(scene ? player.TravelToScene(controller, "room", out _) : player.Teleport(controller, Inside, out _));
                     session.Tick();
-                    typeof(MintServerPlayerService).GetField("_teleportStarted", BindingFlags.Instance | BindingFlags.NonPublic)!
-                        .SetValue(player, Stopwatch.GetTimestamp() - 11 * Stopwatch.Frequency);
+                    player.TeleportService.TeleportStarted = Stopwatch.GetTimestamp() - 11 * Stopwatch.Frequency;
                     player.AcceptMove(controller, player.PawnGuid, new(timestamp++, Inside, 1));
                     Require(player.PendingTeleport == Outside && player.LastMove?.Location == Outside
                         && session.World.Scene == null && Layers(session.World).SequenceEqual(new[] { "World" })
@@ -94,8 +92,7 @@ internal static class MapMovementTests
                         + $"revision={database.LoadPlayer(account)!.Revision}/{revision}.");
                     player.AcceptMove(controller, player.PawnGuid, new(timestamp++, Inside, 1));
                     Require(player.PendingTeleport == Outside && database.LoadPlayer(account)!.Revision == revision);
-                    typeof(MintServerPlayerService).GetField("_teleportStarted", BindingFlags.Instance | BindingFlags.NonPublic)!
-                        .SetValue(player, Stopwatch.GetTimestamp() - 11 * Stopwatch.Frequency);
+                    player.TeleportService.TeleportStarted = Stopwatch.GetTimestamp() - 11 * Stopwatch.Frequency;
                     player.AcceptMove(controller, player.PawnGuid, new(timestamp++, Inside, 1));
                     Require(player.PendingTeleport == Outside && database.LoadPlayer(account)!.Revision == revision);
                     player.AcceptMove(controller, player.PawnGuid, new(timestamp++, Outside, 1));
@@ -210,8 +207,7 @@ internal static class MapMovementTests
                 var player = session.World.Player; var revision = database.LoadPlayer(account)!.Revision;
                 Require(player.TravelToScene(session.Connection.Controller, "room", out _));
                 session.Tick();
-                typeof(MintServerPlayerService).GetField("_teleportStarted", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .SetValue(player, Stopwatch.GetTimestamp() - 11 * Stopwatch.Frequency);
+                player.TeleportService.TeleportStarted = Stopwatch.GetTimestamp() - 11 * Stopwatch.Frequency;
                 player.ExpireTeleport();
                 Require(player.PendingTeleport == Outside && session.World.Scene == null && Layers(session.World).SequenceEqual(new[] { "World" })
                     && database.LoadPlayer(account)!.Revision == revision);
@@ -241,7 +237,8 @@ internal static class MapMovementTests
                 using var first = Session(assets); using var second = Session(assets);
                 var controller = first.Connection.Controller;
                 var name = new BitWriter(); name.Bit(true); name.Name(UnrealName.Custom("RoomEntrance"));
-                RpcDispatcher.Dispatch(first, controller, first.World.Actors[controller].Archetype, 177, name.Buffer.Reader());
+                var travelRpc = first.World.Profile.Rpc(MintServer.NteProtocol.MintServerRpc.ServerTravelToTeleport);
+                RpcDispatcher.Dispatch(first, controller, first.World.Actors[controller].Archetype, travelRpc, name.Buffer.Reader());
                 Require(first.World.Player.PendingTeleport == Inside && second.World.Player.PendingTeleport == null
                     && Layers(second.World).SequenceEqual(new[] { "World" }));
                 Require(!second.World.Player.TravelToScene(second.Connection.Controller, "unverified-map", out _));

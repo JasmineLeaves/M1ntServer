@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MintServer.GameData</RootNamespace>
+    <AssemblyName>MintServerGameData</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MintServerGameServer" />
+    <InternalsVisibleTo Include="MintServer.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Common\Common.csproj" />
+    <ProjectReference Include="..\NteProtocol\NteProtocol.csproj" />
+  </ItemGroup>
+</Project>

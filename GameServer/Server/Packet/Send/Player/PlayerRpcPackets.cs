@@ -1,7 +1,8 @@
 using MintServer.Configuration;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 
 namespace MintServer.GameServer.Server.Packet.Send.Player;

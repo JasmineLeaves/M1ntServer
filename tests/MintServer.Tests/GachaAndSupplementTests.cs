@@ -1,10 +1,12 @@
+using MintServer.GameServer.Game.MintServer.Domain;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Game.MintServer.Social;
 using MintServer.GameServer.Game.MintServer.State;
@@ -43,10 +45,10 @@ internal static class GachaAndSupplementTests
             return Path.Combine(root?.FullName ?? throw new DirectoryNotFoundException("Resources"), "Resources");
         }
 
-        Check("actual 1.5.14 resources resolve Adler weapon, Elyms abilities, CurveTables, Localization, WorldEntities, and GachaCatalog", () =>
+        Check("actual 1.6.5 resources resolve Adler weapon, Elyms abilities, CurveTables, Localization, WorldEntities, and GachaCatalog", () =>
         {
             var dir = FindResourcesDir();
-            var assets = GameAssets.Load(dir, MintServerProtocolProfiles.Client1514.ClientSha256);
+            var assets = GameAssets.Load(dir);
             Require(assets.Characters["player_033_adler"].WeaponAssociationCaptured && assets.WeaponFor("player_033_adler") != null);
             Require(assets.Characters["player_090_elyms"].AbilitiesCaptured && assets.Characters["player_090_elyms"].WeaponAssociationCaptured);
             Require(assets.Characters["Player_019_Mint"].AbilitiesCaptured && assets.Characters["Player_020_Haniel"].AbilitiesCaptured);
@@ -113,20 +115,54 @@ internal static class GachaAndSupplementTests
             SocialAndGachaWire.WriteSaveChatEmojis(sw, ["Emoji_1", "Emoji_2"]);
             var sr = SocialAndGachaWire.ReadSaveChatEmojis(sw.Buffer.Reader());
             Require(sr.SequenceEqual(["Emoji_1", "Emoji_2"]));
+
+            // Independent native FParameterWrapperArray layout check (1.5.14 0x6bdc7c0 / 1.6.5 0x6c10810):
+            // presence bit + uint32 count + items (no trailing ReadParameterIndex), plus Object(35)/ObjectArray(37).
+            var objBytes = BitConverter.GetBytes(123U);
+            var objArrBytes = new byte[12];
+            BitConverter.TryWriteBytes(objArrBytes.AsSpan(0, 4), 2U);
+            BitConverter.TryWriteBytes(objArrBytes.AsSpan(4, 4), 10U);
+            BitConverter.TryWriteBytes(objArrBytes.AsSpan(8, 4), 20U);
+            var nativeItems = new ParameterWrapperEntry[]
+            {
+                SocialAndGachaWire.WrapInt32(42),
+                new(ParameterWrapperType.Object, null, objBytes),
+                new(ParameterWrapperType.ObjectArray, "UObject", objArrBytes),
+                SocialAndGachaWire.WrapName("LotteryDiceSkin"),
+            };
+            var nw = new BitWriter();
+            SocialAndGachaWire.WriteWrapperArray(nw, nativeItems);
+            var nr = nw.Buffer.Reader();
+            Require(nr.Bit() && nr.U32() == 4U);
+            Require(nr.Read(8) == (byte)ParameterWrapperType.Int32 && nr.U32() == 4U && nr.U32() == 42U);
+            Require(nr.Read(8) == (byte)ParameterWrapperType.Object && nr.Packed() == 123U);
+            Require(nr.Read(8) == (byte)ParameterWrapperType.ObjectArray && nr.Name().Text == "UObject"
+                && nr.U32() == 2U && nr.Packed() == 10U && nr.Packed() == 20U);
+            Require(nr.Read(8) == (byte)ParameterWrapperType.Name && nr.U32() == 20U);
+            nr.Bytes(20);
+            Require(nr.Remaining == 0);
+            // Cross-check against CharacterActionWire.ParameterWrapperArrayParam (independent native decoder).
+            Require(CharacterActionWire.ParameterWrapperArrayParam(nw.Buffer.Reader()) == 4);
+            var decodedNative = SocialAndGachaWire.ReadWrapperArray(nw.Buffer.Reader());
+            Require(decodedNative.Count == 4 && SocialAndGachaWire.UnwrapInt32(decodedNative[0]) == 42
+                && decodedNative[1].BinaryData.SequenceEqual(objBytes)
+                && decodedNative[2].BinaryData.SequenceEqual(objArrBytes)
+                && SocialAndGachaWire.UnwrapNameOrString(decodedNative[3]) == "LotteryDiceSkin");
         });
 
-        Check("Client1514 profile queues initial Gacha and Social state", () =>
+        Check("Client165 entry withholds unverified Gacha and Social post-init RPCs while helpers keep single presence framing", () =>
         {
-            var profile = MintServerProtocolProfiles.Client1514;
-            Require(profile.ClientSha256 == "8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657");
+            var profile = MintServerProtocolProfiles.Client165;
+            Require(profile.ClientSha256 == "6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3");
             Require(profile.TryRpc(MintServerRpc.ClientInitAndReliableLotteryInfo, out var initLottery));
+            Require(profile.TryRpc(MintServerRpc.ClientSyncMonopolyLotteryGiftDatas, out var giftDatas));
             Require(profile.TryRpc(MintServerRpc.ClientUpdateChatChannelId, out var chId));
             Require(profile.TryRpc(MintServerRpc.ClientUpdateSaveChatEmojis, out var savedEmojis));
 
             var dir = Directory.CreateTempSubdirectory("mintserver-1514-init-");
             try
             {
-                var assets = GameAssets.Load(FindResourcesDir(), profile.ClientSha256);
+                var assets = GameAssets.Load(FindResourcesDir());
                 using var db = new MintServerDatabase(Path.Combine(dir.FullName, "test.sqlite3"));
                 var accountId = db.CreatePasswordAccount("gacha1514", "pw", 20001);
                 var config = new MintServerConfiguration { ProtocolProfile = profile.ClientVersion };
@@ -138,22 +174,36 @@ internal static class GachaAndSupplementTests
                 session.Join();
                 PlayerInitializationSender.QueueActorItems(world, conn);
                 var stateRpcs = world.ActorObject(world.Player.StateGuid).Rpcs;
-                Require(stateRpcs.Any(r => r.Index == initLottery));
-                Require(stateRpcs.Any(r => r.Index == chId));
-                Require(stateRpcs.Any(r => r.Index == savedEmojis));
+                Require(!stateRpcs.Any(r => r.Index == initLottery || r.Index == giftDatas || r.Index == chId || r.Index == savedEmojis));
 
-                // New accounts receive every public playable character by default, keeping Mint + Elyms first.
+                stateRpcs.Clear();
+                world.Gacha.QueueInitialState(world.Player.StateGuid);
+                SocialInitializationSender.QueueInitialState(world, world.Player.StateGuid);
+                var lotteryRpc = stateRpcs.Single(r => r.Index == initLottery);
+                Require(CharacterActionWire.ParameterWrapperArrayParam(lotteryRpc.Data.Reader()) == 6);
+                var giftRpc = stateRpcs.Single(r => r.Index == giftDatas);
+                Require(CharacterActionWire.ParameterWrapperArrayParam(giftRpc.Data.Reader()) == 1);
+                var chatRpc = stateRpcs.Single(r => r.Index == chId);
+                var chatReader = chatRpc.Data.Reader();
+                Require(chatReader.Bit() && chatReader.String().StartsWith("mint-world-") && chatReader.Remaining == 0);
+                var emojiRpc = stateRpcs.Single(r => r.Index == savedEmojis);
+                Require(SocialAndGachaWire.ReadSaveChatEmojis(emojiRpc.Data.Reader()).Count == 0);
+
+                // New accounts receive every public playable character plus StarterRoster entries, keeping Mint + Elyms + Nitsa first.
                 var saved = db.LoadPlayer(accountId)!;
                 var expectedPublicKeys = assets.Characters.Values
                     .Where(character => character.IsPublic)
                     .Select(character => character.Key)
                     .ToHashSet(StringComparer.Ordinal);
+                var expectedStarterKeys = assets.StartingRoster(MintServerConfiguration.DefaultPlayerCharacter, true)
+                    .ToHashSet(StringComparer.Ordinal);
                 Require(expectedPublicKeys.Count == 27
-                    && saved.Characters.Count == expectedPublicKeys.Count
-                    && saved.Characters.Select(character => character.Key).ToHashSet(StringComparer.Ordinal).SetEquals(expectedPublicKeys)
+                    && saved.Characters.Count == expectedStarterKeys.Count
+                    && saved.Characters.Select(character => character.Key).ToHashSet(StringComparer.Ordinal).SetEquals(expectedStarterKeys)
                     && saved.ActiveCharacter == MintServerConfiguration.DefaultPlayerCharacter
-                    && saved.Formations[0].CharacterKeys.SequenceEqual(["Player_019_Mint", "player_090_elyms", "Player_003_Sagiri", "Player_004_Lacrimosa"]));
-                Require(saved.Formations[0].CharacterKeys.Contains("player_090_elyms"));
+                    && saved.Formations[0].CharacterKeys.SequenceEqual(["Player_019_Mint", "player_090_elyms", "player_078_Nitsa", "Player_003_Sagiri"]));
+                Require(saved.Formations[0].CharacterKeys.Contains("player_090_elyms")
+                    && saved.Formations[0].CharacterKeys.Contains("player_078_Nitsa"));
                 using var older = new MintServerWorld(assets, new MintServerConfiguration(),
                     HistoricalClientProfiles.Client1513, db, packetProjection: new PlayerPacketProjection());
                 older.Player.LoadAccount(db, accountId);
@@ -175,8 +225,8 @@ internal static class GachaAndSupplementTests
 
         Check("GachaRPC Gashapon, BlindBox, Monopoly, and Social RPCs mutate persistent state and survive reconnect", () =>
         {
-            var profile = MintServerProtocolProfiles.Client1514;
-            var assets = GameAssets.Load(FindResourcesDir(), profile.ClientSha256);
+            var profile = MintServerProtocolProfiles.Client165;
+            var assets = GameAssets.Load(FindResourcesDir());
             var dir = Directory.CreateTempSubdirectory("mintserver-gacha-social-");
             try
             {
@@ -191,11 +241,12 @@ internal static class GachaAndSupplementTests
                 }
 
                 var config = new MintServerConfiguration { ProtocolProfile = profile.ClientVersion };
+                var peers = new List<MintServerSession>();
                 using (var world = new MintServerWorld(assets, config, db, packetProjection: new PlayerPacketProjection()))
                 {
                     world.Player.LoadAccount(db, alice);
                     var conn = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12345)), 100, 200, _ => { });
-                    var session = new MintServerSession(conn, world);
+                    var session = new MintServerSession(conn, world, peers);
                     session.Login("alice");
                     session.Join();
                     world.Player.AcknowledgePossession(conn.Controller, world.Player.PawnGuid);
@@ -247,13 +298,14 @@ internal static class GachaAndSupplementTests
                     // 1. Gashapon machine draw & insufficient currency rejection
                     var gashaPool = assets.Gacha.GashaponPools.Keys.First();
                     var openGasha = new BitWriter();
+                    openGasha.Bit(true);
                     openGasha.U32((uint)GashaponMsgCToS.OpenMainUiOver);
                     SocialAndGachaWire.WriteWrapperArray(openGasha, []);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponRPC), openGasha.Buffer.Reader());
 
                     before = persistence.Snapshot;
                     var gashaDrawFail = new BitWriter();
-                    gashaDrawFail.U32((uint)GashaponMsgCToS.Raffle);
+                    gashaDrawFail.Bit(false); // Omitted MsgType defaults to GashaponMsgCToS.Raffle (0).
                     SocialAndGachaWire.WriteWrapperArray(gashaDrawFail, [SocialAndGachaWire.WrapBool(true), SocialAndGachaWire.WrapName(gashaPool)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponRPC), gashaDrawFail.Buffer.Reader());
                     Require(persistence.Snapshot.Revision == before.Revision);
@@ -272,7 +324,7 @@ internal static class GachaAndSupplementTests
                     Require(!ticket.Success && persistence.Snapshot.Revision == before.Revision);
                     world.ActorObject(stateGuid).Rpcs.Clear();
                     var gashaDrawOk = new BitWriter();
-                    gashaDrawOk.U32((uint)GashaponMsgCToS.Raffle);
+                    gashaDrawOk.Bit(false); // Omitted MsgType defaults to GashaponMsgCToS.Raffle (0).
                     SocialAndGachaWire.WriteWrapperArray(gashaDrawOk, [SocialAndGachaWire.WrapBool(true), SocialAndGachaWire.WrapName(gashaPool)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponRPC), gashaDrawOk.Buffer.Reader());
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r =>
@@ -289,7 +341,7 @@ internal static class GachaAndSupplementTests
                     world.ActorObject(stateGuid).Rpcs.Clear();
                     before = persistence.Snapshot;
                     var bbDraw = new BitWriter();
-                    bbDraw.Write(3, (ulong)GashaponLotteryMsgCTS.LotteryReq);
+                    bbDraw.Bit(false); // Omitted InMessageType defaults to GashaponLotteryMsgCTS.LotteryReq (0).
                     SocialAndGachaWire.WriteWrapperArray(bbDraw, [SocialAndGachaWire.WrapInt32(1), SocialAndGachaWire.WrapName(box.BoxId)]);
                     void Sql(string sql)
                     {
@@ -300,10 +352,14 @@ internal static class GachaAndSupplementTests
                         command.CommandText = sql;
                         command.ExecuteNonQuery();
                     }
+                    var acquiredEvents = 0;
+                    using var acquiredSubscription = world.Events.Subscribe<CharactersAcquiredEvent>(_ => acquiredEvents++);
                     Sql("CREATE TRIGGER reject_gacha BEFORE INSERT ON player_features WHEN NEW.feature_key='gacha.v1' BEGIN SELECT RAISE(ABORT,'fixture gacha'); END;");
+                    var acquiredEventsBeforeFailure = acquiredEvents;
                     var pendingInventory = world.ActorObject(conn.Controller).Rpcs.Count;
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponLotteryRpc), bbDraw.Buffer.Reader());
                     Require(before.Revision == db.LoadPlayer(alice)!.Revision && before.Revision == persistence.Snapshot.Revision);
+                    Require(acquiredEvents == acquiredEventsBeforeFailure);
                     Require(world.ActorObject(conn.Controller).Rpcs.Count == pendingInventory && world.ActorObject(stateGuid).Rpcs.Count == 0);
                     Sql("DROP TRIGGER reject_gacha");
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponLotteryRpc), bbDraw.Buffer.Reader());
@@ -331,11 +387,13 @@ internal static class GachaAndSupplementTests
                         [SocialAndGachaWire.WrapInt32(1), SocialAndGachaWire.WrapName(box.BoxId)]);
                     Require(!exhausted.Success && persistence.Snapshot.Revision == before.Revision + 1);
                     var bbSkip = new BitWriter();
+                    bbSkip.Bit(true);
                     bbSkip.Write(3, (ulong)GashaponLotteryMsgCTS.LotteryRecordSkipAnim);
                     SocialAndGachaWire.WriteWrapperArray(bbSkip, [SocialAndGachaWire.WrapBool(true)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponLotteryRpc), bbSkip.Buffer.Reader());
 
                     var bbPageReq = new BitWriter();
+                    bbPageReq.Bit(true);
                     bbPageReq.Write(3, (ulong)GashaponLotteryMsgCTS.LotteryRecordPageInfoReq);
                     SocialAndGachaWire.WriteWrapperArray(bbPageReq, [SocialAndGachaWire.WrapName(box.BoxId), SocialAndGachaWire.WrapInt32(5)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerGashaponLotteryRpc), bbPageReq.Buffer.Reader());
@@ -352,6 +410,7 @@ internal static class GachaAndSupplementTests
                         GrantCurrency(persistence, mod.MainCostItem.ItemId, 50);
 
                     var choose = new BitWriter();
+                    choose.Bit(true);
                     choose.Write(4, (ulong)MonopolyRpcMsgCToS.SendChooseSsrRequest);
                     SocialAndGachaWire.WriteWrapperArray(choose, [SocialAndGachaWire.WrapName(mod.ModuleId), SocialAndGachaWire.WrapName("1019")]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerMonopolyRpc), choose.Buffer.Reader());
@@ -362,6 +421,7 @@ internal static class GachaAndSupplementTests
                         [SocialAndGachaWire.WrapName(mod.ModuleId), SocialAndGachaWire.WrapBool(true)]);
                     Require(preview.Success && preview.Rewards.Count == 0 && persistence.Snapshot.Revision == before.Revision);
                     var rollTen = new BitWriter();
+                    rollTen.Bit(true);
                     rollTen.Write(4, (ulong)MonopolyRpcMsgCToS.RollDiceRequest);
                     SocialAndGachaWire.WriteWrapperArray(rollTen, [SocialAndGachaWire.WrapName(mod.ModuleId), SocialAndGachaWire.WrapBool(true)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerMonopolyRpc), rollTen.Buffer.Reader());
@@ -377,6 +437,7 @@ internal static class GachaAndSupplementTests
 
                     // Unowned skin rejected cleanly without throwing
                     var badSkin = new BitWriter();
+                    badSkin.Bit(true);
                     badSkin.Write(4, (ulong)MonopolyRpcMsgCToS.SetCurDiceSkinRequest);
                     SocialAndGachaWire.WriteWrapperArray(badSkin, [SocialAndGachaWire.WrapName("NonExistentSkin_XYZ")]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerMonopolyRpc), badSkin.Buffer.Reader());
@@ -397,6 +458,60 @@ internal static class GachaAndSupplementTests
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerReCreateChatChannel), chReq.Buffer.Reader());
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientUpdateChatChannelId)));
 
+                    var friendReplies = world.ActorObject(stateGuid).Rpcs;
+                    void Friend(int type, params ParameterWrapperEntry[] args)
+                    {
+                        friendReplies.Clear();
+                        var request = new BitWriter();
+                        SocialAndGachaWire.WriteHottaRpcMessage(request, new(args, type));
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.Server_Friend_RPC), request.Buffer.Reader());
+                    }
+                    var bobId = SocialAndGachaWire.WrapInt64(bob);
+                    Friend(int.MaxValue, bobId);
+                    Require(friendReplies.Count == 0 && db.Social.Snapshot(bob).Requests.Count == 0);
+                    Friend(FriendRpcType.RemarkUpdate, bobId, SocialAndGachaWire.WrapString("Stranger"));
+                    Require(friendReplies.Count == 0 && !persistence.Snapshot.Features.ContainsKey("social.remarks.v1"));
+                    Friend(FriendRpcType.RequestResult, bobId, SocialAndGachaWire.WrapBool(false));
+                    Require(friendReplies.Count == 0);
+                    db.Social.ChangeRelationship(bob, alice, "request");
+                    Friend(FriendRpcType.RequestResult, bobId, SocialAndGachaWire.WrapBool(true));
+                    Require(db.Social.IsFriend(alice, bob) && db.Social.IsFriend(bob, alice));
+                    bool Online()
+                    {
+                        Friend(FriendRpcType.OnlineState, bobId);
+                        var reader = friendReplies.Single().Data.Reader();
+                        var msg = SocialAndGachaWire.ReadHottaRpcMessage(reader);
+                        Require(msg.MessageType == FriendRpcType.OnlineState && SocialAndGachaWire.UnwrapInt64(msg.Parameters[0]) == bob);
+                        return SocialAndGachaWire.UnwrapBool(msg.Parameters[1]);
+                    }
+                    Require(!Online());
+                    var peerConfig = new MintServerConfiguration { ProtocolProfile = profile.ClientVersion, UnlockAllCharacters = false };
+                    using (var peer = new MintServerWorld(assets, peerConfig, db, packetProjection: new PlayerPacketProjection()))
+                    {
+                        peer.Player.LoadAccount(db, bob);
+                        var peerConn = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12346)), 100, 200, _ => { });
+                        using var peerSession = new MintServerSession(peerConn, peer, peers);
+                        peers.Add(peerSession);
+                        Require(!Online());
+                        peerSession.Login("bob");
+                        peerSession.Join();
+                        Require(Online());
+                        peerSession.RequestClose();
+                        Require(!Online());
+                    }
+                    Require(!Online());
+                    peers.Clear();
+                    Friend(FriendRpcType.BlockResult, bobId, SocialAndGachaWire.WrapBool(true));
+                    Require(!db.Social.IsFriend(bob, alice) && db.Social.Snapshot(alice).Blocked.Single().Id == bob);
+                    Friend(FriendRpcType.OnlineState, bobId);
+                    Require(friendReplies.Count == 0);
+                    Friend(FriendRpcType.BlockResult, bobId, SocialAndGachaWire.WrapBool(false));
+                    db.Social.ChangeRelationship(bob, alice, "request");
+                    Friend(FriendRpcType.RequestResult, bobId, SocialAndGachaWire.WrapBool(true));
+                    Friend(FriendRpcType.RemarkUpdate, bobId, SocialAndGachaWire.WrapString("Test"));
+                    Friend(FriendRpcType.RemarkUpdate, bobId, SocialAndGachaWire.WrapString(""));
+                    Require(persistence.Current.Features["social.remarks.v1"].Deserialize<Dictionary<long, string>>()!.Count == 0);
+                    friendReplies.Clear();
                     var friendRemark = new BitWriter();
                     SocialAndGachaWire.WriteHottaRpcMessage(friendRemark,
                         new([SocialAndGachaWire.WrapInt64(bob), SocialAndGachaWire.WrapString("BestFriend")], FriendRpcType.RemarkUpdate));
@@ -428,10 +543,10 @@ internal static class GachaAndSupplementTests
 
                     // 6. Appearance RPC (EquipDyeReq + EquipFashionMask)
                     world.ActorObject(stateGuid).Rpcs.Clear();
-                    var mintSelection = assets.Appearance.Selection("1019", null);
+                    var mintSelection = PlayerAppearanceState.Selection(assets.Appearance, "1019", null);
                     world.ActorObject(conn.Controller).Rpcs.Clear();
                     var dyeReq = new BitWriter();
-                    dyeReq.Write(3, (ulong)AppearanceMsgCToS.EquipDyeReq);
+                    dyeReq.Write(MintServerProtocolProfiles.AppearanceMsgCToSBits, (ulong)AppearanceMsgCToS.EquipDyeReq);
                     SocialAndGachaWire.WriteWrapperArray(dyeReq, [
                         SocialAndGachaWire.WrapName("1019"),
                         SocialAndGachaWire.WrapName(mintSelection.FashionId),
@@ -442,14 +557,16 @@ internal static class GachaAndSupplementTests
 
                     var pawn = world.ActorObject(world.Player.PawnGuid).Layout;
                     Require(pawn.Get<int>("dye_id") == 2);
-                    var updated = world.ActorObject(conn.Controller).Rpcs.Single(r => r.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data.Reader();
-                    Require(updated.Bit() && updated.Packed() == world.Player.InventoryGuid.Value && updated.Bit());
-                    Require(updated.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 43 && updated.Bit() && updated.Read(16) == 1);
-                    Require(updated.Name().Text == "1019");
+                    var updatedOuter = world.ActorObject(conn.Controller).Rpcs.Single(r => r.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data.Reader();
+                    Require(updatedOuter.Bit() && updatedOuter.Packed() == world.Player.InventoryGuid.Value && updatedOuter.Bit());
+                    Require(updatedOuter.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 43 && updatedOuter.Bit());
+                    var updatedPayload = updatedOuter.Bytes(checked((int)updatedOuter.Read(16)));
+                    var updated = InventoryPayloadCodec.DecodeUncompressed(updatedPayload).Reader();
+                    Require(updated.Read(16) == 1 && updated.Name().Text == "1019");
                     void Equip(string id, string fashion)
                     {
                         var request = new BitWriter();
-                        request.Write(3, (ulong)AppearanceMsgCToS.EquipReq);
+                        request.Write(MintServerProtocolProfiles.AppearanceMsgCToSBits, (ulong)AppearanceMsgCToS.EquipReq);
                         SocialAndGachaWire.WriteWrapperArray(request, [SocialAndGachaWire.WrapName(id), SocialAndGachaWire.WrapName(fashion)]);
                         RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), request.Buffer.Reader());
                     }
@@ -468,7 +585,7 @@ internal static class GachaAndSupplementTests
                     Equip("1019", mintSelection.FashionId);
                     Require(pawn.Get<UnrealName>("fashion_id").Text == CharacterData.LegacyDefaultFashionId && pawn.Get<int>("dye_id") == 2);
                     var maskReq = new BitWriter();
-                    maskReq.Write(3, (ulong)AppearanceMsgCToS.EquipFashionMask);
+                    maskReq.Write(MintServerProtocolProfiles.AppearanceMsgCToSBits, (ulong)AppearanceMsgCToS.EquipFashionMask);
                     SocialAndGachaWire.WriteWrapperArray(maskReq, [SocialAndGachaWire.WrapName("1019"), SocialAndGachaWire.WrapInt64(5)]);
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAppearanceRpc), maskReq.Buffer.Reader());
                     Require(world.ActorObject(world.Player.PawnGuid).Layout.Get<ulong>("appearance_option_mask") == 5UL);
@@ -540,8 +657,8 @@ internal static class GachaAndSupplementTests
                     addMark2.Bit(true); addMark2.String("Temp Mark");
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAddMiniMapCustomMarkIcon), addMark2.Buffer.Reader());
 
-                    var marksNow = world.Player.Persistence!.Snapshot.Features[MapMarkRpcHandler.CustomMarksFeatureKey]
-                        .Deserialize<List<MapMarkRpcHandler.CustomMarkRecord>>()!;
+                    var marksNow = world.Player.Persistence!.Snapshot.Features[MapRecordService.CustomMarksFeatureKey]
+                        .Deserialize<List<CustomMarkRecord>>()!;
                     Require(marksNow.Count == 2);
 
                     var modMark = new BitWriter();
@@ -556,26 +673,65 @@ internal static class GachaAndSupplementTests
                     RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerDeleteMiniMapCustomMarkIcon), delMark.Buffer.Reader());
                     Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientDeleteMiniMapCustomMarkIcon)));
 
-                    // 9. Equipment/Fork lock and exclusive equip/unequip RPCs
-                    var equipForkA = new BitWriter();
-                    equipForkA.Bit(true); equipForkA.U32(1); equipForkA.U32(101);
-                    equipForkA.Bit(true); equipForkA.U32(2); equipForkA.U32(201);
-                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerCharacterForkChange), equipForkA.Buffer.Reader());
+                    var other = new CustomMarkRecord { UniqueId = "outside", LevelName = "OtherMap" };
+                    persistence.SetFeature(MapRecordService.CustomMarksFeatureKey,
+                        JsonSerializer.SerializeToElement(world.Maps.CustomMarks.Append(other).ToList()));
+                    var markRevision = persistence.Snapshot.Revision;
+                    var foreign = new BitWriter();
+                    foreign.Bit(true); foreign.String(other.UniqueId);
+                    world.ActorObject(stateGuid).Rpcs.Clear();
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerDeleteMiniMapCustomMarkIcon), foreign.Buffer.Reader());
+                    Require(persistence.Snapshot.Revision == markRevision && world.ActorObject(stateGuid).Rpcs.Count == 0);
+                    Require(world.Maps.CustomMarks.Single().Description == "Boss Spot");
+                    var invalidAdd = new BitWriter();
+                    invalidAdd.Bit(true); invalidAdd.String(other.LevelName);
+                    for (var i = 0; i < 6; i++) invalidAdd.Bit(false);
+                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerAddMiniMapCustomMarkIcon), invalidAdd.Buffer.Reader());
+                    Require(persistence.Snapshot.Revision == markRevision);
 
-                    var equipForkB = new BitWriter();
-                    equipForkB.Bit(true); equipForkB.U32(1); equipForkB.U32(102);
-                    equipForkB.Bit(true); equipForkB.U32(2); equipForkB.U32(201);
-                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerCharacterForkChange), equipForkB.Buffer.Reader());
+                    // Use owned item identities and the real static item tables, including duplicate forks.
+                    var fork = assets.Equipment.Find("fork_yuren")!;
+                    var equipment = assets.Equipment.Find("cell2_style1_1_Blue")!;
+                    Require(fork.IsFork && !equipment.IsFork && assets.Equipment.Find("Equipment_OrangeTicket") == null);
+                    persistence.Update(data =>
+                    {
+                        EquipmentService.Grant(data, assets, fork, 2);
+                        EquipmentService.Grant(data, assets, equipment, 1);
+                    });
+                    var grants = persistence.Snapshot.Inventory.TakeLast(3).ToArray();
+                    Require(grants.All(i => i.Quantity == 1) && grants[0].InstanceId != grants[1].InstanceId);
+                    var forkId = CharacterCultivationService.InventoryIdentity(grants[0].InstanceId);
+                    var equipId = CharacterCultivationService.InventoryIdentity(grants[2].InstanceId);
+                    var characters = persistence.Snapshot.Characters.Take(2).Select(c => new CharacterItemId(c.Slot, c.Serial)).ToArray();
+                    void ApplyEquipment(MintServerRpc operation, CharacterItemId id, CharacterItemId? second = null, bool locked = true)
+                    {
+                        var request = new BitWriter();
+                        request.Bit(true); request.U32(id.Slot); request.U32(id.Serial);
+                        if (second is { } next) { request.Bit(true); request.U32(next.Slot); request.U32(next.Serial); }
+                        else request.Bit(locked);
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(operation), request.Buffer.Reader());
+                    }
+                    var equipRevision = persistence.Snapshot.Revision;
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkChange, new(1, 101), forkId);
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkChange, characters[0], equipId);
+                    ApplyEquipment(MintServerRpc.ServerForkItemLocked, equipId);
+                    ApplyEquipment(MintServerRpc.ServerEquipmentItemLocked, forkId);
+                    ApplyEquipment(MintServerRpc.ServerForkItemLocked, new(2, 201));
+                    Require(persistence.Snapshot.Revision == equipRevision);
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkChange, characters[0], forkId);
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkChange, characters[1], forkId);
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkUnequiped, characters[0], forkId);
+                    Require(persistence.Snapshot.Revision == equipRevision + 2);
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkUnequiped, characters[1], forkId);
+                    Require(persistence.Snapshot.Features[EquipmentService.FeatureKey].Deserialize<EquipmentState>()!.EquippedForks.Count == 0);
+                    ApplyEquipment(MintServerRpc.ServerCharacterForkChange, characters[1], forkId);
+                    ApplyEquipment(MintServerRpc.ServerEquipmentItemLocked, equipId);
+                    ApplyEquipment(MintServerRpc.ServerForkItemLocked, forkId);
+                    ApplyEquipment(MintServerRpc.ServerForkItemLocked, forkId, locked: false);
+                    Require(!persistence.Snapshot.Inventory[^3].Locked);
+                    ApplyEquipment(MintServerRpc.ServerForkItemLocked, forkId);
 
-                    var lockEquip = new BitWriter();
-                    lockEquip.Bit(true); lockEquip.U32(3); lockEquip.U32(301); lockEquip.Bit(true);
-                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerEquipmentItemLocked), lockEquip.Buffer.Reader());
-
-                    var lockFork = new BitWriter();
-                    lockFork.Bit(true); lockFork.U32(2); lockFork.U32(201); lockFork.Bit(true);
-                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerForkItemLocked), lockFork.Buffer.Reader());
-
-                    // Spoofed actor is rejected cleanly without mutating state
+                    // Reject a request sent by a different actor.
                     var spoofEmoji = new BitWriter();
                     SocialAndGachaWire.WriteSaveChatEmojis(spoofEmoji, ["Spoofed"]);
                     RpcDispatcher.Dispatch(session, world.Player.PawnGuid, stateArchetype, profile.Rpc(MintServerRpc.ServerUpdateSaveChatEmojis), spoofEmoji.Buffer.Reader());
@@ -601,6 +757,7 @@ internal static class GachaAndSupplementTests
                     var beforeDraw = saves.Snapshot;
                     Require(beforeDraw.Characters.All(c => assets.Characters[c.Key].CharacterId != "1004"));
                     var roll = new BitWriter();
+                    roll.Bit(true);
                     roll.Write(4, (ulong)MonopolyRpcMsgCToS.RollDiceRequest);
                     SocialAndGachaWire.WriteWrapperArray(roll, [SocialAndGachaWire.WrapName(pool.ModuleId), SocialAndGachaWire.WrapBool(false)]);
                     var controllerRpcs = limited.ActorObject(conn.Controller).Rpcs;
@@ -610,11 +767,14 @@ internal static class GachaAndSupplementTests
                     var afterDraw = db.LoadPlayer(bob)!;
                     Require(afterDraw.Revision == beforeDraw.Revision + 1 && afterDraw.Characters.Count == beforeDraw.Characters.Count + 1);
                     var awarded = afterDraw.Characters.Single(c => assets.Characters[c.Key].CharacterId == "1004");
+                    if (assets.WeaponFor(awarded.Key) is { } defaultWeapon)
+                        Require(assets.Weapons[afterDraw.Weapons.Single(w => w.InstanceId == awarded.WeaponId).TemplateId] == defaultWeapon);
                     Require(afterDraw.Features["gacha.v1"].Deserialize<PersistentGachaState>()!.MonopolyPools[pool.ModuleId].CardPollCount == 0);
-                    var packet = controllerRpcs.Single(r => r.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data.Reader();
-                    Require(packet.Bit() && packet.Packed() == limited.Player.InventoryGuid.Value && packet.Bit());
-                    Require(packet.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 3 && packet.Bit() && packet.Read(16) == 1);
-                    Require(packet.Name().Text == "1004" && packet.U32() == awarded.Slot && packet.U32() == awarded.Serial);
+                    var packetOuter = controllerRpcs.Single(r => r.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data.Reader();
+                    Require(packetOuter.Bit() && packetOuter.Packed() == limited.Player.InventoryGuid.Value && packetOuter.Bit());
+                    Require(packetOuter.Read(MintServerProtocolProfiles.InventoryNotifyTypeBits) == 3 && packetOuter.Bit());
+                    var packet = InventoryPayloadCodec.DecodeUncompressed(packetOuter.Bytes(checked((int)packetOuter.Read(16)))).Reader();
+                    Require(packet.Read(16) == 1 && packet.Name().Text == "1004" && packet.U32() == awarded.Slot && packet.U32() == awarded.Serial);
                     Require(!controllerRpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientRetryClientRestart)));
                 }
 
@@ -651,6 +811,7 @@ internal static class GachaAndSupplementTests
                     var session = new MintServerSession(conn, reconnect);
                     session.Login("alice");
                     session.Join();
+                    Require(reconnect.Maps.CustomMarks.Single().Description == "Boss Spot");
                     Require(reconnect.ActorObject(reconnect.Player.StateGuid).Layout.Get<string>("sign_content") == "Hello MintServer");
                     var pawn = reconnect.ActorObject(reconnect.Player.PawnGuid).Layout;
                     Require(pawn.Get<int>("dye_id") == 2 && pawn.Get<ulong>("appearance_option_mask") == 5UL);
@@ -667,15 +828,25 @@ internal static class GachaAndSupplementTests
                     Require(reconnect.ActorObject(reconnect.Player.StateGuid).Layout.Get<string>("sign_content") == "");
                     Require(PlayerProfileState.SignatureFor(db.LoadPlayer(alice)!) == "");
                 }
-                var reloadedMarks = reloaded.Features[MapMarkRpcHandler.CustomMarksFeatureKey]
-                    .Deserialize<List<MapMarkRpcHandler.CustomMarkRecord>>()!;
-                Require(reloadedMarks.Count == 1 && reloadedMarks[0].IconIndex == 5 && reloadedMarks[0].Description == "Boss Spot");
-                var reloadedEquip = reloaded.Features[EquipmentRpcHandler.EquipmentFeatureKey]
-                    .Deserialize<EquipmentRpcHandler.EquipmentState>()!;
-                Require(!reloadedEquip.EquippedForks.ContainsKey("1:101")
-                    && reloadedEquip.EquippedForks["1:102"] == "2:201"
-                    && reloadedEquip.LockedEquipments.Contains("3:301")
-                    && reloadedEquip.LockedForks.Contains("2:201"));
+                var reloadedMarks = reloaded.Features[MapRecordService.CustomMarksFeatureKey]
+                    .Deserialize<List<CustomMarkRecord>>()!;
+                Require(reloadedMarks.Count == 2 && reloadedMarks[0].IconIndex == 5 && reloadedMarks[0].Description == "Boss Spot");
+                var reloadedEquip = reloaded.Features[EquipmentService.FeatureKey]
+                    .Deserialize<EquipmentState>()!;
+                static string Key(CharacterItemId id) => $"{id.Slot}:{id.Serial}";
+                var savedFork = reloaded.Inventory.Single(item => item.Container == "FORK" && item.Locked);
+                var savedEquipment = reloaded.Inventory.Single(item => item.Container == "EQUIP" && item.Locked);
+                var associated = reloaded.Characters[1];
+                var savedForkId = Key(CharacterCultivationService.InventoryIdentity(savedFork.InstanceId));
+                Require(reloadedEquip.EquippedForks.Single().Key == Key(new(associated.Slot, associated.Serial))
+                    && reloadedEquip.EquippedForks.Single().Value == savedForkId
+                    && reloadedEquip.LockedEquipments.Contains(Key(CharacterCultivationService.InventoryIdentity(savedEquipment.InstanceId)))
+                    && reloadedEquip.LockedForks.Contains(savedForkId));
+                using var marksWorld = new MintServerWorld(assets, config, db, packetProjection: new PlayerPacketProjection());
+                marksWorld.Player.LoadAccount(db, alice);
+                Require(marksWorld.Maps.ClearCustomMarks().Single() == reloadedMarks[0].UniqueId && marksWorld.Maps.CustomMarks.Count == 0);
+                Require(db.LoadPlayer(alice)!.Features[MapRecordService.CustomMarksFeatureKey]
+                    .Deserialize<List<CustomMarkRecord>>()!.Single().UniqueId == "outside");
             }
             finally { dir.Delete(recursive: true); }
         });

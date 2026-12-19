@@ -1,5 +1,13 @@
 # 角色养成
 
+## 2026-12-13 角色经验材料和溢出返卡
+
+`DT_ItemConfig` 中有多类 `ConsumableItemData`。按 `ItemType` 区分角色经验卡与装备、弧盘、`MovablePlayer`，不再把其他用途的 `EXP` 加入角色消耗和返还目录。旧版精简补充表仍可读取。当前三档角色材料由 `tools/import_cultivation_packages.py` 和本机构建的物品行交叉核对。
+
+`CharacterExperienceRules.json` 的 `ReturnOverflowCards` 默认为 `false`。启用后，使用卡片和存量经验升至阶段上限时都按面额从大到小返还整卡。服务端保留不足一张卡的余量，供突破后继续使用。仅对本次实际返卡覆盖的经验按本次材料费比例减免金币，使用存量经验不返金币。此余量和费用策略仍待原版操作核对。返卡沿用背包容量、堆叠和实例序列校验，`ClientCharacterUpgrade` 引用实际加量的实例。入库失败时等级、物品和费用一起回滚。
+
+`--character-cultivation` 校验返卡堆叠、存量经验及失败回滚。`--inspect-dumper Resources` 用本机真实表核对错误材料拒绝、整卡与余量之和、金币和入库身份。
+
 ## 2026-11-28 基础养成修复
 
 角色升级和使用存量经验共用等级上限与溢出校验。经验恰好达到阶段上限时正常提交。需要返还经验卡时，保留原等级、经验和库存。突破仍使用存档的最大世界等级检查门槛，世界等级的取得流程尚缺规则。
@@ -54,12 +62,12 @@ Unreal 名称按不区分大小写处理：突破包前缀、经验行、技能�
 | DT_PlayerModifyPackData | 更新包 2236 份等级与突破修改包，保留运算与 SortKey |
 | ConsumableItemData 经验材料 | 1000/5000/20000 经验，分别消耗 gold:250/1250/5000 |
 | 经验行索引 | `0x1491590e0` 预览使用 current level + 1 行并逐级减去 NeedExp，保存剩余经验 |
-| 等级上限溢出返还 | 预览存在金币调整；返卡分配和服务端执行仍未恢复，需要返还的升级在扣费前终止 |
+| 等级上限溢出返还 | 见上方 1.5.14 返卡逻辑，旧资料缺规则时保留拒绝路径 |
 | 技能伤害曲线与角色专属觉醒 | 仍需相应资源与 native/Blueprint 执行验证 |
 
-可选 `CharacterExperienceRules.json` 字段为 `ModuleSha256`、`Source`、`UsesTargetLevelRow`、`CurrencyId`、`CurrencyNumerator`、`CurrencyDenominator`、`RetainOverflow`。本轮本机文件使用已核验的目标行规则，实际材料费用从材料数据读取。`RetainOverflow=false` 明确关闭缺规则的返卡路径：非零溢出在扣费前终止，没有丢弃或伪造返还。合成测试的保留经验政策不是原版溢出规则。新增 [economy.spec.json](protocol-update/2026-11-22/character-cultivation/economy.spec.json) 保存经验预览与材料费用两个原生区域的指纹及三种材料数值。
+可选 `CharacterExperienceRules.json` 字段为 `ModuleSha256`、`Source`、`UsesTargetLevelRow`、`CurrencyId`、`CurrencyNumerator`、`CurrencyDenominator`、`RetainOverflow`。本轮本机文件使用已核验的目标行规则，实际材料费用从材料数据读取。若 `RetainOverflow=false` 且缺少 `ReturnOverflowCards=true`，非零溢出在扣费前终止。合成测试的保留经验政策不是原版溢出规则。新增 [economy.spec.json](protocol-update/2026-11-22/character-cultivation/economy.spec.json) 保存经验预览与材料费用两个原生区域的指纹及三种材料数值。
 
-早先两个 AES 文件失败的问题已由后续成功密钥解决。当前 216 个觉醒效果中仅 6 个具备完整静态规则，已用真实资源验证 1046/Effect1 的觉醒、材料扣除和重连。剩余工作是溢出返卡、复杂觉醒和共鸣选择、任务条件、觉醒奖励掉落及技能伤害曲线/原生执行器，再进行真实客户端操作验收。当前缺执行器的效果仍在扣费前终止，不用空效果替代。
+早先两个 AES 文件失败的问题已由后续成功密钥解决。早期 216 个觉醒效果中仅 6 个具备完整静态规则，已用真实资源验证 1046/Effect1 的觉醒、材料扣除和重连。剩余工作是原版返卡细节验收、复杂觉醒和共鸣选择、任务条件、觉醒奖励掉落及技能伤害曲线/原生执行器，再进行真实客户端操作验收。当前缺执行器的效果仍在扣费前终止，不用空效果替代。
 
 ## 验证
 

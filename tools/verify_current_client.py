@@ -16,18 +16,7 @@ import struct
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] not in (None, 'player_033_adler'):
-            continue
-        wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-            field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-            if not field['reference_custom_index']})
-    display = json.loads((ROOT / 'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json')
-                         .read_text(encoding='utf-8'))
-    for field in display['controlled_fields']:
-        if 'player_033_adler' in field['layout']:
-            wire.LAYOUTS['HTPlayerCharacter'][1][field['command']['relative_handle']] = ('is_controlled_character', 'PropertyBool')
+    release, version, rpc = wire.load_current_profile('player_033_adler')
     server = Server()
     server.config.update(ProtocolProfile='current', PlayerCharacter='player_033_adler')
     shutil.copyfile(ROOT / 'Resources/CharacterAppearances.json', Path(server.config['AssetsPath']) / 'CharacterAppearances.json')
@@ -90,12 +79,12 @@ def main():
 
         def send_move(body, count=None):
             before = len(client.rpcs)
-            client.rpc(4, 42, Bits().packed(body.length if count is None else count).append(body))
+            client.rpc(4, rpc['ServerMovePacked'], Bits().packed(body.length if count is None else count).append(body))
             return [data for channel, name, index, data in client.rpcs[before:]
-                    if (channel, name, index) == (4, 'HTPlayerCharacter', 33)]
+                    if (channel, name, index) == (4, 'HTPlayerCharacter', rpc['ClientMoveResponsePacked'])]
 
         assert not send_move(move_sample(1, 300, 1))
-        client.rpc(3, 69, Bits().packed(client.actors[4][0]))
+        client.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(client.actors[4][0]))
         assert client.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is True
         passed('possession updates the new character-ready handle')
         for timestamp, z, mode in [(1, 300, 1), (2, 150, 3)]:
@@ -107,22 +96,27 @@ def main():
             assert response.pos == response.length
         assert not send_move(move_sample(1, 300, 1))
         passed('packed walking and falling samples are acknowledged after possession; malformed and stale samples are ignored')
-        before = len(client.rpcs); client.rpc(3, 208)
+        before = len(client.rpcs); client.rpc(3, rpc['ServerRequestActorItems'])
         initialized = client.rpcs[before:]
-        inventory = next(data for channel, name, index, data in initialized if channel == 3 and index == 133)
+        inventory = next(data for channel, name, index, data in initialized
+                         if channel == 3 and index == rpc['ClientInventoryNotifyMessage'])
         assert inventory.read(1) == 1
         inventory_guid = inventory.packed()
         assert client.exports[inventory_guid][0] == 'InventoryComponent'
         assert inventory.read(1) == 1 and inventory.read(7) == 3
-        assert inventory.read(1) == 1 and inventory.read(16) == 1
-        assert inventory.name() == '1033' and inventory.read(32) == 1 and inventory.read(32) == 1
-        assert inventory.read(64) == 1 and inventory.read(32) == 0
-        assert inventory.read(64) == 0 and inventory.read(64) == 0
-        assert inventory.read(16) == 1
-        character = read_struct(inventory, 'CharacterItemNetInfo')
-        assert character['CharacterLevel'] == 1 and character['Exp'] == 0
+        assert inventory.read(1) == 1
+        payload = wire.decode_inventory_payload(inventory)
+        assert inventory.read(1) == 0 and inventory.pos == inventory.length
+        assert payload.read(16) == 1
+        assert payload.name() == '1033' and payload.read(32) == 1 and payload.read(32) == 1
+        assert payload.read(64) == 1 and payload.read(32) == 0
+        assert payload.read(64) == 0 and payload.read(64) == 0
+        assert payload.read(16) == 1
+        character = read_struct(payload, 'CharacterItemNetInfo')
+        assert character['CharacterLevel'] == 1 and character['EXP'] == 0
         assert character['AppearanceEquipData'] == ['DefaultFashion']
         assert character['FashionDyeDataArray'] == [{'FashionID': 'Fashion_1033_0', 'CurrentDyeID': -1}]
+        assert character['DecorationEmojiEquipData'] == []
         assert (client.properties[4, 'HTPlayerCharacter']['fashion_id'],
                 client.properties[4, 'HTPlayerCharacter']['dye_id']) == ('DefaultFashion', -1)
         assert character['ForkItemNetId'] == {'solt': 0, 'serial': 0}
@@ -133,25 +127,33 @@ def main():
         attribute_state = client.properties[4, 'HTAttributeSet']
         assert character['SaveHPMax'] == ability_state['max_hp'] == attribute_state['hp_max_cur']
         assert character['SaveCharge'] == ability_state['charge_current'] == attribute_state['charge_max_cur']
-        assert character['StolenAbility'] == {'AbilityCfg': {'AbilityClass': 0, 'InputID': 15,
-                'InheritLevelOfAbilityWithSameInputID': 2, 'ChangeAvatarCapsuleScale': 1.0},
-                'TargetAvatarClass': 0, 'TargetAtk': 0.0}
-        assert [inventory.read(16) for _ in range(5)] == [0] * 5
-        assert inventory.read(64) == 0 and inventory.read(64) == 0
-        assert inventory.read(1) == 0 and inventory.read(32) == 0 and inventory.string() == ''
-        assert inventory.read(1) == 0 and inventory.pos == inventory.length
+        assert character['StolenAbility'] == {
+            'AbilityClass': '',
+            'TargetAvatarClass': '',
+            'TargetAtk': 0.0,
+        }
+        assert [payload.read(16) for _ in range(5)] == [0] * 5
+        assert payload.read(64) == 0 and payload.read(64) == 0
+        assert payload.read(1) == 0 and payload.read(32) == 0 and payload.string() == ''
+        assert payload.pos == payload.length
         passed('inventory identity and all character-detail fields decode using saved native field order')
         function_table = json.loads((ROOT / 'Resources/DataAssets/DataAssetSet/FunctionUnlock/FunctionUnlockDataTable.json')
                                     .read_text(encoding='utf-8'))[0]['Rows']
         expected_functions = list(dict.fromkeys(row['ID'] for row in function_table.values()
                                                if row['ID'].casefold() != 'none'))
         player_state_rpcs = [index for _, name, index, _ in initialized if name == 'PlayerState']
-        expected_init = [486, 265, 383, 382] + [300] * len(expected_functions) + [167]
+        expected_init = [
+            rpc['ClientPlayerProperties'], rpc['ClientDataLayer'], rpc['ClientSubmittedQuest'], rpc['ClientQuestInfo']
+        ] + [rpc['ClientFunctionUnlock']] * len(expected_functions) + [rpc['ClientInitialRpcsFinished']]
         assert player_state_rpcs[:len(expected_init)] == expected_init, player_state_rpcs
-        assert set(player_state_rpcs[len(expected_init):]) <= {313, 450, 162, 463, 465}, player_state_rpcs[len(expected_init):]
+        post_init_allowed = {
+            rpc['ClientInitAndReliableLotteryInfo'], rpc['ClientSyncMonopolyLotteryGiftDatas'],
+            rpc['Client_Friend_RPC'], rpc['ClientUpdateChatChannelId'], rpc['ClientUpdateSaveChatEmojis']
+        }
+        assert set(player_state_rpcs[len(expected_init):]) <= post_init_allowed, player_state_rpcs[len(expected_init):]
         activated = []
         for channel, name, index, unlocked in initialized:
-            if name != 'PlayerState' or index != 300:
+            if name != 'PlayerState' or index != rpc['ClientFunctionUnlock']:
                 continue
             assert channel == 5 and unlocked.read(1) == 1
             function_id = unlocked.name()
@@ -172,11 +174,11 @@ def main():
             return formations
 
         initial_formations = read_formations(next(data for _, name, index, data in initialized
-                                                  if name == 'InventoryComponent' and index == 5))
+                                                  if name == 'InventoryComponent' and index == rpc['ClientSetCharacterFormations']))
         assert len(initial_formations) == 6
         assert [len(members) for _, _, members in initial_formations] == [4] * 6
         owned_rpc = next(data for _, name, index, data in initialized
-                         if name == 'InventoryComponent' and index == 6)
+                         if name == 'InventoryComponent' and index == rpc['ClientSetCharacterItems'])
         assert owned_rpc.read(1) == 1
         owned = [(owned_rpc.name(), owned_rpc.read(32), owned_rpc.read(32))
                  for _ in range(owned_rpc.read(16))]
@@ -186,58 +188,58 @@ def main():
         assert all(item == ('None', 0, 0) for _, _, members in initial_formations[1:]
                    for item in members)
         passed('initial formation state includes six teams, four member slots and matching owned item identities')
-        client.rpc(5, 711, Bits().string('Formation-route'))
+        client.rpc(5, rpc['ServerPlayerRename'], Bits().string('Formation-route'))
         assert client.properties[5, 'PlayerState']['str_role_name'] == 'Formation-route'
         before = len(client.rpcs)
-        client.rpc(5, 540, Bits().write(32, 1))
+        client.rpc(5, rpc['ServerActiveCharacterFormation'], Bits().write(32, 1))
         assert not any(name == 'InventoryComponent' for _, name, _, _ in client.rpcs[before:])
         before = len(client.rpcs)
         slot, serial = owned[0][1:]
         change = Bits().write(32, slot).write(32, serial)
         change.write(1, 1).write(32, 1).write(1, 1).write(32, 0)
-        client.rpc(5, 574, change)
+        client.rpc(5, rpc['ServerCharacterChangeFormation'], change)
         changed = client.rpcs[before:]
         formation_update = next(data for _, name, index, data in changed
-                                if name == 'InventoryComponent' and index == 5)
+                                if name == 'InventoryComponent' and index == rpc['ClientSetCharacterFormations'])
         updated_formations = read_formations(formation_update)
         assert updated_formations[0][2][0] == owned[0]
         assert updated_formations[1][2][0] == owned[0]
         before = len(client.rpcs)
-        client.rpc(5, 540, Bits().write(32, 1))
+        client.rpc(5, rpc['ServerActiveCharacterFormation'], Bits().write(32, 1))
         switched = client.rpcs[before:]
         current_index = next(data for _, name, index, data in switched
-                             if name == 'InventoryComponent' and index == 8)
+                             if name == 'InventoryComponent' and index == rpc['ClientSetCurrCharacterFormationIndex'])
         assert current_index.read(1) == 1 and current_index.read(32) == 0
         assert current_index.read(1) == 1 and current_index.read(32) == 1
         assert current_index.pos == current_index.length == 66
         active_items = next(data for _, name, index, data in switched
-                            if name == 'InventoryComponent' and index == 6)
+                            if name == 'InventoryComponent' and index == rpc['ClientSetCharacterItems'])
         assert active_items.read(1) == 1 and active_items.read(16) == 4
         active = [(active_items.name(), active_items.read(32), active_items.read(32)) for _ in range(4)]
         assert active == updated_formations[1][2] and active_items.pos == active_items.length
         equipped_event = next(data for _, name, index, data in switched
-                              if name == 'InventoryComponent' and index == 4)
+                              if name == 'InventoryComponent' and index == rpc['ClientSetCharacterEquipedFormation'])
         assert equipped_event.read(1) == 1 and equipped_event.name() == owned[0][0]
         assert equipped_event.read(1) == 1 and equipped_event.read(32) == 1
         before = len(client.rpcs)
         # Zero is represented by a cleared parameter-presence bit, with no uint32 body.
-        client.rpc(5, 540, Bits(), present=False)
+        client.rpc(5, rpc['ServerActiveCharacterFormation'], Bits(), present=False)
         restored = next(data for _, name, index, data in client.rpcs[before:]
-                        if name == 'InventoryComponent' and index == 8)
+                        if name == 'InventoryComponent' and index == rpc['ClientSetCurrCharacterFormationIndex'])
         assert restored.read(1) == 1 and restored.read(32) == 1
         assert restored.read(1) == 1 and restored.read(32) == 0 and restored.pos == restored.length == 66
         passed('four current slots, equipped events, nonempty activation and cross-team reuse traverse UDP routing')
-        container = next(data for _, _, index, data in initialized if index == 486)
+        container = next(data for _, _, index, data in initialized if index == rpc['ClientPlayerProperties'])
         assert container.read(1) == 1 and container.read(16) == 1 and container.read(2) == 0
         assert container.read(32) == 0 and container.packed() == client.actors[5][0]
-        quest = next(data for _, _, index, data in initialized if index == 382)
+        quest = next(data for _, _, index, data in initialized if index == rpc['ClientQuestInfo'])
         assert quest.read(1) == 1 and quest.read(16) == 0
         assert [quest.read(1) for _ in range(5)] == [0] * 5 and quest.pos == quest.length
         passed('initialization uses current RPCs, two Hotta flags and the added quest bool')
-        client.rpc(5, 711, Bits().string('Current-profile'))
+        client.rpc(5, rpc['ServerPlayerRename'], Bits().string('Current-profile'))
         assert client.properties[5, 'PlayerState']['str_role_name'] == 'Current-profile'
-        before = len(client.rpcs); client.rpc(5, 497)
-        assert any(index == 166 for _, _, index, _ in client.rpcs[before:])
+        before = len(client.rpcs); client.rpc(5, rpc['ServerHeartbeat'])
+        assert any(index == rpc['ClientHeartbeatResponse'] for _, _, index, _ in client.rpcs[before:])
         passed('current rename and heartbeat indices update the owning session')
         server.stop(); assert_released(server)
         passed('normal stop releases every listener')

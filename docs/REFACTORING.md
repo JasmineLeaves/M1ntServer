@@ -1,4 +1,22 @@
 # 服务端架构与重构记录
+## 2026-12-18 架构改进方案分批落地进度
+
+- **已落地并验证的切面**：RPC 特性路由与共享 Guard；Send 初始社交同步不再反向依赖 Recv；形成独立 `GameData` 项目并将资源目录/加载器从 `GameServer` 移出；`PlayerFormationService` 承担编队操作；GameServer、WebServer、Command 的持久化消费改用存储端口（`IPlayerStore`、`IAccountStore`、`ISocialStore`）；UDP 收包改为 `ArrayPool<byte>` + 有界 I/O→World `Channel`，并保留单世界线程写入；Patcher HTTP 使用有界请求队列和并发 worker。
+- **仍未完成**：P0 roster / movement / teleport 协作类拆分；P1 共享 `GameWorld`、`PlayerInstance` 与领域事件投影闭环；P2 按模块增量校验/序列化、异步位置 Checkpoint 与 SQLite 仓储拆分；P3 DI/`IHostedService` 统一启停。当前 `GameData` 内部分类型仍引用原有 State 模型命名空间；该程序集已物理分离但尚非完全纯静态数据边界。
+- **兼容约束**：未改协议号、线缆字节、复制布局、SQLite Schema、配置文件或用户存档。UDP mailbox 有界，队列满时丢弃新入站 datagram，避免阻塞 socket I/O；性能收益尚未量测。
+- 本记录描述静态实现范围，不替代下方逐项验证结果。隔离回环和合成客户端测试不代表真实客户端实机验收。
+## 2026-12-18 RPC路由与收发分层（架构改进 P0 增量）
+
+- `RpcDispatcher` 已从手写 `switch` 改为 UDP 服务启动时由 `[RpcHandler]` 生成的不可变路由表；注册器检查重复/非法 RPC 映射。`RpcGuard` 统一处理 RPC 边界的可拒绝输入异常，并集中校验玩家 State Actor 的归属。各 Handler 原有的业务级日志与特殊校验暂时保留。
+- 玩家初始聊天频道与已保存表情的投影移至 `SocialInitializationSender`；`Send` 不再反向引用 `Recv`。`tests/test_architecture.py` 增加该依赖方向守卫，C# 测试核对所有服务端 RPC 枚举都有路由。
+- 本增量不改协议编号、复制布局、线缆字节、资源格式或数据库 Schema。`MintServerPlayerService` 的 roster/formation/movement/teleport 职责拆分仍未完成；P1-P3 也尚未开始。
+
+## 2026-12-13 1.5.14 装备、角色成长、地图标记、社交与技能
+
+- `EquipmentCatalog` 只读取清单中与目标构建一致的 `DT_ForkItemData` 和 `DT_Equipment`。本机表中有 53 种弧盘、36 种装备和 38 种装备核心。只使用已解析的行名、物品种类和单件上限，原始 `unresolved` 标记和清单不变。抽卡按 `InventoryCatalog.json` 的 `FORK`、`EQUIP` 容量分配独立实例。新角色沿用初始角色的默认 Actor 武器关联，缺少关联时不分配武器，也不自动改队。
+- `EquipmentService` 复用库存实例的槽号和序号编码，角色必须匹配存档里的 `Slot` 和 `Serial`。弧盘转移会移除旧归属，卸下必须匹配当前归属。`equipment.state.v1` 保留原字段，锁定与 `InventoryItemData.Locked` 同事务提交。兼容旧 `backpack` 中类型明确且数量为 1 的实例，首次有效操作时才转入对应容器。旧记录中无实物的编号不能授权操作，旧堆叠不自动拆分。`ForkNetInfo` 和 `EquipmentNetInfo` 非空登记及属性、专属加成还缺同构建字段和回包依据。未登记的实例不会填入角色的 `ForkItemNetId`。
+- [角色养成](CHARACTER_CULTIVATION.md) 过滤其他用途的经验物品，返卡返回实际入库实例。[地图标记](MAP_INTERACTION.md) 按地图隔离。[好友](SOCIAL_SYSTEM.md) 查询由 UDP 会话提供在线状态。[战斗](CHARACTER_COMBAT.md) 使用技能等级、冷却曲线和已解析消耗。
+- `--gacha` 覆盖实际表、装备归属、错误实例、跨地图拒绝、重连及双会话好友状态。`--inspect-dumper Resources` 核对实际返卡。`tools/verify_map_interaction.py` 还独立校验标记删除通知。客户端界面、完整玩法时序和实机效果仍待验收。
 
 ## 2026-12-13 1.5.14 抽卡事务、背包、个人资料和外观同步
 
@@ -530,3 +548,33 @@ Debug 构建零警告零错误，C# 回归和 80 项 Python 单测通过。三�
 2. **淘汰旧版启动入口**：参照 `1.3.10` 淘汰策略，`MintServerProtocolProfiles.Select` 对 `1.5.6`（`64ed3cae...`）与 `1.5.13`（`c3d9eecfb185...`）直接拒绝启动；`tools/generate_nte_profile.py` 改为生成 `tests/MintServer.Tests/Historical*.Generated.cs` 仅作历史离线回归对照；移除 `--entry-test` 与 `start-entry-*.cmd`，改由 `start-1.5.14.cmd` 直接调用 `--native-login`。
 3. **补丁与文档同步**：`Patch/MintServer-Patch/README.md` 同步修正为 1.5.14 指纹、RVA 与默认启动说明（保留当前已实机进门可用的 `HTGameBase.dll` 与 `2026-12-05` 元数据不变）；`Patch/Launcher-Patch` 与 `EbonCore-Dumper` 经核对已处于 1.5.14 / 去哈希自动发现就绪状态。
 4. **验证边界**：除本次用户实机 1.5.14 进门确认外，后续抽卡、养成、传送、邮件、社交与多角色切换等玩法仍以离线单测与本地回环验证为准，真实客户端全玩法逐包验收待后续实机抓包补齐。
+
+## 架构改进计划首轮实施与剩余边界
+
+本轮按 `docs/ARCHITECTURE_IMPROVEMENT_PLAN.md` 落地了 P0–P3 的低风险基础项，并补齐 `GameData` 依赖隔离：
+
+- RPC 属性路由、统一 Guard、Send/Recv 依赖守卫；拆出编队、移动、传送与玩家聚合生命周期协作类，修正社交初始同步的层间调用。
+- 新建 `MintServerGameData`，资源类型分属 `Catalogs` 与 `Loaders`；目录读取抽为无反向依赖的 JSON helper，`GameData` 仅引用 `Common` 与 `NteProtocol`。静态守卫覆盖 GameData 与 Domain 事件契约的依赖边界。
+- 引入领域事件总线、角色获取 Send 投影、`PlayerInstance` 生命周期及共享 `GameWorld` 成员目录；会话释放时取消事件订阅。
+- SQLite 已拆出连接主机/迁移器和分域实现，消费端使用存储端口；位置 Checkpoint 走单消费者异步队列，关键事务及离线时执行 Flush。
+- Program 通过 `IHost` 托管服务并抽出参数解析器；UDP 接收采用 `ArrayPool<byte>` 与有界 Channel；Patcher 使用有界请求队列和并发 worker。
+
+### 尚未完成的架构目标
+
+- 领域事件目前以角色获取为主，`IPlayerPacketProjection` 仍会返回 `BitBuffer`，`MintServerWorld`/换角逻辑仍保留 Replication 与连接耦合。
+- `PlayerPersistence` 仍全量候选校验和保存，尚未实现按领域模块的脏追踪、局部 SQL 写入与增量校验。
+- `GameWorld` 共享资产/地图和 PlayerInstance 注册已具备，但 AOI、跨玩家 ActorChannel 广播和多人同屏同步没有实现。
+- 这些剩余项涉及事务一致性、现有复制序列与客户端观测，须另行逐项迁移并做专项回归；未以空实现或假成功分支宣称完成。
+
+验证记录以本次交付中实际执行的命令为准。命令行、单测、架构检查和隔离回环均不等价于真实客户端实机验收；本轮未启动真实游戏客户端。
+### 本轮隔离验证记录
+
+- `dotnet restore MintServer.sln`：已执行。首轮 UDP 回环在 stale `Program/obj/project.assets.json` 上发现 Hosting 运行时框架未写入 `MintServer.runtimeconfig.json`；restore 后重新 Debug 构建，框架列表正确，服务器启动恢复正常。
+- `dotnet build MintServer.sln -c Debug --no-restore`：0 警告、0 错误。
+- `dotnet run --project tests/MintServer.Tests/MintServer.Tests.csproj --no-build`：全量退出码 0；随后补充 SQLite 失败时角色获取事件不发布的断言，并重建后再次运行 `--gacha`，4 组通过；`--mintserver` 11 项通过。
+- `python -m unittest discover -s tests -p "test_*.py" -v`：98 项通过。`tests/test_architecture.py` 单独运行 8 项通过。
+- 布局生成检查、协议固定检查、历史/当前 profile 检查均通过；`--check-profile` 报告 1.5.14 可启动。
+- 独立 loopback：`verify_mintserver` 18、`verify_current_client` 13、`verify_client_version` 8、`verify_native_login` 13、`verify_phone_login` 10、`verify_mintserver_proxy` 14、`verify_entry_1514` 9、`verify_character_switch` 103、`verify_map_movement` 19、`verify_map_teleport` 17、`verify_map_interaction` 8、`verify_position_persistence` 9 项全部通过。
+- `git diff --check` 通过；`Config/`、`PlayerData/` 未改动。
+
+以上回环均为临时身份/配置和合成协议客户端；未操作真实客户端，因此不构成真实客户端实机验收。

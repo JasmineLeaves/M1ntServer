@@ -40,7 +40,7 @@ public sealed class CommandArg
         var text = Arguments[index];
         if (text == "0" || text.Equals("gm", StringComparison.OrdinalIgnoreCase)) return 0;
         var value = GetPositiveLong(index);
-        return value <= MintServerDatabase.MaximumAccountId ? value : throw new ArgumentException("Account ID is out of range.");
+        return value <= AccountIdLimits.Maximum ? value : throw new ArgumentException("Account ID is out of range.");
     }
 
     internal sealed record Token(string Value, bool Quoted);

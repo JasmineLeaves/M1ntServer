@@ -8,7 +8,8 @@ using MintServer.GameServer.Server.Packet.Send;
 using MintServer.GameServer.Server.Packet.Send.Inventory;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.WebServer.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.Configuration;
 using MintServer.GameServer.Game.MintServer;
 using MintServer.Database;
@@ -32,12 +33,12 @@ internal static class CurrentClientTests
 
         Check("RPC identities distinguish client builds, direction and owning layout", () =>
         {
-            Require(profile.TryServerRpc("PlayerControllerBase", 208, out var items) && items == MintServerRpc.ServerRequestActorItems);
+            Require(profile.TryServerRpc("PlayerControllerBase", 213, out var items) && items == MintServerRpc.ServerRequestActorItems);
             Require(!profile.TryServerRpc("PlayerControllerBase", 197, out _));
-            Require(profile.TryServerRpc("PlayerState", 497, out var heartbeat) && heartbeat == MintServerRpc.ServerHeartbeat);
-            Require(!profile.TryServerRpc("PlayerControllerBase", 497, out _));
-            Require(!profile.TryServerRpc("PlayerState", 166, out _));
-            Require(profile.Rpc(MintServerRpc.ClientHeartbeatResponse) == 166);
+            Require(profile.TryServerRpc("PlayerState", 512, out var heartbeat) && heartbeat == MintServerRpc.ServerHeartbeat);
+            Require(!profile.TryServerRpc("PlayerControllerBase", 512, out _));
+            Require(!profile.TryServerRpc("PlayerState", 169, out _));
+            Require(profile.Rpc(MintServerRpc.ClientHeartbeatResponse) == 169);
             Require(ReferenceProtocol.Profile.Rpc(MintServerRpc.ServerHeartbeat) == 479);
         });
         Check("current stateless challenge carries the native SDK network override", () =>
@@ -57,7 +58,7 @@ internal static class CurrentClientTests
         {
             var layout = MintServerLayouts.Create("HTAttributeSet", profile);
             Require(layout["atk_base"].Handle == 21 && layout["crit_base"].Handle == 25);
-            Require(layout["satiety_max_base"].Handle == 199 && layout["satiety_max_cur"].Handle == 200);
+            Require(layout["satiety_max_base"].Handle == 301 && layout["satiety_max_cur"].Handle == 302);
             Require(layout.Fields.Select(field => field.Handle).SequenceEqual(layout.Fields.Select(field => field.Handle).Order()));
             layout.Set("atk_base", 75F);
             var output = new BitWriter(); ReplicationPackets.WriteLayout(output, layout, full: false);
@@ -67,7 +68,7 @@ internal static class CurrentClientTests
         Check("actual controller cache bound retains the native plus-one encoding", () =>
         {
             var layout = MintServerLayouts.Create("PlayerControllerBase", profile);
-            Require(layout.MaximumIndex == 224);
+            Require(layout.MaximumIndex == 229);
             var writer = new BitWriter(); writer.Compressed(96, layout.MaximumIndex + 1);
             Require(writer.Position == 8 && writer.Buffer.Data[0] == 96);
             Require(MintServerLayouts.Create("InventoryComponent", profile).MaximumIndex == 12);
@@ -75,27 +76,27 @@ internal static class CurrentClientTests
         Check("expanded world layouts use current kinds and exact owner classes", () =>
         {
             var player = MintServerLayouts.Create("PlayerState", profile);
-            Require(player.MaximumIndex == 882 && player["avatar_id"].Handle == 129);
+            Require(player.MaximumIndex == 907 && player["avatar_id"].Handle == 131);
             Require(player["play_time_seconds"].Kind == "PropertyF64");
             Require(player["player_world_time_seconds_delta"].Kind == "PropertyF64");
             var abilities = MintServerLayouts.Create("AbilitySystemComponent", profile);
             Require(abilities.MaximumIndex == 86 && abilities["satiety_change_time"].Kind == "PropertyF64");
             Require(abilities["activatable_abilities"].Handle == 0 && abilities["activatable_abilities"].Index == 7);
             var state = MintServerLayouts.Create("HTGameState", profile);
-            Require(state.MaximumIndex == 38 && state["hotta_server_date_time_now"].Kind == "PropertyI64");
+            Require(state.MaximumIndex == 41 && state["hotta_server_date_time_now"].Kind == "PropertyI64");
             Require(MintServerLayouts.Create("WorldDataLayers", profile).MaximumIndex == 16);
             const string character = "/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C";
             var pawn = MintServerLayouts.Create("HTPlayerCharacter", profile, character);
-            Require(pawn.MaximumIndex == 213 && pawn["fashion_id"].Handle == 95 && pawn["server_ready_flag"].Handle == 94);
+            Require(pawn.MaximumIndex == 222 && pawn["fashion_id"].Handle == 95 && pawn["server_ready_flag"].Handle == 94);
         });
-        Check("unobserved characters fall back cleanly to 1.5.14 Mint template while null and historical 1.5.6 reject uncaptured actors", () =>
+        Check("unobserved characters fall back cleanly to 1.6.5 Mint template while null and historical 1.5.6 reject uncaptured actors", () =>
         {
             Reject(() => MintServerLayouts.Create("HTPlayerCharacter", profile));
             Reject(() => MintServerLayouts.Create("HTPlayerCharacter", HistoricalClientProfiles.CurrentClient,
                 "/Game/Blueprints/Character/Player/Player_039_Fadia.Player_039_Fadia_C"));
             var fallback = MintServerLayouts.Create("HTPlayerCharacter", profile,
                 "/Game/Blueprints/Character/Player/Player_039_Fadia.Player_039_Fadia_C");
-            Require(fallback.MaximumIndex == 213 && profile.CanStart);
+            Require(fallback.MaximumIndex == 222 && profile.CanStart);
             profile.EnsureReady();
         });
         Check("current ability FastArray selects classic mode and scoped spec handles", () =>
@@ -142,7 +143,7 @@ internal static class CurrentClientTests
                 && world.ActorObject(pawn).Layout.Get<uint>("item_net_id_serial") == 1);
             world.Player.AcknowledgePossession(connection.Controller, pawn);
             PlayerInitializationSender.QueueActorItems(world, connection);
-            Require(controller.Rpcs.Any(rpc => rpc.Index == 133));
+            Require(controller.Rpcs.Any(rpc => rpc.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)));
             var state = world.ActorObject(controller.Layout.Get<NetworkGuid>("player_state"));
             Require(state.Layout.Get<ulong>("role_id") == 1204UL && state.Layout.Get<string>("str_role_name") == "Molly");
             var components = world.Objects[pawn].Children.Select(child => world.Objects[child].Layout);
@@ -151,8 +152,15 @@ internal static class CurrentClientTests
             Require(abilitySystem.Get<float>("hp_current") == 1000F && abilitySystem.Get<float>("max_hp") == 1000F
                 && abilitySystem.Get<float>("max_hp_temp") == 1000F);
             Require(attributeSet.Get<float>("hp_max_base") == 1000F && attributeSet.Get<float>("hp_max_cur") == 1000F);
-            var expectedInit = new uint[] { 486, 265, 383, 382 }
-                .Concat(Enumerable.Repeat(300U, assets.FunctionActivationIds.Count)).Append(167U).ToArray();
+            var expectedInit = new uint[]
+                {
+                    profile.Rpc(MintServerRpc.ClientPlayerProperties),
+                    profile.Rpc(MintServerRpc.ClientDataLayer),
+                    profile.Rpc(MintServerRpc.ClientSubmittedQuest),
+                    profile.Rpc(MintServerRpc.ClientQuestInfo)
+                }
+                .Concat(Enumerable.Repeat(profile.Rpc(MintServerRpc.ClientFunctionUnlock), assets.FunctionActivationIds.Count))
+                .Append(profile.Rpc(MintServerRpc.ClientInitialRpcsFinished)).ToArray();
             var postInitAllowed = new HashSet<uint>
             {
                 world.Profile.Rpc(MintServerRpc.ClientInitAndReliableLotteryInfo),
@@ -214,9 +222,14 @@ internal static class CurrentClientTests
                 new("1019", 7, 8, 23, 5678, "SavedFashion", 2)
             };
             var rpc = InventoryRpcPackets.InitialInventoryItems(new(28), items, profile);
-            var reader = rpc.Data.Reader();
-            Require(rpc.Index == 133 && reader.Bit() && reader.Packed() == 28);
-            Require(reader.Bit() && reader.Read(7) == 3 && reader.Bit() && reader.Read(16) == 2);
+            var outer = rpc.Data.Reader();
+            Require(rpc.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage) && outer.Bit() && outer.Packed() == 28);
+            Require(outer.Bit() && outer.Read(7) == 3 && outer.Bit());
+            var payloadLen = checked((int)outer.Read(16));
+            var payload = outer.Bytes(payloadLen);
+            Require(!outer.Bit() && outer.Remaining == 0);
+            var reader = InventoryPayloadCodec.DecodeUncompressed(payload).Reader();
+            Require(reader.Read(16) == 2);
             foreach (var item in items)
             {
                 Require(reader.Name() == UnrealName.Custom(item.ItemId) && reader.U32() == item.Slot && reader.U32() == item.Serial);
@@ -229,17 +242,18 @@ internal static class CurrentClientTests
                 Require(reader.F64() == 0 && reader.F32() == 100 && !reader.Bit());
                 Require(reader.U32() == item.Experience);
                 for (var i = 0; i < 6; i++) Require(reader.Read(16) == 0);
-                Require(reader.Packed() == 0 && reader.Read(8) == 15 && reader.Read(8) == 2);
-                Require(reader.F32() == 1 && reader.Packed() == 0 && reader.F32() == 0);
+                // 1.6.5 StolenAbilityNetInfo: 2x empty SoftObjectPath (FString SaveNum=0 at EngineNetVer=28) + float TargetAtk.
+                for (var s = 0; s < 2; s++) Require(reader.U32() == 0);
+                Require(reader.F32() == 0);
                 Require(reader.Read(16) == 0 && reader.Read(16) == 0 && reader.Read(16) == 1);
                 Require(reader.Name() == UnrealName.Custom(item.FashionId) && unchecked((int)reader.U32()) == item.DyeId);
-                Require(reader.Read(16) == 0 && reader.Read(16) == 0);
+                Require(reader.Read(16) == 0 && reader.Read(16) == 0 && reader.Read(16) == 0);
                 for (var i = 0; i < 4; i++) Require(reader.U32() == 0);
                 for (var i = 0; i < 5; i++) Require(reader.Read(16) == 0);
                 Require(reader.F64() == 0 && reader.Read(64) == 0 && !reader.Bit() && reader.U32() == 0);
                 Require(reader.String() == "");
             }
-            Require(!reader.Bit() && reader.Remaining == 0);
+            Require(reader.Remaining == 0);
         });
         Check("character initialization projects every saved character without changing the save", () =>
         {
@@ -266,7 +280,7 @@ internal static class CurrentClientTests
                 var session = new MintServerSession(connection, world);
                 session.Login("9_test"); session.Join();
                 PlayerInitializationSender.QueueActorItems(world, connection);
-                var actual = world.ActorObject(connection.Controller).Rpcs.Single(rpc => rpc.Index == 133).Data;
+                var actual = world.ActorObject(connection.Controller).Rpcs.Single(rpc => rpc.Index == profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data;
                 var inventory = world.Objects.Single(pair => pair.Value.Layout.Name == "InventoryComponent").Key;
                 var expected = InventoryRpcPackets.InitialInventoryItems(inventory,
                     [new("1033", 1, 1, 11, 1234, "SavedFashion", 2), new("1019", 7, 8, 23, 5678, "DefaultFashion", -1)], profile).Data;
@@ -282,7 +296,13 @@ internal static class CurrentClientTests
         Check("current quest initialization appends one native bool bit", () =>
         {
             var sequence = PlayerRpcPackets.Initialization(profile).ToArray();
-            Require(sequence.Select(rpc => rpc.Index).SequenceEqual(new uint[] { 265, 383, 382, 167 }));
+            Require(sequence.Select(rpc => rpc.Index).SequenceEqual(new uint[]
+            {
+                profile.Rpc(MintServerRpc.ClientDataLayer),
+                profile.Rpc(MintServerRpc.ClientSubmittedQuest),
+                profile.Rpc(MintServerRpc.ClientQuestInfo),
+                profile.Rpc(MintServerRpc.ClientInitialRpcsFinished)
+            }));
             var quest = sequence[2].Data.Reader();
             Require(quest.Bit() && quest.Read(16) == 0);
             for (var i = 0; i < 5; i++) Require(!quest.Bit());
@@ -305,7 +325,7 @@ internal static class CurrentClientTests
         {
             Require(ReferenceEquals(profile, MintServerProtocolProfiles.Select("current")));
             Require(ReferenceEquals(profile, MintServerProtocolProfiles.Select(profile.Id)));
-            Require(ReferenceEquals(MintServerProtocolProfiles.Client1514, MintServerProtocolProfiles.Select(profile.ClientSha256!)));
+            Require(ReferenceEquals(MintServerProtocolProfiles.Client165, MintServerProtocolProfiles.Select(profile.ClientSha256!)));
             Reject(() => MintServerProtocolProfiles.Select("unknown-client"));
             var before = MintServerLayouts.Create("HTAttributeSet", ReferenceProtocol.Profile)["atk_base"].Handle;
             _ = MintServerLayouts.Create("HTAttributeSet", profile);
@@ -327,7 +347,7 @@ internal static class CurrentClientTests
         {
             var assets = GameAssets.Load(TestAssets.Directory);
             var rpc = PlayerRpcPackets.PlayerProperties(new(26), assets, profile);
-            Require(rpc.Index == 486);
+            Require(rpc.Index == profile.Rpc(MintServerRpc.ClientPlayerProperties));
             var reader = rpc.Data.Reader();
             Require(reader.Bit() && reader.Read(16) == 1 && reader.Read(2) == 0);
             Require(reader.U32() == 0 && reader.Packed() == 26);
@@ -363,7 +383,7 @@ internal static class CurrentClientTests
                 session.Login("ui-fixture"); session.Join();
                 PlayerInitializationSender.QueueActorItems(world, connection);
                 var owner = world.Player.GetActorItemsSnapshot().State;
-                var packet = world.ActorObject(owner).Rpcs.Single(rpc => rpc.Index == 486);
+                var packet = world.ActorObject(owner).Rpcs.Single(rpc => rpc.Index == profile.Rpc(MintServerRpc.ClientPlayerProperties));
                 var properties = ReadProperties(packet.Data, owner.Value);
                 var names = new BitReader(properties["FunctionUnlockArray"]);
                 Require(names.Read(16) == (showAll ? (ulong)assets.FunctionIds.Count : 0));

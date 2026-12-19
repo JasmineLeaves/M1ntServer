@@ -14,7 +14,8 @@ public enum CharacterState : byte
     ZeroGravityState = 47, Sit = 48, RoomPairBehavior = 49, HoldingHands = 50, MoveTo = 51,
     PrisonWaterGun = 52, MirrorFlip = 53, InFairyWheel = 54, ShopInteract = 55, HoldUmbrella = 56,
     VehicleCombat = 57, VehicleExpropriate = 58, Volleyball = 59, GlideLaunch = 60,
-    GuitarPlay = 61, HotAirBalloon = 62, PukalandMiniGame = 63, TPSMode = 64, Swing = 65
+    GuitarPlay = 61, HotAirBalloon = 62, PukalandMiniGame = 63, TPSMode = 64, Swing = 65,
+    StoryRailWalking = 66, ForceInTrainSound = 67, InCableCar = 68
 }
 
 public enum StateExecutionPolicy : byte { Local, Server, Client }

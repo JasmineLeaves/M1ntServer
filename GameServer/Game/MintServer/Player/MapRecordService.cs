@@ -3,7 +3,8 @@ using System.Diagnostics;
 using System.Text.Json.Serialization;
 using MintServer.Authentication;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.NteProtocol.Wire;
 
 namespace MintServer.GameServer.Game.MintServer.Player;
@@ -19,7 +20,7 @@ public sealed class MapProgress
 }
 
 /// <summary>Map progress belongs to the UDP world; TCP receives immutable snapshots only.</summary>
-public sealed class MapRecordService(MintServerWorld world)
+public sealed partial class MapRecordService(MintServerWorld world)
 {
     private MapProgress _state = new();
     private bool _initialized;

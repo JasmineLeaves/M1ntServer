@@ -18,7 +18,7 @@ EVIDENCE = ROOT / 'docs/protocol-update/2026-12-05/sdk-network-evidence.json'
 EXPANDED = ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json'
 COMBAT = ROOT / 'docs/protocol-update/2026-11-21/combat/protocol.spec.json'
 FORMATION_DISPLAY = ROOT / 'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json'
-OUTPUT = ROOT / 'NteProtocol/MintServer1514.Generated.cs'
+OUTPUT = ROOT / 'tests/MintServer.Tests/Historical1514.Generated.cs'
 WIRE_REFERENCE = ROOT / 'docs/protocol-update/2026-11-15/out/custom-wire-evidence.json'
 WIRE_STRUCTS = {
     '/Script/GameplayAbilities.GameplayAbilitySpecContainer', '/Script/Engine.UniqueNetIdRepl',
@@ -791,9 +791,9 @@ def generate(evidence, evidence_sha256, *, evidence_dir=EVIDENCE.parent):
         + ', '.join(evidence['source_sha256'][name] for name in (
             'sdk_manifest.json', 'Network.hpp', 'network_metadata.json', 'runtime_mapping.json', 'network_version.json')),
         '// types.jsonl SHA-256: ' + evidence['source_sha256']['types.jsonl'],
-        'namespace MintServer.NteProtocol;', '',
-        'public static partial class MintServerProtocolProfiles', '{',
-        '    public const int InventoryNotifyTypeBits = 7;',
+        'using MintServer.NteProtocol;', '',
+        'namespace MintServer.Tests;', '',
+        'internal static partial class HistoricalClientProfiles', '{',
         '    public static MintServerProtocolProfile Client1514 { get; } = new(',
         f'        "native-{BUILD[:12]}", "{BUILD}", {version}, false,',
         '    [',
@@ -809,9 +809,6 @@ def generate(evidence, evidence_sha256, *, evidence_dir=EVIDENCE.parent):
     lines.extend(f'        {quote(item)},' for item in missing)
     lines.extend([
         '    ], clientVersion: "1.5.14");',
-        f'    public static MintServerProtocolProfile CurrentClient {{ get; }} = new(',
-        f'        "{BUILD[:12]}", 0, Client1514);',
-        '    public static MintServerProtocolProfile NativeClient => Client1514;',
         '}', '',
     ])
     return '\n'.join(lines)

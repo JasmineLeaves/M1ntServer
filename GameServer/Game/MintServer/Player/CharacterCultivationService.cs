@@ -1,5 +1,7 @@
+using MintServer.GameData.Models;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
@@ -26,7 +28,7 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
             && request.TargetLevel is { } claimed && before.ClaimedBreakthroughRewards.Contains((uint)claimed)
             || operation == MintServerRpc.ServerUpgradeCharacterAbilityToLevel
             && request.AbilityOrEffect is { } skillId && definition.Skills.TryGetValue(skillId, out var skill)
-            && request.TargetLevel == skill.SavedLevel(before))
+            && request.TargetLevel == CharacterCultivationState.SavedLevel(skill, before))
             return new(false, operation, before, before, Attributes(before));
 
         CharacterData? after = null;
@@ -40,8 +42,10 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
                 case MintServerRpc.ServerCharacterUpgrade:
                     returnedCards = Upgrade(data, character, definition, request.Materials); break;
                 case MintServerRpc.ServerCharacterUpgradeWithFullExps:
-                    ApplyExperience(character, definition);
+                    var returnCards = assets.Cultivation.ExperienceRules?.ReturnOverflowCards == true;
+                    ApplyExperience(character, definition, allowOverflowReturn: returnCards);
                     if (character.Level == before.Level) throw new InvalidDataException("Saved experience cannot advance this character.");
+                    if (returnCards) returnedCards = ReturnCards(data, PlanReturns(character, definition));
                     break;
                 case MintServerRpc.ServerCharacterBreakthrough:
                     Breakthrough(data, character, definition); break;
@@ -63,7 +67,7 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
 
     private CharacterAttributes Attributes(CharacterData character) => assets.CharacterAttributes.Calculate(
         assets.Characters[character.Key], character.Level, character.BreakthroughLevel,
-        assets.Cultivation.AttributeModifiers(assets.Cultivation.For(assets.Characters[character.Key].CharacterId), character));
+        CharacterCultivationState.AttributeModifiers(assets.Cultivation.For(assets.Characters[character.Key].CharacterId), character));
 
     private IReadOnlyList<CharacterExperienceMaterial> Upgrade(PlayerData data, CharacterData character, CharacterCultivationDefinition definition,
         IReadOnlyList<CharacterExperienceMaterial> materials)
@@ -105,70 +109,49 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
             currencyTotals[policy.CurrencyId] = checked(currencyTotals.GetValueOrDefault(policy.CurrencyId) + gold);
         }
 
-        var returned = new List<CharacterExperienceMaterial>();
-        if (character.Level == cap && character.Experience > 0 && policy.ReturnOverflowCards)
-        {
-            var overflow = character.Experience;
-            character.Experience = 0;
-            if (experience > 0 && currencyTotals.TryGetValue(policy.CurrencyId, out var totalGold) && totalGold > 0)
-            {
-                var refundGold = checked((long)((Int128)overflow * totalGold / experience));
-                currencyTotals[policy.CurrencyId] = Math.Max(0L, totalGold - refundGold);
-            }
-            var remainingOverflow = overflow;
-            var returnPlan = new List<(string TemplateId, long Count)>();
-            foreach (var pair in assets.Cultivation.ExperienceMaterials
-                .Where(p => p.Value > 0)
-                .OrderByDescending(p => p.Value))
-            {
-                var count = remainingOverflow / pair.Value;
-                if (count <= 0) continue;
-                returnPlan.Add((pair.Key, count));
-                remainingOverflow -= count * pair.Value;
-                if (remainingOverflow == 0) break;
-            }
-            // Commit material consumption and refund currency first, then apply returned cards
-            var currencyCosts = currencyTotals
-                .Where(kv => kv.Value > 0)
-                .Select(kv => new CultivationCost(kv.Key, kv.Value))
-                .ToArray();
-            AddTemplateCosts(data, currencyCosts, costs);
-            Spend(data, costs);
-            foreach (var (templateId, count) in returnPlan)
-            {
-                var addedId = AddOverflowCardToInventory(data, templateId, count);
-                if (addedId > 0) returned.Add(new(InventoryIdentity(addedId), count));
-            }
-            return returned;
-        }
-
-        var finalCosts = currencyTotals
-            .Where(kv => kv.Value > 0)
-            .Select(kv => new CultivationCost(kv.Key, kv.Value))
-            .ToArray();
+        var overflow = character.Experience;
+        var plan = policy.ReturnOverflowCards ? PlanReturns(character, definition) : [];
+        // Only returned EXP can reduce the current card bill. Previously saved EXP is already paid.
+        var refunded = Math.Min(experience, overflow - character.Experience);
+        if (refunded > 0 && currencyTotals.TryGetValue(policy.CurrencyId, out var totalGold))
+            currencyTotals[policy.CurrencyId] -= checked((long)((Int128)refunded * totalGold / experience));
+        var finalCosts = currencyTotals.Where(kv => kv.Value > 0)
+            .Select(kv => new CultivationCost(kv.Key, kv.Value)).ToArray();
         AddTemplateCosts(data, finalCosts, costs);
         Spend(data, costs);
-        return returned;
+        return ReturnCards(data, plan);
     }
 
-    private long AddOverflowCardToInventory(PlayerData data, string templateId, long quantity)
+    private List<CultivationCost> PlanReturns(CharacterData character, CharacterCultivationDefinition definition)
     {
-        if (assets.Inventory.Available)
+        var plan = new List<CultivationCost>();
+        if (character.Level != Stage(definition, character.BreakthroughLevel).MaximumLevel || character.Experience == 0)
+            return plan;
+        var catalog = assets.Inventory;
+        foreach (var (id, amount) in assets.Cultivation.ExperienceMaterials
+            .Where(pair => pair.Value > 0 && (!catalog.Available || catalog.OrdinarySavedItemId(pair.Key) != null))
+            .OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            BackpackStacks.Add(data, assets.Inventory, templateId, InventoryCatalog.Backpack, quantity);
-            return data.Inventory.FirstOrDefault(i => i.Container == InventoryCatalog.Backpack
-                && string.Equals(i.TemplateId, templateId, StringComparison.OrdinalIgnoreCase))?.InstanceId ?? 0;
+            var count = character.Experience / amount;
+            if (count == 0) continue;
+            plan.Add(new(catalog.OrdinarySavedItemId(id) ?? id, count));
+            character.Experience %= amount; // Keep any sub-card remainder for the next breakthrough.
+            if (character.Experience == 0) break;
         }
-        var existing = data.Inventory.FirstOrDefault(i => i.Container == InventoryCatalog.Backpack
-            && string.Equals(i.TemplateId, templateId, StringComparison.OrdinalIgnoreCase));
-        if (existing != null)
+        return plan;
+    }
+
+    private IReadOnlyList<CharacterExperienceMaterial> ReturnCards(PlayerData data, List<CultivationCost> plan)
+    {
+        var returned = new List<CharacterExperienceMaterial>(plan.Count);
+        foreach (var (id, count) in plan)
         {
-            existing.Quantity = checked(existing.Quantity + quantity);
-            return existing.InstanceId;
+            var instanceId = assets.Inventory.Available
+                ? BackpackStacks.Add(data, assets.Inventory, id, InventoryCatalog.Backpack, count)
+                : BackpackStacks.Credit(data, id, count, long.MaxValue);
+            returned.Add(new(InventoryIdentity(instanceId), count));
         }
-        var nextId = data.Inventory.Count == 0 ? 1L : data.Inventory.Max(i => i.InstanceId) + 1L;
-        data.Inventory.Add(new() { InstanceId = nextId, Container = InventoryCatalog.Backpack, TemplateId = templateId, Quantity = quantity });
-        return nextId;
+        return returned;
     }
 
     private void ApplyExperience(CharacterData character, CharacterCultivationDefinition definition, bool allowOverflowReturn = false)
@@ -218,7 +201,7 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
     {
         if (id == null || !definition.Skills.TryGetValue(id, out var skill)) throw new InvalidDataException("No captured cost map for this owned character skill.");
         if (skill.MissingEffectEvidence != null) throw new InvalidDataException(skill.MissingEffectEvidence);
-        var current = skill.SavedLevel(character);
+        var current = CharacterCultivationState.SavedLevel(skill, character);
         if (targetLevel is <= 0) throw new InvalidDataException("Invalid requested skill level.");
         var target = targetLevel is { } requested ? (uint)requested : checked(current + 1);
         if (target <= current || target > 256 || skill.Type == 1 && target > 1) throw new InvalidDataException("Invalid skill target level.");

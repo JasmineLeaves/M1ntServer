@@ -8,6 +8,7 @@ namespace MintServer.GameServer.Server.Packet.Recv.Player;
 public static class CharacterActionRpcHandler
 {
     private static readonly Logger Logger = new("MintServerActions");
+    private static int _loggedRejectPayloads;
 
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target,
         MintServerRpc rpc, BitReader reader)
@@ -21,12 +22,19 @@ public static class CharacterActionRpcHandler
         var state = rpc is MintServerRpc.SendEnterStateRequestToServer or MintServerRpc.SendBreakStateRequestToServer;
         if (pawnRpc)
         {
-            if (!actions.OwnsPawn(session.Connection.Controller, actor, target)) return;
+            if (!actions.OwnsPawn(session.Connection.Controller, actor, target))
+            {
+                actions.ReportDroppedRpc(rpc, session.Connection.Controller, actor, target, pawn: true);
+                return;
+            }
         }
         else if (!actions.Owns(session.Connection.Controller, actor, target, ability: !state))
         {
+            actions.ReportDroppedRpc(rpc, session.Connection.Controller, actor, target, pawn: false);
             return;
         }
+        var startPosition = reader.Position;
+        var totalBits = reader.Length - startPosition;
         try
         {
             switch (rpc)
@@ -201,7 +209,9 @@ public static class CharacterActionRpcHandler
                     actions.SetWeaponHoldState(equip ? 2U : 0U);
                     break;
                 case MintServerRpc.ServerSetCurrentWeaponHoldState:
-                    var holdState = CharacterActionWire.EnumParam(reader, bits: 2, maxExclusive: 3);
+                    var holdState = CharacterActionWire.EnumParam(reader,
+                        bits: MintServerProtocolProfiles.WeaponHoldStateBits,
+                        maxExclusive: MintServerProtocolProfiles.WeaponHoldStateMax);
                     CharacterActionWire.End(reader);
                     actions.SetWeaponHoldState(holdState);
                     break;
@@ -221,7 +231,7 @@ public static class CharacterActionRpcHandler
                     _ = CharacterActionWire.ObjectParam(reader);
                     _ = CharacterActionWire.ObjectParam(reader);
                     CharacterActionWire.BufferDataParam(reader);
-                    _ = CharacterActionWire.EnumParam(reader, bits: 7, maxExclusive: 65);
+                    _ = CharacterActionWire.EnumParam(reader, bits: 7, maxExclusive: 69);
                     var buffKey = CharacterActionWire.Prediction(reader);
                     if (buffKey.IsServerInitiated) return;
                     CharacterActionWire.End(reader);
@@ -233,7 +243,10 @@ public static class CharacterActionRpcHandler
         catch (Exception exception) when (exception is InvalidDataException or OverflowException)
         {
             // Drop only this RPC so a malformed action cannot discard later reliable requests.
-            Logger.Warn($"Rejected {rpc}: {exception.Message}");
+            if (Interlocked.Increment(ref _loggedRejectPayloads) <= 16)
+                Logger.Warn($"Rejected {rpc}: {exception.Message} (bits={totalBits}, hex={GachaRpcHandler.PeekHex(reader, startPosition)})");
+            else
+                Logger.Warn($"Rejected {rpc}: {exception.Message}");
         }
     }
 }

@@ -52,13 +52,7 @@ def authorize_local_account(post, account_name, password, account_id):
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] not in (None, 'player_033_adler'):
-            continue
-        wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-            field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-            if not field['reference_custom_index']})
+    release, version, rpc = wire.load_current_profile('player_033_adler')
     server = Server()
     account_path = server.directory / 'accounts.json'
     template_path = server.directory / 'native-server-list.json'
@@ -137,19 +131,19 @@ def main():
         assert flat_string(travel, 8).endswith('player_033_adler_C')
         passed('authenticated type-2 login survives TCP fragmentation and returns the configured UDP Travel')
         # Observed Local NetworkVersion input; this is still an independent test client.
-        udp = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True)
+        udp = UdpClient(server.udp, network_version=version, player_state_channel_open=True)
         udp.handshake()
-        controls = udp.control(0, Bits().write(8, 1).write(32, 1039291632).string('').write(16, 0))
+        controls = udp.control(0, Bits().write(8, 1).write(32, version).string('').write(16, 0))
         assert controls[0][0] == 3
         controls = udp.control(5, Bits().string('response').string('/Game/test').write(8, 0).string(flat_string(travel, 1)).string('Windows'))
         assert controls[0][0] == 1
         udp.control(4, Bits().write(32, 100000)); udp.control(9)
         assert set(udp.actors) == {3, 4, 5, 6, 7, 11}
-        udp.rpc(3, 69, Bits().packed(udp.actors[4][0]))
+        udp.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(udp.actors[4][0]))
         assert udp.properties[4, 'HTPlayerCharacter']['server_ready_flag'] is True
         passed('Travel reaches UDP handshake, Welcome, current actor initialization and possession in the decoder')
         assert udp.properties[5, 'PlayerState']['role_id'] == user_id
-        udp.rpc(5, 711, Bits().string('Durable-native-player'))
+        udp.rpc(5, rpc['ServerPlayerRename'], Bits().string('Durable-native-player'))
         with sqlite3.connect(server.config['DatabasePath']) as database:
             saved = json.loads(database.execute('SELECT data_json FROM players WHERE account_id=?', (user_id,)).fetchone()[0])
             assert saved['name'] == 'Durable-native-player'
@@ -157,10 +151,10 @@ def main():
             assert database.execute('SELECT count(*) FROM weapons WHERE account_id=?', (user_id,)).fetchone()[0] == 1
         passed('UDP rename commits immediately to the correct account with durable character and weapon records')
         def enter_uid(unique):
-            candidate = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True)
+            candidate = UdpClient(server.udp, network_version=version, player_state_channel_open=True)
             other_clients.append(candidate)
             candidate.handshake()
-            assert candidate.control(0, Bits().write(8, 1).write(32, 1039291632).string('').write(16, 0))[0][0] == 3
+            assert candidate.control(0, Bits().write(8, 1).write(32, version).string('').write(16, 0))[0][0] == 3
             accepted = candidate.control(5, Bits().string('response').string('/Game/test').write(8, 0).string(unique).string('Windows'))
             return candidate, accepted
         _, rejected = enter_uid('9_1337')
@@ -222,9 +216,9 @@ def main():
             restored_sdk.sendall(sdk_frame(1106, login_payload(user_id, token)))
             opcode, restored_travel = sdk_read(restored_sdk)
             assert opcode == 1117
-        udp = UdpClient(server.udp, network_version=1039291632, player_state_channel_open=True)
+        udp = UdpClient(server.udp, network_version=version, player_state_channel_open=True)
         udp.handshake()
-        assert udp.control(0, Bits().write(8, 1).write(32, 1039291632).string('').write(16, 0))[0][0] == 3
+        assert udp.control(0, Bits().write(8, 1).write(32, version).string('').write(16, 0))[0][0] == 3
         assert udp.control(5, Bits().string('response').string('/Game/test').write(8, 0).string(flat_string(restored_travel, 1)).string('Windows'))[0][0] == 1
         udp.control(4, Bits().write(32, 100000)); udp.control(9)
         assert udp.properties[5, 'PlayerState']['str_role_name'] == 'Durable-native-player'

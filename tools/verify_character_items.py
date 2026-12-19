@@ -9,8 +9,9 @@ from verify_nte_current_evidence import verify_native
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'docs/protocol-update/2026-11-20/character-item-evidence.json'
+CURRENT_EVIDENCE = ROOT / 'docs/protocol-update/2026-12-19/character-item-evidence.json'
 SYNC_EVIDENCE = ROOT / 'docs/protocol-update/2026-11-22/character-page-sync/evidence.json'
-FIELDS = json.loads(EVIDENCE.read_text(encoding='utf-8'))['struct_fields']
+FIELDS = json.loads(CURRENT_EVIDENCE.read_text(encoding='utf-8'))['struct_fields']
 _growth_spec = ROOT / 'docs/protocol-update/2026-11-22/character-cultivation/protocol.spec.json'
 _kinds = {'NameProperty': 'Name', 'IntProperty': 'Int32', 'Int64Property': 'Int64',
           'BoolProperty': 'Bool', 'StructProperty': 'Struct'}
@@ -71,6 +72,10 @@ def read_struct(bits, name):
             value = bits.name()
         elif kind == 'Class':
             value = bits.packed()
+        elif kind == 'SoftClass':
+            value = bits.string()
+        elif kind == 'String':
+            value = bits.string()
         elif kind in ('Float', 'Double'):
             size = 4 if kind == 'Float' else 8
             value = struct.unpack('<f' if size == 4 else '<d', bits.read(size * 8).to_bytes(size, 'little'))[0]
@@ -78,10 +83,11 @@ def read_struct(bits, name):
             value = bool(bits.read(1))
         elif kind == 'Byte':
             value = bits.read(8)
-        elif kind in ('Int32', 'UInt32'):
-            value = bits.read(32)
-            if kind == 'Int32' and value >= 1 << 31:
-                value -= 1 << 32
+        elif kind in ('Int32', 'UInt32', 'Int64'):
+            width = 64 if kind == 'Int64' else 32
+            value = bits.read(width)
+            if kind in ('Int32', 'Int64') and value >= 1 << (width - 1):
+                value -= 1 << width
         else:
             raise ValueError('Unconfirmed character field kind: ' + kind)
         values[field['name']] = value

@@ -89,7 +89,7 @@ internal static class NativeAuthenticationTests
                 && configuration.PlayerCharacter == MintServerConfiguration.DefaultPlayerCharacter && configuration.PatcherAddress == "127.0.0.1:45212"
                 && configuration.GameSdkAddress == "127.0.0.1:45211" && configuration.UdpAddress == "127.0.0.1:45210",
                 "Native login preset selects the current client without replacing configured listener ports");
-            Console.WriteLine("[RESULT] Native authentication 11 checks passed; synthetic credentials only.");
+            VerifyConcurrentPatcherRequests();            Console.WriteLine("[RESULT] Native authentication 11 checks passed; synthetic credentials only.");
         }
         finally
         {
@@ -99,6 +99,34 @@ internal static class NativeAuthenticationTests
         }
     }
 
+    private static void VerifyConcurrentPatcherRequests()
+    {
+        using var portProbe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        portProbe.Start();
+        var port = ((System.Net.IPEndPoint)portProbe.LocalEndpoint).Port;
+        portProbe.Stop();
+        var config = new MintServerConfiguration
+        {
+            ProtocolProfile = "current",
+            PatcherAddress = $"127.0.0.1:{port}",
+            AssetsPath = TestAssets.Directory
+        };
+        using var server = new PatcherServer(config);
+        server.Start();
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        var uri = $"http://127.0.0.1:{port}/config/OB/obaccount_list";
+        var requests = Enumerable.Range(0, 32).Select(async _ =>
+        {
+            using var response = await client.GetAsync(uri);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsByteArrayAsync();
+        }).ToArray();
+        Task.WhenAll(requests).GetAwaiter().GetResult();
+        var results = requests.Select(request => request.Result).ToArray();
+        if (results.Any(result => result.Length == 0 || !result.AsSpan().SequenceEqual(results[0])))
+            throw new InvalidDataException("Concurrent PatcherServer static requests returned inconsistent content.");
+        Console.WriteLine("[PASS] Patcher HTTP bounded concurrent workers serve parallel static requests and shut down cleanly");
+    }
     private static void Require(bool condition, string description)
     {
         if (!condition)

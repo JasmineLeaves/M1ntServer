@@ -1,5 +1,11 @@
 # 地图记录、迷雾与 LevelTransfer
 
+## 2026-12-13 自定义地图标记
+
+`MapRecordService` 从当前账号的 `map.custom_marks.v1` 按需读取标记。新增时接受当前地图 ID、完整路径或关卡短名，未传关卡名时使用当前地图。存档统一写入地图 ID。修改、删除和清空仅作用于当前地图，其他地图的旧记录保留。每张地图沿用服务端原有的 100 条限制。无存档、重复删除、未知 ID 或提交失败均不发送删除通知。
+
+`MapMarkSender` 在提交后逐条发送现有 `ClientDeleteMiniMapCustomMarkIcon`。`python tools/verify_map_interaction.py` 和 `--actual-resources` 模式均检查实际 UDP 请求、SQLite 内容与删除通知。服务端重连读取由 `--gacha` 覆盖。新增和修改回显、重登时客户端全量列表仍缺同构建记录格式。未把标记追加到未核实的 GameSDK 归档。
+
 2026-11-22。服务端已接入地图记录下发、传送点激活与地图点击请求，以及同一持久世界的 LevelTransfer 状态流程。命令行与合成客户端验证通过，真实客户端地图绘制、点击传送和加载表现仍待验收。
 
 ## 地图仍黑时先核对运行构建

@@ -70,28 +70,15 @@ def fixture(directory):
 
 
 def active_module_sha256():
-    return json.loads((ROOT / 'docs/protocol-update/2026-12-05/sdk-network-evidence.json').read_bytes())['module_sha256']
-
-
-def wire_profile():
-    return json.loads((ROOT / 'docs/protocol-update/2026-11-22/character-cultivation/protocol.spec.json').read_bytes())
+    return json.loads((ROOT / 'docs/protocol-update/2026-12-19/sdk-network-evidence.json').read_bytes())['module_sha256']
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_bytes())
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'Player_019_Mint'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {field['relative_handle']:(field['field'],field['current_kind'])
-                for field in row['fields'] if not field['reference_custom_index']})
-    display = json.loads((ROOT / 'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json').read_bytes())
-    for field in display['controlled_fields']:
-        if 'Player_019_Mint' in field['layout']:
-            wire.LAYOUTS['HTPlayerCharacter'][1][field['command']['relative_handle']] = ('is_controlled_character','PropertyBool')
+    _, _, indices = wire.load_current_profile('Player_019_Mint')
     server=Server()
     directory=server.directory/'reference-assets'
     fixture(directory)
     server.config.update(ProtocolProfile='current', PlayerCharacter='Player_019_Mint', DatabaseEnabled=True, DatabasePath=str(server.directory/'players.sqlite3'))
-    indices={row['name']:row['index'] for row in wire_profile()['rpc_bindings']}
     client=None
     checks=0
     def check(value,name):
@@ -117,7 +104,7 @@ def main():
         candidate.control(0,Bits().write(8,1).write(32,0).string('').write(16,0))
         candidate.control(5,Bits().string('response').string('/Game/test').write(8,0).string(flat_string(travel,1)).string('Windows'))
         candidate.control(4,Bits().write(32,100000));candidate.control(9)
-        candidate.rpc(3,69,Bits().packed(candidate.actors[4][0]));candidate.rpc(3,208)
+        candidate.rpc(3,indices['ServerAcknowledgePossession'],Bits().packed(candidate.actors[4][0]));candidate.rpc(3,indices['ServerRequestActorItems'])
         return candidate
     def rpc(name,extra=None):
         before=len(client.rpcs)
@@ -125,24 +112,26 @@ def main():
         return client.rpcs[before:]
     def owned_details(messages, notify_type):
         for channel,layout,index,bits in messages:
-            if channel!=3 or index!=133:continue
+            if channel!=3 or index!=indices['ClientInventoryNotifyMessage']:continue
             bits=Bits(bits.data,bits.length)
             assert bits.read(1)==1
             bits.packed()
             assert bits.read(1)==1
             if bits.read(7)!=notify_type:continue
             assert bits.read(1) == 1
-            result = {}
-            for _ in range(bits.read(16)):
-                item_id = bits.name()
-                slot, serial = bits.read(32), bits.read(32)
-                assert item_id not in result and slot != 0 and serial != 0
-                assert (bits.read(64), bits.read(32), bits.read(64), bits.read(64)) == (1, 0, 0, 0)
-                assert bits.read(16) == 1
-                result[item_id] = (slot, serial, read_struct(bits, 'CharacterItemNetInfo'))
-                assert [bits.read(16) for _ in range(5)] == [0] * 5
-                assert (bits.read(64), bits.read(64), bits.read(1), bits.read(32), bits.string()) == (0, 0, 0, 0, '')
+            payload = wire.decode_inventory_payload(bits)
             assert bits.read(1)==0 and bits.pos==bits.length
+            result = {}
+            for _ in range(payload.read(16)):
+                item_id = payload.name()
+                slot, serial = payload.read(32), payload.read(32)
+                assert item_id not in result and slot != 0 and serial != 0
+                assert (payload.read(64), payload.read(32), payload.read(64), payload.read(64)) == (1, 0, 0, 0)
+                assert payload.read(16) == 1
+                result[item_id] = (slot, serial, read_struct(payload, 'CharacterItemNetInfo'))
+                assert [payload.read(16) for _ in range(5)] == [0] * 5
+                assert (payload.read(64), payload.read(64), payload.read(1), payload.read(32), payload.string()) == (0, 0, 0, 0, '')
+            assert payload.pos==payload.length
             return result
         raise AssertionError(f'No character details with notification type {notify_type}')
 
@@ -165,10 +154,10 @@ def main():
         card=query("SELECT instance_id FROM inventory WHERE account_id=? AND template_id='ExpCard'",(account,))[0][0]
         materials=Bits().write(1,1).write(16,1).write(32,card&0xffffffff).write(32,(card>>32)|0x80000000).write(64,1)
         updated=details(rpc('ServerCharacterUpgrade',materials))
-        check(updated['CharacterLevel']==2 and updated['Exp']==700 and updated['SaveHPMax']==1100 and quantities()['gold']==800,
+        check(updated['CharacterLevel']==2 and updated['EXP']==700 and updated['SaveHPMax']==1100 and quantities()['gold']==800,
               'upgrade commits costs and refreshes level, experience and health in the existing item')
         before = len(client.rpcs)
-        client.rpc(3, 208)
+        client.rpc(3, indices['ServerRequestActorItems'])
         replay = client.rpcs[before:]
         registered, reloaded = owned_details(replay, 3), owned_details(replay, 43)
         check(registered == reloaded and reloaded['1019'] == (1, 1, updated) and reloaded['1090'] == initial['1090'],
@@ -178,9 +167,9 @@ def main():
         updated=details(rpc('ServerCharacterBreakthrough'))
         check(updated['BreakthroughLevel']==1 and 'material' not in quantities() and quantities()['gold']==750,'breakthrough consumes exact materials and synchronizes stage')
         updated=details(rpc('ServerCharacterUpgradeWithFullExps'))
-        check(updated['CharacterLevel']==3 and updated['Exp']==200 and quantities()['gold']==750,'previously paid experience advances after breakthrough without second charge')
+        check(updated['CharacterLevel']==3 and updated['EXP']==200 and quantities()['gold']==750,'previously paid experience advances after breakthrough without second charge')
         updated=details(rpc('ServerCharacterUpgrade',materials))
-        check(updated['CharacterLevel']==4 and updated['Exp']==500 and 'ExpCard' not in quantities(),'second upgrade drains card stack and preserves overflow')
+        check(updated['CharacterLevel']==4 and updated['EXP']==500 and 'ExpCard' not in quantities(),'second upgrade drains card stack and preserves overflow')
         skill=Bits().write(1,1).name('TEST-SKILL').write(1,1).write(32,3)
         updated=details(rpc('ServerUpgradeCharacterAbilityToLevel',skill))
         check(updated['SkillLevelData'][0]['SkillLevel']==3 and quantities()['gold']==250,'multi-step skill upgrade charges source-level rows')
@@ -196,7 +185,7 @@ def main():
         server.start();client=enter();check(character()['level']==4 and character()['skillLevels']['test-skill']==3,'cold restart restores base progression')
         restored_items = owned_details(client.rpcs, 3)
         restored = restored_items['1019'][2]
-        check(restored['CharacterLevel']==4 and restored['Exp']==500 and restored['BreakthroughLevel']==1
+        check(restored['CharacterLevel']==4 and restored['EXP']==500 and restored['BreakthroughLevel']==1
               and restored['SkillLevelData'][0]['SkillLevel']==5 and restored['AwakenEffectDataLists'][0]['Unlocked']
               and restored['BreakRewardGetLevels']==[1] and restored_items['1090']==initial['1090'],
               'cold initialization retains progression and the inactive owned identity')

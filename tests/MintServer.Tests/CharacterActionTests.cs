@@ -1,9 +1,11 @@
 using System.Net;
 using MintServer.Configuration;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
+using MintServer.GameServer.Server.Packet.Send;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
@@ -133,10 +135,24 @@ internal static class CharacterActionTests
             td.Bit(true); new CurrentPredictionKey(8, false).Write(td);
             Dispatch(session, MintServerRpc.ServerSetReplicatedTargetData, td.Buffer);
 
-            // ServerSetCurrentWeaponHoldState (85 on HTPlayerCharacter) & ServerCheckEquipWeapon (79)
-            var hold = new BitWriter(); hold.Bit(true); hold.Write(2, 2);
+            // ServerSetCurrentWeaponHoldState (86 on HTPlayerCharacter) & ServerCheckEquipWeapon (80)
+            var hold = new BitWriter(); hold.Bit(true); hold.Write(3, 2);
             DispatchPawn(session, MintServerRpc.ServerSetCurrentWeaponHoldState, hold.Buffer);
             Require(layout.Get<uint>("weapon_hold_state") == 2U);
+
+            var holdBack = new BitWriter(); holdBack.Bit(true); holdBack.Write(3, 4);
+            DispatchPawn(session, MintServerRpc.ServerSetCurrentWeaponHoldState, holdBack.Buffer);
+            Require(layout.Get<uint>("weapon_hold_state") == 4U);
+
+            var holdEncoded = new BitWriter();
+            ReplicationPackets.WriteProperty(holdEncoded, layout["weapon_hold_state"]);
+            Require(holdEncoded.Position == 3);
+            var holdDecoded = holdEncoded.Buffer.Reader();
+            Require(holdDecoded.Read(3) == 4U);
+
+            var holdInvalid = new BitWriter(); holdInvalid.Bit(true); holdInvalid.Write(3, 5);
+            DispatchPawn(session, MintServerRpc.ServerSetCurrentWeaponHoldState, holdInvalid.Buffer);
+            Require(layout.Get<uint>("weapon_hold_state") == 4U);
 
             var unequip = new BitWriter(); unequip.Bit(false); unequip.Bit(true); unequip.Bit(false);
             DispatchPawn(session, MintServerRpc.ServerCheckEquipWeapon, unequip.Buffer);
@@ -156,8 +172,26 @@ internal static class CharacterActionTests
             effEnd.Bit(false);
             DispatchPawn(session, MintServerRpc.ServerOnSkillEffectEnd, effEnd.Buffer);
 
-            // ServerAbilityFunction (185 on HTPlayerCharacter)
+            // ServerAbilityFunction (191 on 1.6.5 HTPlayerCharacter)
             DispatchPawn(session, MintServerRpc.ServerAbilityFunction, hybrid.Buffer);
+
+            // ServerActivateGameEffectsWithClassByActor (79): state enum accepts 65 (Swing) and 68 (InCableCar)
+            foreach (var stateValue in new[] { 65UL, 68UL })
+            {
+                var buff = new BitWriter();
+                buff.Bit(false); buff.Bit(false); buff.Bit(false);
+                buff.Bit(true); buff.Write(7, stateValue);
+                buff.Bit(false);
+                DispatchPawn(session, MintServerRpc.ServerActivateGameEffectsWithClassByActor, buff.Buffer);
+            }
+        });
+        Check("1.6.5 extended character states up to InCableCar (68) enter and break cleanly", () =>
+        {
+            using var session = Session(assets);
+            Dispatch(session, MintServerRpc.SendEnterStateRequestToServer, State(CharacterState.InCableCar, true, 1));
+            Require(session.World.Actions.IsInState(CharacterState.InCableCar));
+            Dispatch(session, MintServerRpc.SendBreakStateRequestToServer, State(CharacterState.InCableCar, false, 2));
+            Require(!session.World.Actions.IsInState(CharacterState.InCableCar));
         });
         Check("action metadata comes from tags and actual montage names", () =>
         {

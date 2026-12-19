@@ -1,45 +1,47 @@
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 
 namespace MintServer.GameServer.Game.MintServer.State;
 
 // All mutations operate on a detached, uncommitted player snapshot.
 internal static class BackpackStacks
 {
-    public static void Add(PlayerData data, InventoryCatalog catalog, string id, string container, long quantity)
+    public static long Add(PlayerData data, InventoryCatalog catalog, string id, string container, long quantity)
     {
         var rule = catalog.ValidateStack(id, container, quantity);
-        if (IncreaseExisting(data, id, quantity, rule.MaxAmount)) return;
+        if (IncreaseExisting(data, id, quantity, rule.MaxAmount) is { } existing) return existing;
 
         var occupied = data.Inventory.Count(item => item.Container == InventoryCatalog.Backpack
             && catalog.BelongsTo(item.TemplateId, rule.Container));
         if (occupied >= rule.Capacity)
             throw new InvalidDataException($"Inventory container {rule.Container} is full ({rule.Capacity}).");
-        Create(data, id, quantity);
+        return Create(data, id, quantity);
     }
 
-    public static void Credit(PlayerData data, string id, long quantity, long maximum)
+    public static long Credit(PlayerData data, string id, long quantity, long maximum)
     {
         if (quantity <= 0 || quantity > maximum) throw new InvalidDataException($"Invalid credit quantity for {id}.");
-        if (!IncreaseExisting(data, id, quantity, maximum)) Create(data, id, quantity);
+        return IncreaseExisting(data, id, quantity, maximum) ?? Create(data, id, quantity);
     }
 
-    private static bool IncreaseExisting(PlayerData data, string id, long quantity, long maximum)
+    private static long? IncreaseExisting(PlayerData data, string id, long quantity, long maximum)
     {
         var matches = Find(data, id).ToArray();
-        if (matches.Length == 0) return false;
+        if (matches.Length == 0) return null;
         var total = matches.Aggregate(quantity, (sum, item) => checked(sum + item.Quantity));
         if (total > maximum)
             throw new InvalidDataException($"Adding {id} would exceed its stack limit ({maximum}).");
         matches[0].Quantity = checked(matches[0].Quantity + quantity);
-        return true;
+        return matches[0].InstanceId;
     }
 
-    private static void Create(PlayerData data, string id, long quantity)
+    private static long Create(PlayerData data, string id, long quantity)
     {
         var instanceId = data.NextItemId;
         data.NextItemId = checked(instanceId + 1);
         data.Inventory.Add(new() { InstanceId = instanceId, TemplateId = id, Quantity = quantity });
+        return instanceId;
     }
 
     public static void Spend(PlayerData data, string id, long quantity)

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from generate_nte_profile import generate, generate_expanded, REPORT, NATIVE, LAYOUTS, EXPANDED
 import generate_nte_1514_profile
+import generate_nte_165_profile
 import nte_sdk_update
 
 
@@ -222,6 +223,37 @@ class SdkUpdateTests(unittest.TestCase):
             }), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'cache header'):
                 generate_nte_1514_profile.validate_runtime_mapping_standalone(mapping)
+
+    def test_165_checked_in_evidence_reproduces_generated_profile(self):
+        evidence_bytes = generate_nte_165_profile.EVIDENCE.read_bytes()
+        evidence = generate_nte_165_profile.load_saved_evidence(evidence_bytes)
+        self.assertEqual(evidence['network_version'], 665400085)
+        self.assertEqual(len(evidence['rpcs']), 119)
+        self.assertEqual(len(evidence['fields']), 197)
+        self.assertEqual(len(evidence['bounds']), 17)
+        self.assertEqual(evidence['missing_fields'], [])
+        self.assertEqual(evidence['missing_bounds'], [])
+        self.assertFalse(evidence['packet_verified'])
+        self.assertEqual(evidence['missing_evidence'], [])
+        generated = generate_nte_165_profile.generate(
+            evidence, hashlib.sha256(evidence_bytes).hexdigest())
+        self.assertEqual(generate_nte_165_profile.OUTPUT.read_text(encoding='utf-8'), generated)
+
+    def test_165_rejects_tampered_startup_gates_and_bounds(self):
+        generator = generate_nte_165_profile
+        evidence = generator.read_json(generator.EVIDENCE)
+        self.assertEqual(len(evidence['entry_observations']['struct_ops']), 8)
+        for changes in (
+            {'missing_evidence': ['synthetic']},
+            {'entry_verification': {}},
+            {'entry_verification': {**evidence['entry_verification'], 'inventory_payload_deserialize': {**evidence['entry_verification']['inventory_payload_deserialize'], 'sha256': '0' * 64}}},
+            {'packet_verified': True},
+            {'review_sha256': {'entry': 'unchecked'}},
+        ):
+            with self.assertRaisesRegex(ValueError, 'startup gates'):
+                generator.load_saved_evidence(json.dumps({**evidence, **changes}).encode())
+        with self.assertRaisesRegex(ValueError, 'field/bound'):
+            generator.load_saved_evidence(json.dumps({**evidence, 'bounds': evidence['bounds'][:-1]}).encode())
 
 
 if __name__ == '__main__':

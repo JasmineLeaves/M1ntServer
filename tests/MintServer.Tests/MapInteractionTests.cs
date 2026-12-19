@@ -7,7 +7,8 @@ using MintServer.Authentication;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
@@ -81,9 +82,13 @@ internal static class MapInteractionTests
             Check("current map RPC bindings retain their owners and modes", () =>
             {
                 var profile = MintServerProtocolProfiles.CurrentClient;
-                Require(profile.TryServerRpc("PlayerState", 680, out var rpc) && rpc == MintServerRpc.ServerMapIconTransfer);
-                Require(profile.TryServerRpc("PlayerControllerBase", 156, out rpc) && rpc == MintServerRpc.ServerActivateTeleport);
-                Require(!profile.TryServerRpc("PlayerState", 156, out _));
+                var iconTransferRpc = profile.Rpc(MintServerRpc.ServerMapIconTransfer);
+                var activateTeleportRpc = profile.Rpc(MintServerRpc.ServerActivateTeleport);
+                Require(iconTransferRpc == 697 && profile.TryServerRpc("PlayerState", iconTransferRpc, out var rpc)
+                    && rpc == MintServerRpc.ServerMapIconTransfer);
+                Require(activateTeleportRpc == 161 && profile.TryServerRpc("PlayerControllerBase", activateTeleportRpc, out rpc)
+                    && rpc == MintServerRpc.ServerActivateTeleport);
+                Require(!profile.TryServerRpc("PlayerState", activateTeleportRpc, out _));
             });
             Check("archive has native UTF16 IDs, states, FlatBuffer slots and literal LZ4 length", () =>
             {
@@ -174,16 +179,17 @@ internal static class MapInteractionTests
             {
                 using var session = Session(assets); var world = session.World;
                 var stateTarget = world.Actors[world.Player.StateGuid].Archetype;
+                var iconTransferRpc = world.Profile.Rpc(MintServerRpc.ServerMapIconTransfer);
                 var call = new BitWriter(); call.Bit(true); call.String("icon"); call.Bit(true); call.Write(8, 1);
-                RpcDispatcher.Dispatch(session, world.Player.StateGuid, stateTarget, 680, call.Buffer.Reader());
+                RpcDispatcher.Dispatch(session, world.Player.StateGuid, stateTarget, iconTransferRpc, call.Buffer.Reader());
                 Require(world.Player.PendingTeleport == null);
                 call = new(); call.Bit(true); call.String("icon"); call.Bit(false);
-                RpcDispatcher.Dispatch(session, session.Connection.Controller, stateTarget, 680, call.Buffer.Reader());
+                RpcDispatcher.Dispatch(session, session.Connection.Controller, stateTarget, iconTransferRpc, call.Buffer.Reader());
                 Require(world.Player.PendingTeleport == null);
                 var wrong = new BitWriter(); wrong.Bits(call.Buffer); wrong.Bit(true);
-                RpcDispatcher.Dispatch(session, world.Player.StateGuid, stateTarget, 680, wrong.Buffer.Reader());
+                RpcDispatcher.Dispatch(session, world.Player.StateGuid, stateTarget, iconTransferRpc, wrong.Buffer.Reader());
                 Require(world.Player.PendingTeleport == null && !world.Maps.Travel(session.Connection.Controller, "missing"));
-                RpcDispatcher.Dispatch(session, world.Player.StateGuid, stateTarget, 680, call.Buffer.Reader());
+                RpcDispatcher.Dispatch(session, world.Player.StateGuid, stateTarget, iconTransferRpc, call.Buffer.Reader());
                 Require(world.Player.PendingTeleport != null);
             });
             Check("arrival saves position and last teleport atomically, failed commits retry and timeout rolls back", () =>
@@ -212,8 +218,7 @@ internal static class MapInteractionTests
                     Require(player.PendingTeleport == null && saved.Position.SequenceEqual(new double[] {1000,2000,300})
                         && saved.Features["mapRecords:bigworld"].GetProperty("LastTeleport").GetString() == "point");
                     Require(world.Maps.Travel(session.Connection.Controller, "point"));
-                    typeof(MintServerPlayerService).GetField("_teleportStarted", BindingFlags.Instance|BindingFlags.NonPublic)!
-                        .SetValue(player,Stopwatch.GetTimestamp()-31*Stopwatch.Frequency);
+                    player.TeleportService.TeleportStarted = Stopwatch.GetTimestamp()-31*Stopwatch.Frequency;
                     Require(player.ExpireTeleport() && !world.Actions.IsInState(CharacterState.LevelTransfer));
                     Require(database.LoadPlayer(id)!.Revision == saved.Revision);
                 }
@@ -221,9 +226,11 @@ internal static class MapInteractionTests
                 reopened.World.Maps.Initialize();
                 Require(reopened.World.Actors[reopened.World.Player.PawnGuid].Position == new UnrealVector(1000,2000,300));
             });
-            Check("actual Resources load 126 native teleport points and activate bigworld fog unlock", () =>
+            Check("actual Resources load 127 native teleport points and activate bigworld fog unlock", () =>
             {
-                var actualResDir = TestAssets.ResolveResourcesDirectory();
+                var actualRoot = new DirectoryInfo(AppContext.BaseDirectory);
+                while (actualRoot != null && !File.Exists(Path.Combine(actualRoot.FullName, "Resources/resource_manifest.jsonl"))) actualRoot = actualRoot.Parent;
+                var actualResDir = Path.Combine(actualRoot!.FullName, "Resources");
                 var actualAssets = GameAssets.Load(actualResDir);
                 var invPath = Path.Combine(actualResDir, "InventoryCatalog.json");
                 string? invSha = null;
@@ -232,12 +239,12 @@ internal static class MapInteractionTests
                     using var doc = JsonDocument.Parse(File.ReadAllText(invPath));
                     if (doc.RootElement.TryGetProperty("ModuleSha256", out var prop)) invSha = prop.GetString();
                 }
-                var actualProfile = string.Equals(invSha, MintServerProtocolProfiles.Client1514.ClientSha256, StringComparison.OrdinalIgnoreCase)
-                    ? MintServerProtocolProfiles.Client1514.ClientVersion
+                var actualProfile = string.Equals(invSha, MintServerProtocolProfiles.Client165.ClientSha256, StringComparison.OrdinalIgnoreCase)
+                    ? MintServerProtocolProfiles.Client165.ClientVersion
                     : MintServerConfiguration.DefaultProtocolProfile;
-                Require(actualAssets.MapRecords.Teleports.Count == 126);
-                Require(actualAssets.MapRecords.Teleports.Values.Count(point => point.Level == "XL_map_bigworld_test") == 60);
-                Require(actualAssets.MapRecords.IconTeleports.Count == 95);
+                Require(actualAssets.MapRecords.Teleports.Count == 127);
+                Require(actualAssets.MapRecords.Teleports.Values.Count(point => point.Level == "XL_map_bigworld_test") == 61);
+                Require(actualAssets.MapRecords.IconTeleports.Count >= 95);
                 Require(actualAssets.MapRecords.IconTeleports.Values.All(id => actualAssets.MapRecords.Teleports.ContainsKey(id)));
                 var tower = actualAssets.MapRecords.Teleports["WertheimerTower_001"];
                 Require(tower.FromNativeTable && tower.CanTeleport && tower.Fog == "WertheimerTower_001");

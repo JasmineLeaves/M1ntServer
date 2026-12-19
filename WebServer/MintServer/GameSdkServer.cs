@@ -14,8 +14,8 @@ using MintServer.Util;
 namespace MintServer.WebServer.MintServer;
 
 public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthentication? authentication = null,
-    NativeSdkCredentials? sdkCredentials = null, MintServerDatabase? database = null, GameAdmission? admission = null,
-    GameSdkMapDelivery? mapDelivery = null) : IDisposable
+    NativeSdkCredentials? sdkCredentials = null, IAccountStore? database = null, GameAdmission? admission = null,
+    GameSdkMapDelivery? mapDelivery = null, IPlayerStore? playerStore = null) : IDisposable
 {
     private static readonly Logger Logger = new("MintServerSDK");
     private readonly CancellationTokenSource _stop = new();
@@ -102,7 +102,7 @@ public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthenti
                             var profile = MintServerProtocolProfiles.Select(config.ProtocolProfile, config.NativeLoginEnabled);
                             GameSdkPackets.ValidateLogin(payload, profile);
                             var accountId = ResolveAccountId(payload, remote.Address);
-                            var saved = accountId == 0 ? null : database?.LoadPlayer(accountId);
+                            var saved = accountId == 0 ? null : playerStore?.LoadPlayer(accountId);
                             var uid = admission?.Issue(accountId, remote.Address);
                             if (mapDelivery != null && uid != null)
                             {
@@ -111,7 +111,7 @@ public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthenti
                             }
                             await Write(GameSdkPackets.Travel(config, uid,
                                 uid == null ? null : checked((ulong)accountId), saved?.ActiveCharacter));
-                            if (profile == MintServerProtocolProfiles.Client1514)
+                            if (profile == MintServerProtocolProfiles.Client165)
                                 Logger.Info($"{profile.ClientVersion} GameSDK 登录已处理，已向客户端发送进入游戏通知。");
                             if (subscription != null) mapWriter = SendMaps(subscription);
                             break;

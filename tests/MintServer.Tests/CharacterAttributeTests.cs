@@ -1,10 +1,12 @@
+using MintServer.GameData.Models;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Inventory;
@@ -137,8 +139,13 @@ internal static class CharacterAttributeTests
 
     private static void VerifyInventory(NetworkGuid inventory, IReadOnlyList<CharacterInventoryItem> items)
     {
-        var reader = InventoryRpcPackets.InitialInventoryItems(inventory, items, MintServerProtocolProfiles.CurrentClient).Data.Reader();
-        Require(reader.Bit() && reader.Packed() == inventory.Value && reader.Bit() && reader.Read(7) == 3 && reader.Bit());
+        var outer = InventoryRpcPackets.InitialInventoryItems(inventory, items, MintServerProtocolProfiles.CurrentClient).Data.Reader();
+        Require(outer.Bit() && outer.Packed() == inventory.Value && outer.Bit() && outer.Read(7) == 3 && outer.Bit());
+        var payloadLength = checked((int)outer.Read(16));
+        var payloadBytes = new byte[payloadLength];
+        for (var i = 0; i < payloadLength; i++) payloadBytes[i] = checked((byte)outer.Read(8));
+        Require(!outer.Bit() && outer.Remaining == 0);
+        var reader = InventoryPayloadCodec.DecodeUncompressed(payloadBytes).Reader();
         Require(reader.Read(16) == (uint)items.Count);
         foreach (var item in items)
         {
@@ -152,16 +159,18 @@ internal static class CharacterAttributeTests
             Require(reader.F64() == 0); Near(reader.F32(), vitals.SatietyMax); Require(reader.Bit() == (vitals.HealthPercent <= 0));
             Require(reader.U32() == item.Experience);
             for (var i = 0; i < 6; i++) Require(reader.Read(16) == 0);
-            Require(reader.Packed() == 0 && reader.Read(8) == 15 && reader.Read(8) == 2 && reader.F32() == 1
-                && reader.Packed() == 0 && reader.F32() == 0);
+            // 1.6.5 FStolenAbilityNetInfo: two empty FSoftObjectPath (FString SaveNum=0 at EngineNetVer=28) + float TargetAtk
+            for (var i = 0; i < 2; i++) Require(reader.U32() == 0);
+            Require(reader.F32() == 0);
             Require(reader.Read(16) == 0 && reader.Read(16) == 0 && reader.Read(16) == 1);
             Require(reader.Name() == UnrealName.Custom(item.FashionId) && unchecked((int)reader.U32()) == item.DyeId);
-            Require(reader.Read(16) == 0 && reader.Read(16) == 0);
+            // DecorationEquipData, DecorationEmojiEquipData, BreakRewardGetLevels
+            Require(reader.Read(16) == 0 && reader.Read(16) == 0 && reader.Read(16) == 0);
             for (var i = 0; i < 4; i++) Require(reader.U32() == 0);
             for (var i = 0; i < 5; i++) Require(reader.Read(16) == 0);
             Require(reader.F64() == 0 && reader.Read(64) == 0 && !reader.Bit() && reader.U32() == 0 && reader.String() == "");
         }
-        Require(!reader.Bit() && reader.Remaining == 0);
+        Require(reader.Remaining == 0);
     }
 
     private static void Near(float actual, float expected) => Require(Math.Abs(actual - expected) <= Math.Max(0.001F, Math.Abs(expected) * 0.000001F));

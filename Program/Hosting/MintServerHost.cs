@@ -10,54 +10,8 @@ internal static class MintServerHost
 
     public static async Task<int> Run(string[] args, CancellationTokenSource shutdown)
     {
-        string? path = null;
-        string? characterOverride = null;
-        var checkProfile = false;
-        string? checkedProfileId = null;
-        var symphonic = false;
-        var nativeLogin = false;
-        var phoneLogin = false;
-        string? sdkEnrollmentUserId = null;
-        string? sdkEnrollmentIdentity = null;
-        string? mapOverride = null;
-        double[]? spawnOverride = null;
-        for (var i = 0; i < args.Length; i++)
-        {
-            if (args[i] is "--mintserver" or "--eboncore") continue;
-            if (args[i] == "--entry-test")
-                throw new ArgumentException("--entry-test has been removed; 1.5.14 is now the default protocol (start directly with --native-login).");
-            if ((args[i] is "--mintserver-config" or "--eboncore-config") && i + 1 < args.Length)
-            {
-                path = args[++i];
-                continue;
-            }
-            if (args[i] == "--player-character" && i + 1 < args.Length) { characterOverride = args[++i]; continue; }
-            if (args[i] == "--map" && i + 1 < args.Length) { mapOverride = args[++i]; continue; }
-            if (args[i] == "--spawn" && i + 3 < args.Length)
-            {
-                spawnOverride = new double[3];
-                for (var axis = 0; axis < 3; axis++)
-                {
-                    if (!double.TryParse(args[++i], System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture, out spawnOverride[axis]))
-                        throw new ArgumentException("--spawn requires x y z coordinates.");
-                }
-                continue;
-            }
-            if (args[i] == "--check-profile")
-            {
-                checkProfile = true;
-                if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
-                    checkedProfileId = args[++i];
-                continue;
-            }
-            if (args[i] == "--symphonic") { symphonic = true; continue; }
-            if (args[i] == "--native-login") { nativeLogin = true; continue; }
-            if (args[i] == "--phone-login") { nativeLogin = true; phoneLogin = true; continue; }
-            if (args[i] == "--enroll-native-account" && i + 1 < args.Length) { sdkEnrollmentUserId = args[++i]; continue; }
-            if (args[i] == "--enroll-sdk-identity" && i + 1 < args.Length) { sdkEnrollmentIdentity = args[++i]; continue; }
-            throw new ArgumentException($"Unknown or incomplete MintServer argument: {args[i]}");
-        }
+        var (path, characterOverride, checkProfile, checkedProfileId, symphonic, nativeLogin, phoneLogin,
+            sdkEnrollmentUserId, sdkEnrollmentIdentity, mapOverride, spawnOverride) = MintServerArguments.Parse(args);
         Logger.Info("MintServer starting...");
         if (nativeLogin && symphonic)
         {
@@ -82,8 +36,8 @@ internal static class MintServerHost
             foreach (var observed in requested.ObservedClasses("WeaponBase"))
                 Logger.Info($"Observed weapon class: {observed}");
             Logger.Info(requested.CanStart ? "Profile codecs are available; select an observed character and weapon for startup." : "Profile is incomplete; server was not started.");
-            if (requested == MintServerProtocolProfiles.Client1514)
-                Logger.Info("1.5.14 已设为默认协议，可直接使用 --native-login 启动（已实机验证进门，完整玩法逐包抓包仍待后续补充）。");
+            if (requested == MintServerProtocolProfiles.Client165)
+                Logger.Info("1.6.5 已设为默认协议，可直接使用 --native-login 启动（已核对 1.6.5 SDK 与代码证据，真实客户端实机验收待补）。");
             return requested.CanStart ? 0 : 2;
         }
         var logFile = ServerConsole.EnableFileLogging("Logs");

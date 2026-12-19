@@ -3,7 +3,8 @@ using System.Text.Json.Nodes;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
@@ -116,8 +117,19 @@ internal static class DumperAssetsTests
                 && assets.Diagnostics.Any(line => line.Contains("'Unverified' has no verified numeric SwitchID", StringComparison.Ordinal)),
                 "UI switch snapshot uses captured values from both tables and skips duplicates, None and unverified IDs");
             var stateRpcs = world.ActorObject(snapshot.State).Rpcs;
+            var switchRpc = world.Profile.Rpc(MintServerRpc.ClientSyncSwitches);
+            var unlockRpc = world.Profile.Rpc(MintServerRpc.ClientFunctionUnlock);
             PlayerInitializationSender.QueueActorItems(world, connection);
-            var expectedInit = new uint[] { 486, 265, 383, 382, 190, 300, 167 };
+            var expectedInit = new[]
+            {
+                world.Profile.Rpc(MintServerRpc.ClientPlayerProperties),
+                world.Profile.Rpc(MintServerRpc.ClientDataLayer),
+                world.Profile.Rpc(MintServerRpc.ClientSubmittedQuest),
+                world.Profile.Rpc(MintServerRpc.ClientQuestInfo),
+                switchRpc,
+                unlockRpc,
+                world.Profile.Rpc(MintServerRpc.ClientInitialRpcsFinished)
+            };
             var postInitAllowed = new HashSet<uint>
             {
                 world.Profile.Rpc(MintServerRpc.ClientInitAndReliableLotteryInfo),
@@ -128,14 +140,14 @@ internal static class DumperAssetsTests
             Require(stateRpcs.Take(expectedInit.Length).Select(rpc => rpc.Index).SequenceEqual(expectedInit)
                 && stateRpcs.Skip(expectedInit.Length).All(rpc => postInitAllowed.Contains(rpc.Index)),
                 "The owned PlayerState receives UI switches before the unlock notification and initialization completion");
-            var switches = stateRpcs.Single(rpc => rpc.Index == 190).Data.Reader();
+            var switches = stateRpcs.Single(rpc => rpc.Index == switchRpc).Data.Reader();
             Require(switches.Bit() && switches.Read(16) == 2
                 && switches.U32() == 5 && switches.U32() == 1 && switches.U32() == 54 && switches.U32() == 1
                 && switches.Remaining == 0, "The switch snapshot carries two Int32 fields per row and consumes the entire payload");
             world.Config.ShowAllGameUi = false;
             stateRpcs.Clear();
             PlayerInitializationSender.QueueActorItems(world, connection);
-            Require(stateRpcs.All(rpc => rpc.Index is not (190 or 300)), "Disabling ShowAllGameUi suppresses switches and native unlock notifications");
+            Require(stateRpcs.All(rpc => rpc.Index != switchRpc && rpc.Index != unlockRpc), "Disabling ShowAllGameUi suppresses switches and native unlock notifications");
             VerifyStreamingImport(root);
             VerifyLocalization(root);
             File.Delete(Path.Combine(root, "data", "menu.jsonl"));
@@ -273,8 +285,8 @@ internal static class DumperAssetsTests
         var inspectConfig = new MintServerConfiguration();
         var invPath = Path.Combine(directory, "InventoryCatalog.json");
         var invSha = File.Exists(invPath) ? JsonNode.Parse(File.ReadAllText(invPath))?["ModuleSha256"]?.GetValue<string>() : null;
-        if (string.Equals(invSha, MintServerProtocolProfiles.Client1514.ClientSha256, StringComparison.OrdinalIgnoreCase))
-            inspectConfig.ProtocolProfile = MintServerProtocolProfiles.Client1514.ClientVersion;
+        if (string.Equals(invSha, MintServerProtocolProfiles.Client165.ClientSha256, StringComparison.OrdinalIgnoreCase))
+            inspectConfig.ProtocolProfile = MintServerProtocolProfiles.Client165.ClientVersion;
         using var world = new MintServerWorld(assets, inspectConfig, packetProjection: new PlayerPacketProjection());
         var connection = new MintServerConnection(
             new(1, 2, new(IPAddress.Loopback, 12345)), 100, 200, _ => { });
@@ -286,11 +298,12 @@ internal static class DumperAssetsTests
         Require(publicCount == 27 && !assets.Characters["Player_056_bat"].IsPublic
             && !assets.Characters["Player_091_radio"].IsPublic && !assets.Characters["Player_1999_npc"].IsPublic,
             "Actual dump exposes 27 public playable characters and marks internal/NPC rows non-public");
+        var expectedRoster = assets.StartingRoster(MintServerConfiguration.DefaultPlayerCharacter, true);
         var items = world.Player.GetActorItemsSnapshot();
-        Require(items.Items.Count == publicCount && items.Details.Count == publicCount,
-            "Default actual session projects all 27 public characters");
+        Require(items.Items.Count == expectedRoster.Count && items.Details.Count == expectedRoster.Count,
+            $"Default actual session projects all {expectedRoster.Count} starting characters");
         using var native = new CharacterPageTests.NativeSchema();
-        var details = native.Decode(world.ActorObject(connection.Controller).Rpcs.Single(rpc => rpc.Index == 133).Data, items.Inventory.Value);
+        var details = native.Decode(world.ActorObject(connection.Controller).Rpcs.Single(rpc => rpc.Index == world.Profile.Rpc(MintServerRpc.ClientInventoryNotifyMessage)).Data, items.Inventory.Value);
         foreach (var item in items.Details)
         {
             CharacterPageTests.Verify(details.Single(record => record["ItemID"]!.GetValue<string>() == item.ItemId), item);
@@ -305,8 +318,16 @@ internal static class DumperAssetsTests
             "Actual character page uses the captured skill catalog, including separately captured evade identities");
         var state = world.ActorObject(items.State);
         var rpcs = state.Rpcs;
-        IEnumerable<uint> expectedRpcs = new uint[] { 486, 265, 383, 382, 190 }
-            .Concat(Enumerable.Repeat(300U, assets.FunctionActivationIds.Count)).Append(167U);
+        IEnumerable<uint> expectedRpcs = new uint[]
+            {
+                world.Profile.Rpc(MintServerRpc.ClientPlayerProperties),
+                world.Profile.Rpc(MintServerRpc.ClientDataLayer),
+                world.Profile.Rpc(MintServerRpc.ClientSubmittedQuest),
+                world.Profile.Rpc(MintServerRpc.ClientQuestInfo),
+                world.Profile.Rpc(MintServerRpc.ClientSyncSwitches)
+            }
+            .Concat(Enumerable.Repeat(world.Profile.Rpc(MintServerRpc.ClientFunctionUnlock), assets.FunctionActivationIds.Count))
+            .Append(world.Profile.Rpc(MintServerRpc.ClientInitialRpcsFinished));
         if (world.Profile.TryRpc(MintServerRpc.ClientUpdateChatChannelId, out var chRpc)
             && world.Profile.TryRpc(MintServerRpc.ClientUpdateSaveChatEmojis, out var emojiRpc))
         {
@@ -314,7 +335,7 @@ internal static class DumperAssetsTests
         }
         Require(rpcs.Select(rpc => rpc.Index).SequenceEqual(expectedRpcs),
             "Actual PlayerState initialization places the switch snapshot before Friend unlock events");
-        var switchReader = rpcs.Single(rpc => rpc.Index == 190).Data.Reader();
+        var switchReader = rpcs.Single(rpc => rpc.Index == world.Profile.Rpc(MintServerRpc.ClientSyncSwitches)).Data.Reader();
         Require(switchReader.Bit() && switchReader.Read(16) == (ulong)assets.UiSwitchIds.Count,
             "Actual switch snapshot declares the captured entry count");
         var switches = Enumerable.Range(0, assets.UiSwitchIds.Count)

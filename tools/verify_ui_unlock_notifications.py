@@ -12,12 +12,7 @@ from verify_symphonic import login_payload
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'Player_019_Mint'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-                if not field['reference_custom_index']})
+    _, _, rpc = wire.load_current_profile('Player_019_Mint')
 
     server = Server()
     database_path = server.directory / 'players.sqlite3'
@@ -57,26 +52,30 @@ def main():
 
     def initialize(client, expected_events):
         before = len(client.rpcs)
-        client.rpc(3, 208)
+        client.rpc(3, rpc['ServerRequestActorItems'])
         state = [(index, body) for channel, name, index, body in client.rpcs[before:]
                  if channel == 5 and name == 'PlayerState']
-        finish = max(i for i, (index, _) in enumerate(state) if index == 167)
-        assert {index for index, _ in state[finish + 1:]}.issubset({313, 450, 162, 463, 465})
+        finish = max(i for i, (index, _) in enumerate(state) if index == rpc['ClientInitialRpcsFinished'])
+        post_init_allowed = {
+            rpc['ClientInitAndReliableLotteryInfo'], rpc['ClientSyncMonopolyLotteryGiftDatas'],
+            rpc['Client_Friend_RPC'], rpc['ClientUpdateChatChannelId'], rpc['ClientUpdateSaveChatEmojis']
+        }
+        assert {index for index, _ in state[finish + 1:]}.issubset(post_init_allowed)
         state = state[:finish + 1]
         received = []
         for index, event in state:
-            if index == 300:
+            if index == rpc['ClientFunctionUnlock']:
                 assert event.read(1) == 1
                 received.append(event.name())
                 assert event.pos == event.length
         assert received == expected_events, received
         if dump.is_file():
-            switches = next(data for index, data in state if index == 190)
+            switches = next(data for index, data in state if index == rpc['ClientSyncSwitches'])
             assert switches.read(1) == 1
             ids = {switches.read(32): switches.read(32) for _ in range(switches.read(16))}
             assert ids.get(33) == 1 and switches.pos == switches.length
 
-        properties = next(data for index, data in state if index == 486)
+        properties = next(data for index, data in state if index == rpc['ClientPlayerProperties'])
         assert properties.read(1) == 1 and properties.read(16) == 1 and properties.read(2) == 0
         assert properties.read(32) == 0 and properties.packed() == client.actors[5][0]
         for _ in range(properties.read(32)):

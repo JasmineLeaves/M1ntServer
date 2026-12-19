@@ -46,20 +46,26 @@ public static class PlayerInitializationSender
             showAllGameUi ? notifications ?? world.Assets.FunctionActivationIds : [],
             showAllGameUi ? world.Assets.UiSwitchIds : []));
         if (!world.Profile.UsesReferenceLayouts) PlayerCustomizationSender.RestoreProfile(world);
-        world.Gacha.QueueInitialState(snapshot.State);
-        Recv.Player.SocialRpcHandler.QueueInitialState(world, snapshot.State);
+        // Do not emit Gacha/Social post-init RPCs (323, 465, 478, 480) during entry:
+        // earlier builds sent duplicate bHasParam bits so ReceivePropertiesForRPC skipped all four
+        // (135400 on 1.5.14, 151411 on 1.6.5). Once fixed to single bHasParam bits in 152516,
+        // 1.6.5 stalled at 100% without sending RPC 495/604/196, and MonopolyMapData also has
+        // ByteProperty vs EnumProperty mismatches and three omitted fields in 1.6.5 types.jsonl.
     }
 
-    internal static void QueueNewCharacters(MintServerWorld world, MintServerConnection connection, int previousCount)
+    internal static void QueueNewCharacters(MintServerWorld world, MintServerConnection connection,
+        IReadOnlyList<string> characterKeys)
     {
+        if (characterKeys.Count == 0) return;
+        var ids = characterKeys.Select(key => world.Assets.Characters[key].CharacterId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var snapshot = world.Player.GetActorItemsSnapshot();
-        var added = snapshot.Details.Skip(previousCount).ToArray();
+        var added = snapshot.Details.Where(item => ids.Contains(item.ItemId)).ToArray();
         if (added.Length == 0 || !snapshot.Inventory.Valid) return;
         world.ActorObject(connection.Controller).Rpcs.Add(
             InventoryRpcPackets.InitialInventoryItems(snapshot.Inventory, added, world.Profile));
         QueueFormations(world);
     }
-
     public static void QueueFormations(MintServerWorld world, int? previousIndex = null)
     {
         if (world.Profile.UsesReferenceLayouts) return;

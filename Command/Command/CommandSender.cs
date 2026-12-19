@@ -29,7 +29,7 @@ public sealed class PlayerCommandSender : ICommandSender
 
     public PlayerCommandSender(long uid, Action<string> reply, IEnumerable<string>? permissions = null)
     {
-        if (uid is < 1 or > MintServerDatabase.MaximumAccountId) throw new ArgumentOutOfRangeException(nameof(uid));
+        if (uid is < 1 or > AccountIdLimits.Maximum) throw new ArgumentOutOfRangeException(nameof(uid));
         Uid = uid;
         _reply = reply;
         _permissions = new(permissions ?? [], StringComparer.Ordinal);

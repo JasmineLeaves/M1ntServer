@@ -4,7 +4,8 @@ using MintServer.Authentication;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
@@ -162,7 +163,12 @@ internal static class CharacterSwitchTests
         void CheckResponse(string next, string old, UnrealVector expectedLocation, UnrealRotation? expectedRotation = null)
         {
             var response = world.ActorObject(controller).Rpcs.TakeLast(3).ToArray();
-            Require(response.Select(row => row.Index).SequenceEqual(new uint[] { 42, 13, 119 }),
+            Require(response.Select(row => row.Index).SequenceEqual(new[]
+                {
+                    world.Profile.Rpc(MintServerRpc.ClientRestart),
+                    world.Profile.Rpc(MintServerRpc.ClientSetLocation),
+                    world.Profile.Rpc(MintServerRpc.ClientChangeCharacter)
+                }),
                 "Controller queues restart, position correction and character change in order");
             var restart = response[0].Data.Reader();
             Require(restart.Bit() && restart.Packed() == player.PawnGuid.Value && restart.Remaining == 0,

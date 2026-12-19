@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.NteProtocol.Wire;
 
@@ -67,20 +68,20 @@ public sealed partial class MintServerPlayerService
         var character = OwnedCharacter(id);
         var catalog = world.Assets.Appearance;
         if (dye < -1) throw new InvalidDataException("Invalid dye ID.");
-        var resolved = catalog.EquipId(character.CharacterId, fashion);
+        var resolved = PlayerAppearanceState.EquipId(catalog, character.CharacterId, fashion);
         CustomizationStore.Update(data =>
         {
             var row = data.Characters.Single(c => c.Key == character.Key);
-            var previous = catalog.Selection(character.CharacterId, row);
+            var previous = PlayerAppearanceState.Selection(catalog, character.CharacterId, row);
             row.FashionDyes[previous.FashionId] = previous.DyeId;
             row.FashionId = resolved;
-            row.DyeId = dye ?? catalog.DyeFor(character.CharacterId, resolved, row);
+            row.DyeId = dye ?? PlayerAppearanceState.DyeFor(catalog, character.CharacterId, resolved, row);
             row.FashionDyes[resolved] = row.DyeId;
         });
         if (_spawnedCharacters.TryGetValue(character.Key, out var actor))
         {
             var saved = CustomizationStore.Current.Characters.Single(c => c.Key == character.Key);
-            var appearance = catalog.ActorSelection(character.CharacterId, saved);
+            var appearance = PlayerAppearanceState.ActorSelection(catalog, character.CharacterId, saved);
             var layout = world.ActorObject(actor.Pawn).Layout;
             layout.Set("fashion_id", UnrealName.Custom(appearance.FashionId));
             layout.Set("dye_id", appearance.DyeId);

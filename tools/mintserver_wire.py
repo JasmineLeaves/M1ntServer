@@ -6,9 +6,50 @@ import json
 import math
 import socket
 import struct
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_EVIDENCE = ROOT / 'docs/protocol-update/2026-12-19/sdk-network-evidence.json'
+CURRENT_CHARACTER_SCHEMA = ROOT / 'docs/protocol-update/2026-12-19/character-item-evidence.json'
+
+
+def load_current_profile(variant='Player_019_Mint', evidence_path=CURRENT_EVIDENCE):
+    """Load the 1.6.5 SDK evidence into LAYOUTS and return (release, network_version, rpc_map)."""
+    evidence = json.loads(Path(evidence_path).read_bytes())
+    maxima = {key: limit for key, limit, _ in evidence['bounds']}
+    suffix = f'.{variant}_C' if variant else None
+    all_keys = {row[0] for row in evidence['fields']} | set(maxima)
+    for key in all_keys:
+        name, _, class_path = key.partition('@')
+        if class_path:
+            if name == 'HTPlayerCharacter' and suffix and not class_path.endswith(suffix):
+                continue
+            if name == 'WeaponBase' and not class_path.endswith('.Weapon_Player_Mint_2_C'):
+                continue
+        fields = {handle: (field, kind) for layout, field, handle, kind, index, *_ in evidence['fields']
+                  if layout == key and not index}
+        LAYOUTS[name] = (0 if name == 'GameplayAbilitySpec' else maxima[key], fields)
+    rpcs = {name: index for name, _, index, *_ in evidence['rpcs']}
+    return evidence['release'], evidence['network_version'], rpcs
+
+
+def decode_inventory_payload(bits):
+    """Unwrap 1.6.5 ClientInventoryNotifyMessage TArray<uint8> ItemPayload (v3 + MemCrc32)."""
+    length = bits.read(16)
+    raw = bytes(bits.read(8) for _ in range(length))
+    if len(raw) < 10 or len(raw) > 65534:
+        raise ValueError(f'Invalid 1.6.5 ItemPayload length: {len(raw)}')
+    version, compressed, bit_count, expected_crc = struct.unpack_from('<BBiI', raw, 0)
+    if version != 3 or compressed != 0:
+        raise ValueError(f'Unsupported 1.6.5 ItemPayload header: version={version}, compressed={compressed}')
+    body = raw[10:]
+    if len(body) != (bit_count + 7) // 8:
+        raise ValueError(f'ItemPayload body length {len(body)} disagrees with bit_count {bit_count}')
+    actual_crc = zlib.crc32(body, bit_count & 0xFFFFFFFF) & 0xFFFFFFFF
+    if actual_crc != expected_crc:
+        raise ValueError(f'ItemPayload CRC mismatch: expected {expected_crc:#x}, got {actual_crc:#x}')
+    return Bits(body, bit_count)
 
 
 class Bits:
@@ -404,7 +445,7 @@ class UdpClient:
                 # Saved commands for the four supported pawns use this native bool handle.
                 field, kind = 'is_controlled_character', 'PropertyBool'
             elif handle == 57 and name == 'HTPlayerCharacter' and handle not in LAYOUTS[name][1]:
-                # 1.5.14 HTAbilityCharacter.WeaponHoldState (2-bit EWeaponHoldStateType).
+                # 1.6.5 HTAbilityCharacter.WeaponHoldState (3-bit EWeaponHoldStateType, HoldWeapon_Max = 5).
                 field, kind = 'weapon_hold_state', 'PropertyWeaponHoldState'
             elif handle == 15 and name == 'AbilitySystemComponent' and handle not in LAYOUTS[name][1]:
                 # 1.5.14 AbilitySystemComponent.SpawnedAttributes (TArray<UAttributeSet*>).
@@ -415,7 +456,7 @@ class UdpClient:
 
     def read_property(self, reader, kind):
         if kind == 'PropertyNetRole': return reader.read(3)
-        if kind == 'PropertyWeaponHoldState': return reader.read(2)
+        if kind == 'PropertyWeaponHoldState': return reader.read(3)
         if kind == 'PropertyBool': return bool(reader.read(1))
         if kind in ('PropertyU32', 'GameplayAbilityHandle'): return reader.read(32)
         if kind == 'PropertyI32':

@@ -33,9 +33,9 @@ def project(resources):
     resources = resources.resolve()
     catalog = json.loads((resources / 'WorldEntities.json').read_bytes())
     state = json.loads((resources / 'resource_state.json').read_bytes())
-    build = catalog['BuildSha256']
-    if (catalog['Format'] != 'MintServerWorldEntities-v1' or not build
-            or state['build_sha256'] != build or state['success'] is not True):
+    observed_build = state.get('build_sha256')
+    if (catalog['Format'] != 'MintServerWorldEntities-v1' or not catalog.get('BuildSha256')
+            or not observed_build or state['success'] is not True):
         raise ValueError('World catalog and completed resource import must match')
     maps = {row['Package'] for row in catalog['Maps']}
     with (resources / 'resource_manifest.jsonl').open(encoding='utf-8') as stream:
@@ -45,7 +45,7 @@ def project(resources):
     existing = {(row['Map'], row['Cell'], row['Name']) for row in entities}
     observed = []
     for path, entry in sorted(index.items()):
-        if (entry['kind'] != 'RuntimeActor' or entry['build_sha256'] != build
+        if (entry['kind'] != 'RuntimeActor' or entry['build_sha256'] != observed_build
                 or entry['class'] not in ('HTPlayerStart', 'HTAISpawnManager')):
             continue
         package, _, rest = path.partition('.')
@@ -58,7 +58,7 @@ def project(resources):
         actor, props = values_of(resources, entry)
         ref = (props.get('RootComponent') or {}).get('object')
         root = index.get(ref)
-        if (not root or root['kind'] != 'RuntimeComponent' or root['build_sha256'] != build
+        if (not root or root['kind'] != 'RuntimeComponent' or root['build_sha256'] != observed_build
                 or root['source_capture'] != entry['source_capture']):
             raise ValueError(f'Missing matching root component for {path}')
         component, transform = values_of(resources, root)
@@ -76,6 +76,7 @@ def project(resources):
         observed.append(item)
     if not observed:
         raise ValueError('No new placed actors observed, preserving existing catalog')
+    catalog['ObservedBuildSha256'] = observed_build
     catalog['Entities'] = entities + observed
     return catalog
 

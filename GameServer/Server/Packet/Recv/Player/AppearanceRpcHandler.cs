@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
@@ -14,13 +15,11 @@ public static class AppearanceRpcHandler
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target, BitReader reader)
     {
         var world = session.World;
-        if (!world.Player.PossessionAcknowledged || !world.Player.StateGuid.Valid || actor != world.Player.StateGuid
-            || target != world.Actors[world.Player.StateGuid].Archetype)
-            return;
+        if (!RpcGuard.OwnsPlayerState(session, actor, target)) return;
 
         try
         {
-            var msgType = (AppearanceMsgCToS)reader.Read(3);
+            var msgType = (AppearanceMsgCToS)reader.Read(MintServerProtocolProfiles.AppearanceMsgCToSBits);
             var args = SocialAndGachaWire.ReadWrapperArray(reader);
             if (reader.Remaining != 0) throw new InvalidDataException("Trailing data in ServerAppearanceRpc.");
             Logger.Debug($"ServerAppearanceRpc: msgType={msgType} ({(int)msgType}), params={args.Count} [{string.Join(",", args.Select(a => a.Type))}].");

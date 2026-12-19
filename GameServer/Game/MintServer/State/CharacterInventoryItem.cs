@@ -1,8 +1,7 @@
+using MintServer.GameData.Models;
 using MintServer.NteProtocol.Wire;
 
 namespace MintServer.GameServer.Game.MintServer.State;
-
-public sealed record CharacterFashionDye(string FashionId, int DyeId);
 
 public sealed record CharacterInventoryItem(
     string ItemId,

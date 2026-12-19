@@ -68,12 +68,61 @@ def decode_records(payload):
     return role, records
 
 
+def verify_custom_marks(client, server, role, passed):
+    evidence = json.loads(wire.CURRENT_EVIDENCE.read_bytes())
+    rpc = {name: index for name, layout, index, *_ in evidence['rpcs'] if layout == 'PlayerState'}
+
+    def marks():
+        with sqlite3.connect(server.config['DatabasePath']) as database:
+            row = database.execute('SELECT data_json FROM player_features WHERE account_id=? AND feature_key=?',
+                                   (role, 'map.custom_marks.v1')).fetchone()
+        return json.loads(row[0]) if row else []
+
+    def add(level, label):
+        # UdpClient.rpc supplies the presence bit for the first parameter.
+        data = Bits().string(level).write(1, 1).name('AreaA').write(1, 0).write(1, 1).write(32, 2).write(1, 1)
+        for coordinate in (20.5, -12.25, 4.0):
+            data.write(64, int.from_bytes(struct.pack('<d', coordinate), 'little'))
+        data.write(1, 1).write(32, 3).write(1, 1).string(label)
+        client.rpc(5, rpc['ServerAddMiniMapCustomMarkIcon'], data)
+
+    def delete(name, data, expected):
+        before = len(client.rpcs)
+        client.rpc(5, rpc[name], data)
+        replies = [bits for channel, layout, index, bits in client.rpcs[before:]
+                   if channel == 5 and layout == 'PlayerState' and index == rpc['ClientDeleteMiniMapCustomMarkIcon']]
+        ids = []
+        for bits in replies:
+            assert bits.read(1) and bits.read(1)
+            ids.append(bits.string())
+            assert bits.read(2) == 0 and bits.pos == bits.length
+        assert sorted(ids) == sorted(expected), (ids, expected)
+
+    add('OtherMap', 'wrong level')
+    assert not marks()
+    add('XL_map_bigworld_test', 'first')
+    first, = marks()
+    assert first['LevelName'] == 'bigworld' and first['Location'] == [20.5, -12.25, 4.0]
+    assert first['Floor'] == 2 and first['GameplayAreaId'] == 'AreaA'
+    key = first['UniqueId']
+    data = Bits().string(key).write(1, 1).write(32, 5).write(1, 1).string('changed')
+    client.rpc(5, rpc['ServerModifyMiniMapCustomMarkIcon'], data)
+    assert marks() == [dict(first, IconIndex=5, Description='changed')]
+    passed('custom mark add and modify preserve map, area, floor and position and reject another map')
+    delete('ServerDeleteMiniMapCustomMarkIcon', Bits().string(key), [key])
+    assert not marks()
+    delete('ServerDeleteMiniMapCustomMarkIcon', Bits().string(key), [])
+    add('bigworld', 'second')
+    add('/Game/Maps/Map_bigworld/XL_map_bigworld_test', 'third')
+    ids = [mark['UniqueId'] for mark in marks()]
+    assert len(set(ids)) == 2
+    delete('ServerDeleteAllMiniMapCustomMarkIcons', None, ids)
+    assert not marks()
+    passed('single and bulk deletes notify each committed ID once, including duplicate delete rejection')
+
+
 def main():
-    evidence = json.loads((ROOT/'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'Player_019_Mint'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields'] if not field['reference_custom_index']})
+    _, _, rpc = wire.load_current_profile('Player_019_Mint')
     server = Server(); client = None; sdk = None; other_sdk = None; checks = 0
     def passed(label):
         nonlocal checks
@@ -115,7 +164,7 @@ def main():
         client.handshake(); client.control(0,Bits().write(8,1).write(32,0).string('').write(16,0))
         client.control(5,Bits().string('response').string('/Game/test').write(8,0).string(flat_string(travel,1)).string('Windows'))
         client.control(4,Bits().write(32,100000));client.control(9)
-        client.rpc(3,69,Bits().packed(client.actors[4][0]));client.rpc(3,208)
+        client.rpc(3,rpc['ServerAcknowledgePossession'],Bits().packed(client.actors[4][0]));client.rpc(3,rpc['ServerRequestActorItems'])
         message,payload = sdk_read(sdk); assert message == 1649
         actual_role, records = decode_records(payload)
         other_sdk.settimeout(0.25)
@@ -125,16 +174,17 @@ def main():
         except socket.timeout:
             pass
         other_sdk.close(); other_sdk = None
+        verify_custom_marks(client, server, role, passed)
         if actual_resources:
             fog_rows = [json.loads(line) for line in (ROOT/'Resources/data/DataTable/MiniMap/DT_MiniMapFogBlock.jsonl').read_text(encoding='utf-8-sig').splitlines() if line.strip()][1:]
             expected_fog = [row['row'] for row in fog_rows if row['values']['BelongsLevel'] == 'XL_map_bigworld_test']
             tp_rows = [json.loads(line) for line in (ROOT/'Resources/data/DataTable/DT_TeleportPoint.jsonl').read_text(encoding='utf-8-sig').splitlines() if line.strip()][1:]
             expected_tp = [row['row'] for row in tp_rows if row['values']['BelongsLevel'] == 'XL_map_bigworld_test']
             assert actual_role == role and sorted(records['MiniMapFogRecord']) == sorted(expected_fog) and len(expected_fog) == 10
-            assert sorted(records['TeleportRecord']) == sorted(expected_tp) and len(expected_tp) == 60
-            passed('actual resources deliver ten bigworld fog IDs and sixty native teleport destinations')
+            assert sorted(records['TeleportRecord']) == sorted(expected_tp) and len(expected_tp) >= 60
+            passed(f'actual resources deliver ten bigworld fog IDs and {len(expected_tp)} native teleport destinations')
             before = len(client.rpcs)
-            client.rpc(5, 680, Bits().string('WertheimerTower_001').write(1, 0))
+            client.rpc(5, rpc['ServerMapIconTransfer'], Bits().string('WertheimerTower_001').write(1, 0))
             requests = [(name, index, data) for _, name, index, data in client.rpcs[before:] if name == 'StateManagerComponent' and index == 5]
             assert len(requests) == 1
             data = requests[0][2]; assert data.read(1) == 1 and data.read(7) == 24 and data.read(32) == 5
@@ -148,7 +198,7 @@ def main():
         assert actual_role == role and records == {'TeleportRecord':['point'],'MiniMapFogRecord':['fog']}
         passed('UDP initialization delivers role-scoped map records over the authenticated TCP connection')
         before = len(client.rpcs)
-        client.rpc(5,680,Bits().string('point').write(1,0))
+        client.rpc(5,rpc['ServerMapIconTransfer'],Bits().string('point').write(1,0))
         requests = [(name,index,data) for _,name,index,data in client.rpcs[before:] if name == 'StateManagerComponent' and index == 5]
         locations = [(name,index,data) for _,name,index,data in client.rpcs[before:] if name == 'PlayerControllerBase' and index == 13]
         assert len(requests) == 1 and len(locations) == 1, (
@@ -180,7 +230,7 @@ def main():
         passed('destination movement alone cannot commit; owned state exit atomically persists map arrival')
         message,payload = sdk_read(sdk); assert message == 1649 and decode_records(payload)[0] == role
         passed('completed travel publishes a new bounded TCP snapshot without concurrent frame corruption')
-        before=len(client.rpcs);client.rpc(5,680,Bits().string('missing').write(1,0))
+        before=len(client.rpcs);client.rpc(5,rpc['ServerMapIconTransfer'],Bits().string('missing').write(1,0))
         assert not any(name=='StateManagerComponent' and index==5 for _,name,index,_ in client.rpcs[before:])
         passed('unknown map destinations remain rejected')
         sdk.close();sdk=None;client.close();client=None

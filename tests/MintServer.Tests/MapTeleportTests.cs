@@ -8,7 +8,8 @@ using System.Text.Json;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.Packet.Send.Player;
@@ -46,27 +47,35 @@ internal static class MapTeleportTests
             });
             Check("ClientSetLocation matches independent IEEE754 wire bytes and observed RPC index", () =>
             {
-                var packet = TeleportPackets.SetLocation(MintServerProtocolProfiles.CurrentClient, new(1, -2, 3));
-                Require(packet.Index == 13 && packet.Data.Length == 194
+                var profile = MintServerProtocolProfiles.CurrentClient;
+                var packet = TeleportPackets.SetLocation(profile, new(1, -2, 3));
+                Require(packet.Index == profile.Rpc(MintServerRpc.ClientSetLocation) && packet.Data.Length == 194
                     && Convert.ToHexString(packet.Data.Data) == "010000000000E07F0000000000000080010000000000108000");
-                Require(MintServerProtocolProfiles.CurrentClient.TryServerRpc("PlayerControllerBase", 177, out var rpc)
+                var travelRpc = profile.Rpc(MintServerRpc.ServerTravelToTeleport);
+                Require(travelRpc == 182
+                    && profile.TryServerRpc("PlayerControllerBase", travelRpc, out var rpc)
                     && rpc == MintServerRpc.ServerTravelToTeleport);
-                Require(!MintServerProtocolProfiles.CurrentClient.TryServerRpc("PlayerState", 177, out _));
+                Require(!profile.TryServerRpc("PlayerState", travelRpc, out _));
             });
             Check("native map unlock uses the observed PlayerState RPC and complete FName payload", () =>
             {
                 var profile = MintServerProtocolProfiles.CurrentClient;
+                var dataLayerRpc = profile.Rpc(MintServerRpc.ClientDataLayer);
+                var submittedQuestRpc = profile.Rpc(MintServerRpc.ClientSubmittedQuest);
+                var questInfoRpc = profile.Rpc(MintServerRpc.ClientQuestInfo);
+                var unlockRpc = profile.Rpc(MintServerRpc.ClientFunctionUnlock);
+                var initFinishedRpc = profile.Rpc(MintServerRpc.ClientInitialRpcsFinished);
                 var initialization = PlayerRpcPackets.Initialization(profile, ["ditu"]).ToArray();
-                Require(initialization.Select(rpc => rpc.Index).SequenceEqual(new uint[] { 265, 383, 382, 300, 167 }));
+                Require(initialization.Select(rpc => rpc.Index).SequenceEqual(new[] { dataLayerRpc, submittedQuestRpc, questInfoRpc, unlockRpc, initFinishedRpc }));
                 var map = initialization[3];
-                Require(profile.Rpc(MintServerRpc.ClientFunctionUnlock) == 300
-                    && !profile.TryServerRpc("PlayerState", 300, out _)
+                Require(unlockRpc == 309
+                    && !profile.TryServerRpc("PlayerState", unlockRpc, out _)
                     && map.Data.Length == 106
                     && Convert.ToHexString(map.Data.Data) == "1500000090A5D1D5010000000000");
                 var reader = map.Data.Reader();
                 Require(reader.Bit() && reader.Name().Text == "ditu" && reader.Remaining == 0);
                 Require(PlayerRpcPackets.Initialization(profile).Select(rpc => rpc.Index)
-                    .SequenceEqual(new uint[] { 265, 383, 382, 167 }));
+                    .SequenceEqual(new[] { dataLayerRpc, submittedQuestRpc, questInfoRpc, initFinishedRpc }));
                 var reference = ReferenceProtocol.Profile;
                 var baseline = PlayerRpcPackets.Initialization(reference).ToArray();
                 var unchanged = PlayerRpcPackets.Initialization(reference, ["ditu"]).ToArray();
@@ -85,13 +94,21 @@ internal static class MapTeleportTests
                             ProtocolProfile = profile, PlayerCharacter = "player_033_adler", ShowAllGameUi = enabled
                         }, "map-unlock-test");
                         var world = session.World;
+                        var unlockRpc = world.Profile.Rpc(MintServerRpc.ClientFunctionUnlock);
                         var snapshot = world.Player.GetActorItemsSnapshot();
                         var state = world.ActorObject(snapshot.State);
                         var before = state.Rpcs.Count;
                         PlayerInitializationSender.QueueActorItems(world, session.Connection);
                         var initialization = state.Rpcs.Skip(before).ToArray();
-                        var expected = new uint[] { 486, 265, 383, 382 }
-                            .Concat(Enumerable.Repeat(300U, enabled ? assets.FunctionActivationIds.Count : 0)).Append(167U).ToArray();
+                        var expected = new[]
+                            {
+                                world.Profile.Rpc(MintServerRpc.ClientPlayerProperties),
+                                world.Profile.Rpc(MintServerRpc.ClientDataLayer),
+                                world.Profile.Rpc(MintServerRpc.ClientSubmittedQuest),
+                                world.Profile.Rpc(MintServerRpc.ClientQuestInfo)
+                            }
+                            .Concat(Enumerable.Repeat(unlockRpc, enabled ? assets.FunctionActivationIds.Count : 0))
+                            .Append(world.Profile.Rpc(MintServerRpc.ClientInitialRpcsFinished)).ToArray();
                         var postInitAllowed = new HashSet<uint>
                         {
                             world.Profile.Rpc(MintServerRpc.ClientInitAndReliableLotteryInfo),
@@ -101,7 +118,7 @@ internal static class MapTeleportTests
                         };
                         Require(initialization.Take(expected.Length).Select(rpc => rpc.Index).SequenceEqual(expected)
                             && initialization.Skip(expected.Length).All(rpc => postInitAllowed.Contains(rpc.Index)));
-                        var unlocks = initialization.Where(rpc => rpc.Index == 300).ToArray();
+                        var unlocks = initialization.Where(rpc => rpc.Index == unlockRpc).ToArray();
                         if (enabled)
                         {
                             Require(unlocks.Length == assets.FunctionActivationIds.Count);
@@ -114,7 +131,7 @@ internal static class MapTeleportTests
                             }
                         }
                         Require(world.Objects.Values.Where(value => !ReferenceEquals(value, state))
-                            .All(value => value.Rpcs.All(rpc => rpc.Index != 300)));
+                            .All(value => value.Rpcs.All(rpc => rpc.Index != unlockRpc)));
                     }
                 }
             });
@@ -136,12 +153,13 @@ internal static class MapTeleportTests
                 Require(!player.Teleport(new(999), new(1, 2, 3), out _));
                 Require(!player.Teleport(session.Connection.Controller, new(double.NaN, 0, 0), out _));
                 Require(!player.TeleportTo(session.Connection.Controller, "unobserved-id", out _));
+                var travelRpc = session.World.Profile.Rpc(MintServerRpc.ServerTravelToTeleport);
                 RpcDispatcher.Dispatch(session, session.Connection.Controller, session.World.Actors[session.Connection.Controller].Archetype,
-                    177, new BitBuffer([1], 1).Reader());
+                    travelRpc, new BitBuffer([1], 1).Reader());
                 var numberedName = new BitWriter();
                 numberedName.Bit(true); numberedName.Bit(false); numberedName.String("spawn"); numberedName.U32(1);
                 RpcDispatcher.Dispatch(session, session.Connection.Controller, session.World.Actors[session.Connection.Controller].Archetype,
-                    177, numberedName.Buffer.Reader());
+                    travelRpc, numberedName.Buffer.Reader());
                 Require(player.PendingTeleport == null);
             });
             Check("queued teleports wait for location confirmation and survive reconnect", () =>

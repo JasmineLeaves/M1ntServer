@@ -1,8 +1,10 @@
+using MintServer.GameData.Models;
 using System.Diagnostics;
 using System.Text.Json;
 using MintServer.Configuration;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Activities;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
@@ -12,8 +14,39 @@ using MintServer.Util;
 
 namespace MintServer.GameServer.Game.MintServer.Player;
 
-public sealed partial class MintServerPlayerService(MintServerWorld world)
+public sealed partial class MintServerPlayerService(MintServerWorld world) : IPlayerModule
 {
+    private PlayerRosterState? _rosterState;
+    private PlayerRosterState RosterState => _rosterState ??= new();
+    private PlayerFormationService? _formationService;
+    private PlayerFormationService Formations => _formationService ??= new(this);
+    internal PlayerFormationService FormationsModule => Formations;
+    private PlayerMovementService? _movementService;
+    private PlayerTeleportService? _teleportService;
+    internal PlayerMovementService MovementService => _movementService ??= new(this);
+    internal PlayerTeleportService TeleportService => _teleportService ??= new(this);
+
+    private (List<PlayerFormationData> Formations, int CurrentIndex) CopyFormations() => Formations.CopyFormations();
+    internal MintServerWorld World => world;
+    internal CurrentPackedMovement? _lastMove { get => MovementService.LastMove; set => MovementService.LastMove = value; }
+    internal long _lastPositionSaveAttempt { get => MovementService.LastPositionSaveAttempt; set => MovementService.LastPositionSaveAttempt = value; }
+    internal long? _lastMoveReceivedAt { get => MovementService.LastMoveReceivedAt; set => MovementService.LastMoveReceivedAt = value; }
+    internal long? _lastMoveAckSent { get => MovementService.LastMoveAckSent; set => MovementService.LastMoveAckSent = value; }
+    internal bool _moveAckPending { get => MovementService.MoveAckPending; set => MovementService.MoveAckPending = value; }
+    internal UnrealVector? _teleportDestination { get => TeleportService.Destination; set => TeleportService.Destination = value; }
+    internal SceneDefinition? _teleportScene { get => TeleportService.Scene; set => TeleportService.Scene = value; }
+    internal (uint Index, BitBuffer Data)? _preparedSceneTeleport { get => TeleportService.PreparedSceneTeleport; set => TeleportService.PreparedSceneTeleport = value; }
+    internal NetworkGuid _sceneTeleportController { get => TeleportService.SceneTeleportController; set => TeleportService.SceneTeleportController = value; }
+    internal double _teleportConfirmationRadius { get => TeleportService.ConfirmationRadius; set => TeleportService.ConfirmationRadius = value; }
+    internal long _teleportStarted { get => TeleportService.TeleportStarted; set => TeleportService.TeleportStarted = value; }
+    internal string? _nativeTeleportId { get => TeleportService.NativeTeleportId; set => TeleportService.NativeTeleportId = value; }
+    internal UnrealRotation? _nativeTeleportRotation { get => TeleportService.NativeTeleportRotation; set => TeleportService.NativeTeleportRotation = value; }
+    internal bool _nativeTransferExited { get => TeleportService.NativeTransferExited; set => TeleportService.NativeTransferExited = value; }
+    internal bool _nativeLandingCorrected { get => TeleportService.NativeLandingCorrected; set => TeleportService.NativeLandingCorrected = value; }
+    internal CurrentPackedMovement? _nativeArrival { get => TeleportService.NativeArrival; set => TeleportService.NativeArrival = value; }
+    internal (uint Index, BitBuffer Data)? _preparedNativeTransfer { get => TeleportService.PreparedNativeTransfer; set => TeleportService.PreparedNativeTransfer = value; }
+    internal (NetworkGuid Controller, (uint Index, BitBuffer Data) Packet)? _preparedNativeLocation { get => TeleportService.PreparedNativeLocation; set => TeleportService.PreparedNativeLocation = value; }
+
     private const float MoveTimestampPeriod = 240F;
     private const double MoveTimestampToleranceSeconds = 1;
     private const int PositionCheckpointSeconds = 5;
@@ -25,27 +58,26 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
     private const string NotifiedUiUnlocksKey = "uiUnlockNotifications";
     private static int _nextPlayerId = 255;
     private static readonly Logger Logger = new("MintServerPlayer");
-    private sealed record CharacterSpawnLayouts(ReplicatedLayout Pawn,
+    internal sealed record CharacterSpawnLayouts(ReplicatedLayout Pawn,
         (WeaponDefinition Definition, ReplicatedLayout Layout)? Weapon, CharacterAttributes Attributes);
 
     private PlayerPersistence? _persistence;
-    private List<PlayerFormationData>? _sessionFormations;
-    private int _sessionCurrentFormationIndex;
-    private string? _selectedCharacter;
-    private readonly Dictionary<string, (NetworkGuid Pawn, NetworkGuid AbilitySystem, NetworkGuid StateManager)> _spawnedCharacters = [];
-    private readonly Dictionary<string, (uint Level, uint Stage, string Growth, CharacterAttributes Attributes)> _characterAttributes = [];
+    private string? _selectedCharacter { get => RosterState.SelectedCharacter; set { if (value != null) RosterState.Select(value); } }
+    private Dictionary<string, (NetworkGuid Pawn, NetworkGuid AbilitySystem, NetworkGuid StateManager)> _spawnedCharacters => RosterState.SpawnedActors;
+    internal Dictionary<string, (NetworkGuid Pawn, NetworkGuid AbilitySystem, NetworkGuid StateManager)> SpawnedCharacters => RosterState.SpawnedActors;
+    private Dictionary<string, (uint Level, uint Stage, string Growth, CharacterAttributes Attributes)> _characterAttributes => (Dictionary<string, (uint Level, uint Stage, string Growth, CharacterAttributes Attributes)>)RosterState.AttributeSnapshots;
     public PlayerData? SavedData => _persistence?.Snapshot;
     internal PlayerPersistence? Persistence => _persistence;
     public ActivityService? Activities { get; private set; }
     public InventoryRecipeService? InventoryRecipes { get; private set; }
     public CharacterCultivationService? Cultivation { get; private set; }
-    private PlayerData? Data => _persistence?.Current;
+    internal PlayerData? Data => _persistence?.Current;
     private bool UnlockAllCharacters => world.Config.UnlockAllCharacters
         && !world.Profile.UsesReferenceLayouts
         && world.Assets.SourceFormat == "dumper-jsonl";
-    private IReadOnlyList<string> DefaultRoster() =>
+    internal IReadOnlyList<string> DefaultRoster() =>
         world.Assets.StartingRoster(world.Config.PlayerCharacter, UnlockAllCharacters);
-    public string CharacterKey => Data?.ActiveCharacter ?? _selectedCharacter ?? world.Config.PlayerCharacter;
+    public string CharacterKey => RosterState.ActiveCharacter(Data, world.Config.PlayerCharacter);
     private CharacterData? Character => Data?.Characters.Single(row => row.Key == CharacterKey);
     private uint CharacterItemSlot => Character?.Slot ?? 1;
     private uint CharacterItemSerial => Character?.Serial ?? 1;
@@ -88,224 +120,41 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
     private NetworkGuid _state;
     private NetworkGuid _pawn;
     private NetworkGuid _inventory;
-    private CurrentPackedMovement? _lastMove;
-    private long _lastPositionSaveAttempt = Stopwatch.GetTimestamp();
-    private long? _lastMoveReceivedAt;
-    private long? _lastMoveAckSent;
-    private bool _moveAckPending;
-    private UnrealVector? _teleportDestination;
-    private SceneDefinition? _teleportScene;
-    private (uint Index, BitBuffer Data)? _preparedSceneTeleport;
-    private NetworkGuid _sceneTeleportController;
-    private double _teleportConfirmationRadius = 500;
-    private long _teleportStarted;
-    private string? _nativeTeleportId;
-    private UnrealRotation? _nativeTeleportRotation;
-    private bool _nativeTransferExited;
-    private bool _nativeLandingCorrected;
-    private CurrentPackedMovement? _nativeArrival;
-    private (uint Index, BitBuffer Data)? _preparedNativeTransfer;
-    private (NetworkGuid Controller, (uint Index, BitBuffer Data) Packet)? _preparedNativeLocation;
 
     public CurrentPackedMovement? LastMove => _lastMove;
     public NetworkGuid StateGuid => _state;
     public NetworkGuid PawnGuid => _pawn;
     public NetworkGuid InventoryGuid => _inventory;
     public bool PossessionAcknowledged => _possessionAcknowledged;
-    internal bool FormationReplicationPending { get; private set; }
+    internal bool FormationReplicationPending { get; set; }
     public UnrealVector? PendingTeleport => _teleportDestination;
     internal bool AwaitingMapTransfer => _nativeTeleportId != null;
 
     public bool Teleport(NetworkGuid controller, UnrealVector destination, out string result) =>
-        RequestTeleport(controller, destination, world.Scene, 500, out result);
-
-    private bool RequestTeleport(NetworkGuid controller, UnrealVector destination, SceneDefinition? scene,
-        double confirmationRadius, out string result, bool native = false, UnrealRotation? rotation = null)
-    {
-        if (!_possessionAcknowledged || !_pawn.Valid ||
-            world.ActorObject(_pawn).Layout.Get<NetworkGuid>("controller") != controller)
-        {
-            result = "The player has not acknowledged possession yet.";
-            return false;
-        }
-        if (!WorldCatalog.IsValidPosition(destination))
-        {
-            result = "Coordinates must be finite and within the world bounds.";
-            return false;
-        }
-        if (!WorldMovement.CanOccupy(scene?.Movement ?? world.Map.Movement, destination))
-        {
-            result = "Coordinates are invalid or intersect configured server collision.";
-            return false;
-        }
-        if (_teleportDestination != null)
-        {
-            result = "A teleport is already awaiting client movement confirmation.";
-            return false;
-        }
-        // Build before changing state: an unsupported profile must leave the player untouched.
-        var packet = world.PacketProjection.SetLocation(world.Profile, destination, rotation);
-        world.Practice.Interrupt();
-        if (scene != world.Scene) world.PrepareScene(scene);
-        _teleportDestination = destination;
-        _teleportScene = scene;
-        _teleportConfirmationRadius = confirmationRadius;
-        _teleportStarted = Stopwatch.GetTimestamp();
-        _moveAckPending = false;
-        if (native)
-        {
-            _preparedNativeLocation = (controller, packet);
-        }
-        else if (scene != world.Scene)
-        {
-            _preparedSceneTeleport = packet;
-            _sceneTeleportController = controller;
-        }
-        else world.ActorObject(controller).Rpcs.Add(packet);
-        result = $"Teleport queued to {destination}; waiting for client movement confirmation.";
-        return true;
-    }
+        TeleportService.Teleport(controller, destination, out result);
 
     internal void SaveMapProgress(string key, MapProgress progress) => _persistence?.SetFeature(key,
         JsonSerializer.SerializeToElement(progress));
 
-    internal bool BeginMapTeleport(NetworkGuid controller, MapTeleportDefinition point)
-    {
-        if (world.Profile.UsesReferenceLayouts || !_pawn.Valid || !world.Combat.IsAlive(_pawn)) return false;
-        var packet = world.PacketProjection.EnterLevelTransfer(world.Profile, point.Level, point.Position,
-            point.Rotation, point.Scale, point.Camera);
-        var scene = world.Map.Scenes.Values.FirstOrDefault(value => value.Teleports.ContainsKey(point.Id));
-        if (!RequestTeleport(controller, point.Position, scene, 2000, out _, native: true, rotation: point.Rotation)) return false;
-        // On a networked client, UHTCharacterLevelTransferState (FadeMode=1) handles the loading
-        // screen and World Partition streaming but never calls DoPlayerTeleportToLocation locally;
-        // the server must move the pawn via ClientSetLocation alongside LevelTransfer.
-        _nativeTeleportId = point.Id; _nativeTeleportRotation = point.Rotation; _nativeTransferExited = false; _nativeLandingCorrected = false; _nativeArrival = null;
-        world.Actions.BeginLevelTransfer();
-        _preparedNativeTransfer = packet;
-        Logger.Info($"Map teleport started: {point.Id} -> {point.Position}");
-        return true;
-    }
+    private bool RequestTeleport(NetworkGuid controller, UnrealVector destination, SceneDefinition? scene, double radius, out string result, bool native = false, UnrealRotation? rotation = null) => TeleportService.RequestTeleport(controller, destination, scene, radius, out result, native, rotation);
+    internal bool BeginMapTeleport(NetworkGuid controller, MapTeleportDefinition point) => TeleportService.BeginMapTeleport(controller, point);
+    internal NetworkGuid QueuePreparedNativeTransfer() => TeleportService.QueuePreparedNativeTransfer();
+    internal void ConfirmLevelTransferExit() => TeleportService.ConfirmLevelTransferExit();
+    public bool TeleportTo(NetworkGuid controller, string id, out string result) => TeleportService.TeleportTo(controller, id, out result);
+    public bool TravelToScene(NetworkGuid controller, string id, out string result) => TeleportService.TravelToScene(controller, id, out result);
+    internal NetworkGuid QueuePreparedSceneTeleport() => TeleportService.QueuePreparedSceneTeleport();
+    public bool ExpireTeleport() => TeleportService.ExpireTeleport();
+    internal bool TryTakeMoveAcknowledgement(out float timestamp) => MovementService.TryTakeMoveAcknowledgement(out timestamp);
+    public void CheckpointPosition(bool force = false) => MovementService.CheckpointPosition(force);
 
-    internal NetworkGuid QueuePreparedNativeTransfer()
-    {
-        if (_preparedNativeTransfer is not { } packet) return default;
-        world.Objects[world.Actions.StateManagerGuid].Rpcs.Add(packet);
-        _preparedNativeTransfer = null;
-        if (_preparedNativeLocation is { } location)
-        {
-            world.ActorObject(location.Controller).Rpcs.Add(location.Packet);
-            _preparedNativeLocation = null;
-        }
-        return _pawn;
-    }
-
-    internal void ConfirmLevelTransferExit()
-    {
-        if (_nativeTeleportId == null || _teleportDestination is not { } destination) return;
-        if (ExpireTeleport()) return;
-        _nativeTransferExited = true;
-        var controller = world.ActorObject(_pawn).Layout.Get<NetworkGuid>("controller");
-        if (_nativeArrival is { } move && Math.Abs(move.Location.Z - destination.Z) <= 100)
-        {
-            AcceptMove(controller, _pawn, move);
-        }
-        else if (controller.Valid)
-        {
-            // Streaming is now complete; re-send ClientSetLocation so the pawn lands cleanly on loaded ground
-            // (and recovers if it fell underground before World Partition finished streaming).
-            _nativeArrival = null;
-            world.ActorObject(controller).Rpcs.Add(
-                world.PacketProjection.SetLocation(world.Profile, destination, _nativeTeleportRotation));
-        }
-    }
-
-    public bool TeleportTo(NetworkGuid controller, string id, out string result)
-    {
-        if (id == "spawn") return Teleport(controller, world.Scene?.Spawn ?? world.Map.Spawn, out result);
-        if (world.Map.Teleports.TryGetValue(id, out var position))
-            return RequestTeleport(controller, position, null, 500, out result);
-        foreach (var scene in world.Map.Scenes.Values)
-        {
-            if (scene.Teleports.TryGetValue(id, out position))
-                return RequestTeleport(controller, position, scene, 500, out result);
-        }
-        result = $"Teleport '{id}' has no verified coordinates for map '{world.Map.Id}'.";
-        return false;
-    }
-
-    public bool TravelToScene(NetworkGuid controller, string id, out string result)
-    {
-        if (id == "world") return RequestTeleport(controller, world.Map.Spawn, null, 500, out result);
-        if (world.Map.Scenes.TryGetValue(id, out var scene))
-            return RequestTeleport(controller, scene.Spawn, scene, 500, out result);
-        result = $"Scene '{id}' has no verified definition in persistent world '{world.Map.Id}'.";
-        return false;
-    }
-
-    internal NetworkGuid QueuePreparedSceneTeleport()
-    {
-        if (_preparedSceneTeleport is not { } packet) return default;
-        world.ActorObject(_sceneTeleportController).Rpcs.Add(packet);
-        _preparedSceneTeleport = null;
-        return _sceneTeleportController;
-    }
-
-    public bool ExpireTeleport()
-    {
-        if (_teleportDestination == null) return false;
-        var elapsed = Stopwatch.GetElapsedTime(_teleportStarted).TotalSeconds;
-        var timeoutSeconds = _nativeTeleportId != null ? 30.0 : 10.0;
-        // World Partition streaming typically finishes 2-3s after LevelTransfer starts.
-        // Re-apply ClientSetLocation once after streaming settles so a pawn that fell
-        // into unloaded terrain/buildings is placed cleanly on top of the loaded floor.
-        if (_nativeTeleportId != null && !_nativeLandingCorrected && elapsed >= 2.5 && elapsed < timeoutSeconds)
-        {
-            _nativeLandingCorrected = true;
-            _nativeArrival = null;
-            var landingController = world.ActorObject(_pawn).Layout.Get<NetworkGuid>("controller");
-            if (landingController.Valid)
-            {
-                world.ActorObject(landingController).Rpcs.Add(
-                    world.PacketProjection.SetLocation(world.Profile, _teleportDestination.Value, _nativeTeleportRotation));
-                return true;
-            }
-        }
-        if (elapsed < timeoutSeconds) return false;
-        if (_nativeTeleportId != null && _nativeArrival is { } arrival)
-        {
-            // Client already reached the destination even though state-exit RPC was not observed;
-            // commit the arrival instead of snapping the player back to the pre-teleport position.
-            _nativeTransferExited = true;
-            _nativeArrival = null;
-            var arrivalController = world.ActorObject(_pawn).Layout.Get<NetworkGuid>("controller");
-            AcceptMoveCore(arrivalController, _pawn, arrival, checkExpiry: false);
-            if (_teleportDestination == null) return false;
-        }
-        var native = _nativeTeleportId != null;
-        if (native) world.Actions.CancelLevelTransfer();
-        _nativeTeleportId = null; _nativeTeleportRotation = null; _nativeArrival = null; _nativeTransferExited = false; _nativeLandingCorrected = false;
-        _preparedNativeTransfer = null;
-        _preparedNativeLocation = null;
-        _teleportDestination = null;
-        _teleportScene = null;
-        _preparedSceneTeleport = null;
-        world.ActivateScene(world.Scene);
-        // Every timed-out transfer needs a strict return confirmation, including
-        // coordinate teleports; otherwise a late target move becomes an ordinary move.
-        var controller = world.ActorObject(_pawn).Layout.Get<NetworkGuid>("controller");
-        RequestTeleport(controller, world.Actors[_pawn].Position, world.Scene, 1, out _);
-        Logger.Warn("Teleport was not confirmed within 10 seconds; saved position was not changed.");
-        return true;
-    }
-
-    public void LoadAccount(MintServerDatabase database, long accountId)
+    public void LoadAccount(IPlayerStore database, long accountId)
     {
         var defaultAvatarId = world.Profile.UsesReferenceLayouts ? ReferenceDefaultAvatarId : PlayerData.DefaultAvatarId;
         _persistence = new(database, world.Assets, accountId, world.Config.PlayerCharacter, defaultAvatarId,
             unlockAllCharacters: UnlockAllCharacters);
         Cultivation = world.Profile.UsesReferenceLayouts ? null : new(_persistence, world.Assets);
         InventoryRecipes = !world.Profile.UsesReferenceLayouts && world.Assets.Inventory.Available ? new(_persistence, world.Assets.Inventory) : null;
-        _sessionFormations = null;
+        Formations.ResetSession();
         if (world.Config.SpawnPosition == null && Data is { } saved && saved.PositionMap == world.Map.Path
             && saved.PositionScene is { } sceneId && world.Map.Scenes.TryGetValue(sceneId, out var scene))
             world.ActivateScene(scene);
@@ -380,7 +229,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
 
     // A saved team can contain a reserve from a newer profile. Keep ownership and
     // saved slots intact; only replicate actors this session can actually encode.
-    private bool HasFormationLayout(string key)
+    internal bool HasFormationLayout(string key)
     {
         if (world.Profile.UsesReferenceLayouts) return true;
         bool HasLayout(string layout, string reflectedClass) =>
@@ -389,10 +238,10 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             && (WeaponFor(key) is not { } weapon || HasLayout("WeaponBase", weapon.ReflectedClass));
     }
 
-    private string[] ReplicatedMembers(PlayerFormationData formation) =>
+    internal string[] ReplicatedMembers(PlayerFormationData formation) =>
         formation.CharacterKeys.OfType<string>().Where(HasFormationLayout).ToArray();
 
-    private CharacterSpawnLayouts PrepareCharacterSpawn(string key)
+    internal CharacterSpawnLayouts PrepareCharacterSpawn(string key)
     {
         var config = world.Assets.Characters[key];
         if (!config.AbilitiesCaptured)
@@ -411,7 +260,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             weapon == null ? null : (weapon, world.Roles("WeaponBase", 1, 3, key)), attributes);
     }
 
-    private NetworkGuid SpawnCharacter(NetworkGuid controller, NetworkGuid state, string key, UnrealVector location, CharacterSpawnLayouts layouts)
+    internal NetworkGuid SpawnCharacter(NetworkGuid controller, NetworkGuid state, string key, UnrealVector location, CharacterSpawnLayouts layouts)
     {
         var config = world.Assets.Characters[key];
         var savedCharacter = Data?.Characters.Single(row => row.Key == key);
@@ -434,7 +283,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             spec.Initialize("handle", (uint)(10000 + i)); spec.Initialize("ability", ability);
             var skillId = AbilityId(entry.Name);
             var level = savedCharacter != null && world.Assets.Cultivation.Characters.TryGetValue(config.CharacterId, out var cultivation)
-                ? world.Assets.Cultivation.SkillLevel(cultivation, savedCharacter, skillId) : 1U;
+                ? CharacterCultivationState.SkillLevel(cultivation, savedCharacter, skillId) : 1U;
             spec.Initialize("level", level); spec.Initialize("input_id", entry.InputId); spec.Initialize("source_object", guid);
             abilities.Add(spec); abilitySystem.RequiredExports.Add(ability);
         }
@@ -481,7 +330,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         }
         var appearance = world.Profile.UsesReferenceLayouts
             ? new CharacterFashionDye(savedCharacter?.FashionId ?? CharacterData.LegacyDefaultFashionId, savedCharacter?.DyeId ?? -1)
-            : world.Assets.Appearance.ActorSelection(config.CharacterId, savedCharacter);
+            : PlayerAppearanceState.ActorSelection(world.Assets.Appearance, config.CharacterId, savedCharacter);
         character.Initialize("fashion_id", UnrealName.Custom(appearance.FashionId));
         character.Initialize("dye_id", appearance.DyeId);
         if (!world.Profile.UsesReferenceLayouts && Data is { } data && character.Fields.Any(f => f.Name == "appearance_option_mask")
@@ -514,7 +363,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         if (pawn != _pawn || !pawn.Valid || !world.Combat.IsAlive(pawn)
             || world.ActorObject(pawn).Layout.Get<NetworkGuid>("controller") != controller) return;
         world.ActorObject(pawn).Layout.Set("server_ready_flag", true);
-        if (!_possessionAcknowledged && world.Profile == MintServerProtocolProfiles.Client1514)
+        if (!_possessionAcknowledged && world.Profile == MintServerProtocolProfiles.Client165)
             Logger.Info($"{world.Profile.ClientVersion} 客户端已确认接管当前角色。");
         _possessionAcknowledged = true;
     }
@@ -628,7 +477,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         return true;
     }
 
-    private void SelectCharacterPawn(NetworkGuid controller, string key, uint slot, uint serial)
+    internal void SelectCharacterPawn(NetworkGuid controller, string key, uint slot, uint serial)
     {
         var position = world.Actors[_pawn].Position;
         var rotation = world.Actors[_pawn].Rotation;
@@ -662,7 +511,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         FormationReplicationPending = !world.Profile.UsesReferenceLayouts;
     }
 
-    private void RefreshFormationActors(NetworkGuid controller, IReadOnlyList<string> keys)
+    internal void RefreshFormationActors(NetworkGuid controller, IReadOnlyList<string> keys)
     {
         foreach (var character in _spawnedCharacters.Values)
         {
@@ -711,109 +560,9 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
     }
 
     public void AcceptMove(NetworkGuid controller, NetworkGuid actor, CurrentPackedMovement move) =>
-        AcceptMoveCore(controller, actor, move, checkExpiry: true);
+        MovementService.AcceptMoveCore(controller, actor, move, checkExpiry: true);
 
-    private void AcceptMoveCore(NetworkGuid controller, NetworkGuid actor, CurrentPackedMovement move, bool checkExpiry)
-    {
-        if (!_possessionAcknowledged || actor != _pawn || !world.Combat.IsAlive(actor) ||
-            world.ActorObject(actor).Layout.Get<NetworkGuid>("controller") != controller ||
-            !float.IsFinite(move.Timestamp) || move.Timestamp <= 0 || !WorldCatalog.IsValidPosition(move.Location))
-        {
-            return;
-        }
-        // Incoming RPCs run before the maintenance tick. Enforce the deadline
-        // here too so its final move cannot commit an already expired transfer.
-        if (checkExpiry && ExpireTeleport()) return;
-        if (!world.Movement.TryResolve(move, out move,
-            allowUnregisteredStaticBases: world.Map.MovementBases.Count == 0 && !world.Movement.HasBases)) return;
-        // The first observed move may already be near the client's 240s reset.
-        // Compare elapsed time since the last accepted sample, not since login.
-        var now = Stopwatch.GetTimestamp();
-        if (_lastMove is { } previous)
-        {
-            var elapsed = _lastMoveReceivedAt is { } receivedAt
-                ? Stopwatch.GetElapsedTime(receivedAt, now).TotalSeconds : 0;
-            var delta = (double)move.Timestamp - previous.Timestamp;
-            if (delta <= 0)
-            {
-                delta += MoveTimestampPeriod;
-                if (delta <= 0 || delta > elapsed + MoveTimestampToleranceSeconds) return;
-            }
-            else if (delta > MoveTimestampPeriod / 2 && delta > elapsed + MoveTimestampToleranceSeconds)
-                return; // A pre-reset packet cannot jump forward without matching server time.
-        }
-        if (_teleportDestination is { } destination)
-        {
-            if (_preparedSceneTeleport != null || _preparedNativeTransfer != null || _preparedNativeLocation != null) return;
-            var dx = move.Location.X - destination.X;
-            var dy = move.Location.Y - destination.Y;
-            var dz = move.Location.Z - destination.Z;
-            // Old queued moves must not undo the teleport or be acknowledged as accepted.
-            if (dx * dx + dy * dy + dz * dz > _teleportConfirmationRadius * _teleportConfirmationRadius
-                || !WorldMovement.CanOccupy(_teleportScene?.Movement ?? world.Map.Movement, move.Location)) return;
-            if (_nativeTeleportId != null && !_nativeTransferExited)
-            {
-                var delta = _nativeArrival is { } previousArrival ? move.Timestamp - previousArrival.Timestamp : 1;
-                if (delta > 0 && delta < MoveTimestampPeriod / 2 || delta < -MoveTimestampPeriod / 2)
-                {
-                    // Keep the resolved observation: a platform may move or disappear
-                    // while the client is still completing its LevelTransfer state.
-                    _nativeArrival = move;
-                }
-                return;
-            }
-            if (!TrySavePosition(move.Location, _teleportScene, _nativeTeleportId))
-            {
-                return;
-            }
-            _teleportDestination = null;
-            world.ActivateScene(_teleportScene);
-            _teleportScene = null;
-            if (_nativeTeleportId is { } completed)
-            {
-                world.Maps.Arrived(completed);
-                world.Actions.CompleteLevelTransfer();
-                _nativeTeleportId = null; _nativeTeleportRotation = null; _nativeArrival = null; _nativeTransferExited = false; _nativeLandingCorrected = false;
-            }
-            world.Actors[controller].Position = move.Location;
-            world.ActorObject(controller).Layout.Set("spawn_location", move.Location);
-            Logger.Info($"Teleport confirmed on {world.Map.Id}: {move.Location}");
-        }
-        else if (!world.Movement.TryValidate(world.MovementDefinition, world.Actors[actor].Position, _lastMove, move, out var error))
-        {
-            // A correction must be confirmed very close to the last accepted position;
-            // the ordinary teleport radius must not create a collision bypass.
-            RequestTeleport(controller, world.Actors[actor].Position, world.Scene, 1, out _);
-            Logger.Debug(error);
-            return;
-        }
-        // Only accepted samples may be checkpointed; pending teleports never replace this position.
-        world.Actors[actor].Position = move.Location;
-        world.Actors[actor].Rotation = move.Rotation;
-        _lastMoveReceivedAt = now;
-        _lastMove = move;
-        _moveAckPending = true;
-    }
-
-    public void CheckpointPosition(bool force = false)
-    {
-        if (Data is not { } saved || _lastMove is not { } move)
-        {
-            return;
-        }
-        if (saved.PositionMap == world.Map.Path && saved.PositionScene == world.Scene?.Id && saved.Position[0] == move.Location.X &&
-            saved.Position[1] == move.Location.Y && saved.Position[2] == move.Location.Z)
-        {
-            return;
-        }
-        if (!force && Stopwatch.GetElapsedTime(_lastPositionSaveAttempt).TotalSeconds < PositionCheckpointSeconds)
-        {
-            return;
-        }
-        TrySavePosition(move.Location, world.Scene);
-    }
-
-    private bool TrySavePosition(UnrealVector position, SceneDefinition? scene, string? completedTeleport = null)
+    internal bool TrySavePosition(UnrealVector position, SceneDefinition? scene, string? completedTeleport = null)
     {
         if (_persistence == null)
         {
@@ -823,40 +572,33 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         var accountId = _persistence.Current.AccountId;
         try
         {
+            if (completedTeleport == null && _teleportDestination == null && scene == world.Scene)
+            {
+                _persistence.QueuePositionCheckpoint(position.X, position.Y, position.Z, world.Map.Path, scene?.Id);
+                return true;
+            }
             _persistence.Update(data =>
             {
                 WriteSavedPosition(data, position, scene);
-                if (completedTeleport is { } id) world.Maps.WriteArrival(data, id);
+                if (completedTeleport is { } arrivedTeleport) world.Maps.WriteArrival(data, arrivedTeleport);
             });
             return true;
         }
-        catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or System.Data.DBConcurrencyException)
+        catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or System.Data.DBConcurrencyException
+            or InvalidOperationException)
         {
             Logger.Warn($"Position for account {accountId} could not be saved: {exception.Message}");
             return false;
         }
     }
 
-    private void WriteSavedPosition(PlayerData data, UnrealVector position) => WriteSavedPosition(data, position, world.Scene);
+    internal void WriteSavedPosition(PlayerData data, UnrealVector position) => WriteSavedPosition(data, position, world.Scene);
 
-    private void WriteSavedPosition(PlayerData data, UnrealVector position, SceneDefinition? scene)
+    internal void WriteSavedPosition(PlayerData data, UnrealVector position, SceneDefinition? scene)
     {
         data.Position = [position.X, position.Y, position.Z];
         data.PositionMap = world.Map.Path;
         data.PositionScene = scene?.Id;
-    }
-
-    internal bool TryTakeMoveAcknowledgement(out float timestamp)
-    {
-        timestamp = default;
-        if (!_moveAckPending || _lastMove is not { } move) return false;
-        var now = Stopwatch.GetTimestamp();
-        // Coalesce responses on the existing reliable channel rather than enqueueing every sample.
-        if (_lastMoveAckSent is { } last && Stopwatch.GetElapsedTime(last, now).TotalMilliseconds < 50) return false;
-        _lastMoveAckSent = now;
-        _moveAckPending = false;
-        timestamp = move.Timestamp;
-        return true;
     }
 
     internal bool TrySchedulePossessionRetry(out NetworkGuid pawn)
@@ -920,14 +662,14 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             ? characters.Select(row =>
             {
                 var characterId = world.Assets.Characters[row.Key].CharacterId;
-                var appearance = world.Assets.Appearance.Selection(characterId, row);
+                var appearance = PlayerAppearanceState.Selection(world.Assets.Appearance, characterId, row);
                 var attributes = GetCharacterAttributes(row.Key);
                 return new CharacterInventoryItem(characterId, row.Slot, row.Serial,
                     checked((int)row.Level), checked((int)row.Experience), appearance.FashionId, appearance.DyeId)
                 {
                     BreakthroughLevel = row.BreakthroughLevel, AwakenLevel = row.AwakenLevel, Attributes = attributes,
                     EquippedFashionId = world.Assets.Appearance.EquippedId(characterId, appearance.FashionId),
-                    FashionDyes = world.Assets.Appearance.Dyes(characterId, row, appearance),
+                    FashionDyes = PlayerAppearanceState.Dyes(world.Assets.Appearance, characterId, row, appearance),
                     Skills = CharacterSkills(row, 2), CitySkills = CharacterSkills(row, 4),
                     PassiveSkills = CharacterSkills(row, 1).Where(skill => skill.Level > 0).Select(skill => skill.Id).ToArray(),
                     AwakenEffects = CharacterAwakenEffects(row), ClaimedBreakthroughRewards = row.ClaimedBreakthroughRewards.ToArray(),
@@ -949,13 +691,27 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             return cached.Attributes;
         var definition = world.Assets.Characters[key];
         var modifiers = character != null && world.Assets.Cultivation.Characters.TryGetValue(definition.CharacterId, out var cultivation)
-            ? world.Assets.Cultivation.AttributeModifiers(cultivation, character) : [];
+            ? CharacterCultivationState.AttributeModifiers(cultivation, character) : [];
         var attributes = world.Assets.CharacterAttributes.Calculate(definition, level, stage, modifiers);
         _characterAttributes[key] = (level, stage, growth, attributes);
         return attributes;
     }
 
-    private static string AbilityId(string name)
+    internal uint? AbilityLevel(NetworkGuid pawn, string abilityId)
+    {
+        foreach (var (key, actor) in _spawnedCharacters)
+        {
+            if (actor.Pawn != pawn) continue;
+            var entries = world.Assets.Characters[key].Abilities;
+            var specs = world.Objects[actor.AbilitySystem].Layout.Get<AbilityArray>("activatable_abilities").Items;
+            for (var index = 0; index < entries.Count && index < specs.Count; index++)
+                if (string.Equals(AbilityId(entries[index].Name), abilityId, StringComparison.OrdinalIgnoreCase))
+                    return specs[index].Get<uint>("level");
+        }
+        return null;
+    }
+
+    internal static string AbilityId(string name)
     {
         var id = name.StartsWith("Default__", StringComparison.Ordinal) ? name[9..] : name;
         return id.EndsWith("_C", StringComparison.Ordinal) ? id[..^2] : id;
@@ -966,7 +722,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         var id = world.Assets.Characters[character.Key].CharacterId;
         if (!world.Assets.Cultivation.Characters.TryGetValue(id, out var definition)) return [];
         return definition.Skills.Values.Where(skill => skill.Type == type).OrderBy(skill => skill.Id, StringComparer.Ordinal)
-            .Select(skill => new CharacterSkillLevel(skill.Id, skill.Tag, world.Assets.Cultivation.SkillLevel(definition, character, skill.Id))).ToArray();
+            .Select(skill => new CharacterSkillLevel(skill.Id, skill.Tag, CharacterCultivationState.SkillLevel(definition, character, skill.Id))).ToArray();
     }
 
     private CharacterAwakenEffect[] CharacterAwakenEffects(CharacterData character)
@@ -990,7 +746,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
         var changed = false;
         for (var index = 0; index < abilities.Items.Count; index++)
         {
-            var level = world.Assets.Cultivation.SkillLevel(definition, character, AbilityId(entries[index].Name));
+            var level = CharacterCultivationState.SkillLevel(definition, character, AbilityId(entries[index].Name));
             if (abilities.Items[index].Get<uint>("level") == level) continue;
             abilities.Items[index].Set("level", level);
             changed = true;
@@ -1009,218 +765,17 @@ public sealed partial class MintServerPlayerService(MintServerWorld world)
             attributes.SatietyMax, attributes.SatietyMax);
     }
 
-    public PlayerFormationsSnapshot GetFormationsSnapshot()
-    {
-        var data = Data;
-        var characters = data?.Characters ?? DefaultRoster()
-            .Select((key, index) => new CharacterData { Key = key, Slot = checked((uint)index + 1), Serial = 1 }).ToList();
-        var formations = data?.Formations ?? _sessionFormations ?? PlayerPersistence.DefaultFormations(characters, world.Assets);
-        var charactersByKey = characters.ToDictionary(row => row.Key, StringComparer.Ordinal);
-        var snapshots = formations.Select(formation => new CharacterFormationSnapshot(
-            formation.Name, formation.UgcId, formation.CharacterKeys.Select(key =>
-            {
-                if (key == null || !HasFormationLayout(key)) return null;
-                var character = charactersByKey[key];
-                return new FormationCharacterSnapshot(world.Assets.Characters[key].CharacterId, character.Slot, character.Serial);
-            }).ToArray())).ToArray();
-        return new(data?.CurrentFormationIndex ?? _sessionCurrentFormationIndex, snapshots);
-    }
-
-    public bool ActivateFormation(int formationIndex)
-    {
-        var (formations, _) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex)) return false;
-        return SaveFormations(formations, formationIndex);
-    }
-
-    public bool RenameFormation(int formationIndex, string name)
-    {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 128) return false;
-        var (formations, currentIndex) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex)) return false;
-        formations[formationIndex].Name = name;
-        return SaveFormations(formations, currentIndex);
-    }
-
-    public bool EquipCharacter(uint slot, uint serial, int formationIndex)
-    {
-        var (formations, currentIndex) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex)
-            || FindCharacter(slot, serial) is not { } character || !HasFormationLayout(character.Key)) return false;
-        var members = formations[formationIndex].CharacterKeys;
-        if (members.Contains(character.Key, StringComparer.Ordinal)) return true;
-        var memberIndex = members.FindIndex(key => key == null);
-        if (memberIndex < 0) return false;
-        members[memberIndex] = character.Key;
-        return SaveFormations(formations, currentIndex);
-    }
-
-    public bool ChangeCharacterFormation(uint slot, uint serial, int formationIndex, int memberIndex)
-    {
-        var (formations, currentIndex) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex) || !ValidMemberIndex(formations, memberIndex)
-            || FindCharacter(slot, serial) is not { } character || !HasFormationLayout(character.Key)) return false;
-        var members = formations[formationIndex].CharacterKeys;
-        var previousIndex = members.IndexOf(character.Key);
-        if (previousIndex == memberIndex) return true;
-        if (previousIndex >= 0)
-        {
-            members[previousIndex] = members[memberIndex];
-        }
-        members[memberIndex] = character.Key;
-        return SaveFormations(formations, currentIndex);
-    }
-
-    public bool UnequipCharacter(int formationIndex, int memberIndex)
-    {
-        var (formations, currentIndex) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex) || !ValidMemberIndex(formations, memberIndex)) return false;
-        formations[formationIndex].CharacterKeys[memberIndex] = null;
-        return SaveFormations(formations, currentIndex);
-    }
-
-    public bool ExchangeFormationCharacters(int formationIndex, int firstMemberIndex, int secondMemberIndex)
-    {
-        var (formations, currentIndex) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex) || !ValidMemberIndex(formations, firstMemberIndex)
-            || !ValidMemberIndex(formations, secondMemberIndex)) return false;
-        (formations[formationIndex].CharacterKeys[firstMemberIndex], formations[formationIndex].CharacterKeys[secondMemberIndex]) =
-            (formations[formationIndex].CharacterKeys[secondMemberIndex], formations[formationIndex].CharacterKeys[firstMemberIndex]);
-        return SaveFormations(formations, currentIndex);
-    }
-
-    public bool ReplaceFormation(int formationIndex, IReadOnlyList<(string CharacterId, uint Slot, uint Serial)> items)
-    {
-        var (formations, currentIndex) = CopyFormations();
-        if (!ValidFormationIndex(formations, formationIndex) || items.Count > formations[formationIndex].CharacterKeys.Count) return false;
-        var keys = Enumerable.Repeat<string?>(null, 4).ToList();
-        var index = 0;
-        foreach (var item in items)
-        {
-            if (item is ("None", 0, 0))
-            {
-                index++;
-                continue;
-            }
-            var character = FindCharacter(item.Slot, item.Serial);
-            if (character == null || !HasFormationLayout(character.Key) || world.Assets.Characters[character.Key].CharacterId != item.CharacterId
-                || keys.Contains(character.Key, StringComparer.Ordinal)) return false;
-            keys[index++] = character.Key;
-        }
-        formations[formationIndex].CharacterKeys = keys;
-        return SaveFormations(formations, currentIndex);
-    }
-
-    private (List<PlayerFormationData> Formations, int CurrentIndex) CopyFormations()
-    {
-        var data = Data;
-        var source = data?.Formations ?? _sessionFormations;
-        var formations = source == null
-            ? PlayerPersistence.DefaultFormations(data?.Characters ?? DefaultRoster()
-                .Select((key, index) => new CharacterData { Key = key, Slot = checked((uint)index + 1), Serial = 1 }).ToList(), world.Assets)
-            : source.Select(formation => new PlayerFormationData
-                { Name = formation.Name, UgcId = formation.UgcId, CharacterKeys = formation.CharacterKeys.ToList() }).ToList();
-        return (formations, data?.CurrentFormationIndex ?? _sessionCurrentFormationIndex);
-    }
-
-    private bool SaveFormations(List<PlayerFormationData> formations, int currentIndex)
-    {
-        if (formations.Count is < 1 or > 10 || (uint)currentIndex >= (uint)formations.Count
-            || formations.Any(formation => formation.CharacterKeys.Count != 4))
-            throw new InvalidDataException("Invalid character formation state.");
-        // A profile that displays an unavailable saved slot as empty must not erase it
-        // when the client sends back its visible team, or overwrite it during a swap.
-        var stored = Data?.Formations ?? _sessionFormations;
-        if (stored != null)
-        {
-            if (stored.Count != formations.Count) return false;
-            for (var team = 0; team < stored.Count; team++)
-            {
-                var members = formations[team].CharacterKeys;
-                for (var slot = 0; slot < members.Count; slot++)
-                {
-                    var saved = stored[team].CharacterKeys[slot];
-                    if (members[slot] is { } member && member != saved && !HasFormationLayout(member)) return false;
-                    if (saved == null || members[slot] == saved || HasFormationLayout(saved)) continue;
-                    if (members[slot] != null) return false;
-                    members[slot] = saved;
-                }
-            }
-        }
-        var ownedKeys = (Data?.Characters ?? DefaultRoster()
-            .Select((key, index) => new CharacterData { Key = key, Slot = checked((uint)index + 1), Serial = 1 }).ToList())
-            .Select(character => character.Key).ToHashSet(StringComparer.Ordinal);
-        if (formations.Any(formation => formation.CharacterKeys.OfType<string>().Any(key => !ownedKeys.Contains(key))
-            || formation.CharacterKeys.OfType<string>().Distinct(StringComparer.Ordinal).Count() !=
-                formation.CharacterKeys.OfType<string>().Count()))
-            throw new InvalidDataException("Character formation contains an unowned or duplicate character.");
-        var keys = ReplicatedMembers(formations[currentIndex]);
-        if (keys.Length == 0) return false;
-        var oldKey = CharacterKey;
-        var nextKey = keys.Contains(oldKey, StringComparer.Ordinal) ? oldKey : keys[0];
-        if (nextKey != oldKey && (!_possessionAcknowledged || _teleportDestination != null
-            || world.Actions.IsInState(CharacterState.Dead) || world.Actions.IsInState(CharacterState.HitStun)
-            || world.Actions.IsInState(CharacterState.Dialogue) || world.Actions.IsInState(CharacterState.Driving))) return false;
-        // Resolve every new actor and outgoing RPC before committing the candidate save.
-        var prepared = keys.Where(key => !_spawnedCharacters.ContainsKey(key))
-            .ToDictionary(key => key, PrepareCharacterSpawn, StringComparer.Ordinal);
-        var controller = world.ActorObject(_pawn).Layout.Get<NetworkGuid>("controller");
-        var changed = nextKey == oldKey ? ((uint Index, BitBuffer Data)?)null
-            : world.PacketProjection.CharacterChanged(world.Profile, world.Assets.Characters[nextKey].CharacterId,
-                world.Assets.Characters[oldKey].CharacterId);
-        var restartIndex = changed == null ? (uint?)null : world.Profile.Rpc(MintServerRpc.ClientRestart);
-        var location = changed == null || world.Profile.UsesReferenceLayouts ? ((uint Index, BitBuffer Data)?)null
-            : world.PacketProjection.SetLocation(world.Profile, world.Actors[_pawn].Position, _lastMove?.ControlRotation);
-        var copy = formations.Select(formation => new PlayerFormationData
-            { Name = formation.Name, UgcId = formation.UgcId, CharacterKeys = formation.CharacterKeys.ToList() }).ToList();
-        if (_persistence != null)
-        {
-            _persistence.Update(data =>
-            {
-                data.Formations = copy;
-                data.CurrentFormationIndex = currentIndex;
-                data.ActiveCharacter = nextKey;
-                if (nextKey != oldKey && _lastMove is { } move) WriteSavedPosition(data, move.Location);
-            });
-        }
-        else
-        {
-            _sessionFormations = copy;
-            _sessionCurrentFormationIndex = currentIndex;
-        }
-        foreach (var (key, layouts) in prepared)
-        {
-            SpawnCharacter(controller, _state, key, world.Actors[_pawn].Position, layouts);
-        }
-        if (changed is { } change && restartIndex is { } index)
-        {
-            var character = FindCharacterByKey(nextKey);
-            SelectCharacterPawn(controller, nextKey, character.Slot, character.Serial);
-            var rpcs = world.ActorObject(controller).Rpcs;
-            rpcs.Add(world.PacketProjection.PlayerObject(index, _pawn));
-            if (location is { } correction) rpcs.Add(correction);
-            rpcs.Add(change);
-        }
-        else RefreshFormationActors(controller, keys);
-        FormationReplicationPending = true;
-        return true;
-    }
-
-    private CharacterData? FindCharacter(uint slot, uint serial) =>
-        (Data?.Characters ?? DefaultRoster()
-            .Select((key, index) => new CharacterData { Key = key, Slot = checked((uint)index + 1), Serial = 1 }).ToList())
-        .SingleOrDefault(character => character.Slot == slot && character.Serial == serial);
-
-    private CharacterData FindCharacterByKey(string key) =>
-        Data?.Characters.Single(character => character.Key == key)
-        ?? new CharacterData { Key = key, Slot = checked((uint)DefaultRoster().ToList().IndexOf(key) + 1) };
-
-
-    private static bool ValidFormationIndex(IReadOnlyList<PlayerFormationData> formations, int index) =>
-        (uint)index < (uint)formations.Count;
-
-    private static bool ValidMemberIndex(IReadOnlyList<PlayerFormationData> formations, int index) => index is >= 0 and < 4;
-
+    public PlayerFormationsSnapshot GetFormationsSnapshot() => Formations.GetFormationsSnapshot();
+    public bool ActivateFormation(int formationIndex) => Formations.ActivateFormation(formationIndex);
+    public bool RenameFormation(int formationIndex, string name) => Formations.RenameFormation(formationIndex, name);
+    public bool EquipCharacter(uint slot, uint serial, int formationIndex) => Formations.EquipCharacter(slot, serial, formationIndex);
+    public bool ChangeCharacterFormation(uint slot, uint serial, int formationIndex, int memberIndex) =>
+        Formations.ChangeCharacterFormation(slot, serial, formationIndex, memberIndex);
+    public bool UnequipCharacter(int formationIndex, int memberIndex) => Formations.UnequipCharacter(formationIndex, memberIndex);
+    public bool ExchangeFormationCharacters(int formationIndex, int firstMemberIndex, int secondMemberIndex) =>
+        Formations.ExchangeFormationCharacters(formationIndex, firstMemberIndex, secondMemberIndex);
+    public bool ReplaceFormation(int formationIndex, IReadOnlyList<(string CharacterId, uint Slot, uint Serial)> items) =>
+        Formations.ReplaceFormation(formationIndex, items);
     public void SetLockDirection() { if (_state.Valid) world.ActorObject(_state).Layout.Set("server_ready_flag", true); }
     public void Rename(string name)
     {

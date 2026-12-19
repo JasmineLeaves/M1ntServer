@@ -19,29 +19,27 @@ public static class InventoryRpcPackets
             writer.Bit(true);
             writer.Write(MintServerProtocolProfiles.InventoryNotifyTypeBits, setAmount ? 8UL : 1UL);
             writer.Bit(true);
-            writer.Write(16, 1);
-            writer.Name(UnrealName.Custom(item.TemplateId));
-            // Ordinary persistent instances use a separate serial namespace from character instances.
-            writer.U32(unchecked((uint)item.InstanceId));
-            writer.U32(unchecked((uint)(item.InstanceId >> 32)) | 0x80000000);
-            writer.Write(64, checked((ulong)item.Quantity));
-            writer.U32(0);
-            writer.Write(64, 0);
-            writer.Write(64, 0);
-            for (var index = 0; index < 6; index++) writer.Write(16, 0);
-            writer.F64(0);
-            writer.Write(64, 0);
-            writer.Bit(false);
-            writer.U32(0);
-            writer.String("");
-            writer.Bit(true); // ParameterWrapperArray argument: native ADD reads int32 flags; SETAMOUNT reads int64.
-            writer.Write(16, 1);
-            writer.Write(6, setAmount ? 7UL : 6UL);
-            writer.Name(new(0, null));
-            writer.Write(16, setAmount ? 8UL : 4UL);
-            if (setAmount) writer.Write(64, checked((ulong)item.Quantity));
-            else writer.U32(0);
-            writer.U32(0);
+            WriteInventoryPayload(writer, profile, itemWriter =>
+            {
+                itemWriter.Write(16, 1);
+                itemWriter.Name(UnrealName.Custom(item.TemplateId));
+                // Ordinary persistent instances use a separate serial namespace from character instances.
+                itemWriter.U32(unchecked((uint)item.InstanceId));
+                itemWriter.U32(unchecked((uint)(item.InstanceId >> 32)) | 0x80000000);
+                itemWriter.Write(64, checked((ulong)item.Quantity));
+                itemWriter.U32(0);
+                itemWriter.Write(64, 0);
+                itemWriter.Write(64, 0);
+                for (var index = 0; index < 6; index++) itemWriter.Write(16, 0);
+                itemWriter.F64(0);
+                itemWriter.Write(64, 0);
+                itemWriter.Bit(false);
+                itemWriter.U32(0);
+                itemWriter.String("");
+            });
+            // ParameterWrapperArray argument: native ADD reads int32 flags; SETAMOUNT reads int64.
+            SocialAndGachaWire.WriteWrapperArray(writer,
+                [setAmount ? SocialAndGachaWire.WrapInt64(item.Quantity) : SocialAndGachaWire.WrapInt32(0)]);
         });
     }
 
@@ -122,32 +120,52 @@ public static class InventoryRpcPackets
             writer.Packed(inventory.Value);
             writer.Bit(true);
             // Type 3 only registers absent items. Type 43 invokes the same full
-            // item loader on the existing identity (native 0x147a5daa0).
+            // item loader on the existing identity.
             writer.Write(MintServerProtocolProfiles.InventoryNotifyTypeBits, notifyType);
             writer.Bit(true);
-            writer.Write(16, checked((ushort)items.Count));
-            foreach (var item in items)
+            WriteInventoryPayload(writer, profile, itemWriter =>
             {
-                writer.Name(UnrealName.Custom(item.ItemId));
-                writer.U32(item.Slot);
-                writer.U32(item.Serial);
-                writer.Write(64, 1); // One owned character item.
-                writer.U32(0); // Durable.
-                writer.Write(64, 0); // CreateTime.
-                writer.Write(64, 0); // ExpireTime.
-                // The character item loader skips all character fields when this
-                // array is empty. One complete reflected record is required.
-                writer.Write(16, 1);
-                WriteCharacterItem(writer, item);
-                for (var i = 0; i < 5; i++) writer.Write(16, 0);
-                writer.F64(0); // ShortcutUseTimer.
-                writer.Write(64, 0); // CanUseUtcTimeTicks.
-                writer.Bit(false); // bIsTemporary.
-                writer.U32(0); // IsEquiped; formation and actor state are sent separately.
-                writer.String(""); // ExtraJsonData.
-            }
+                itemWriter.Write(16, checked((ushort)items.Count));
+                foreach (var item in items)
+                {
+                    itemWriter.Name(UnrealName.Custom(item.ItemId));
+                    itemWriter.U32(item.Slot);
+                    itemWriter.U32(item.Serial);
+                    itemWriter.Write(64, 1); // One owned character item.
+                    itemWriter.U32(0); // Durable.
+                    itemWriter.Write(64, 0); // CreateTime.
+                    itemWriter.Write(64, 0); // ExpireTime.
+                    // The character item loader skips all character fields when this
+                    // array is empty. One complete reflected record is required.
+                    itemWriter.Write(16, 1);
+                    WriteCharacterItem(itemWriter, item, profile);
+                    for (var i = 0; i < 5; i++) itemWriter.Write(16, 0);
+                    itemWriter.F64(0); // ShortcutUseTimer.
+                    itemWriter.Write(64, 0); // CanUseUtcTimeTicks.
+                    itemWriter.Bit(false); // bIsTemporary.
+                    itemWriter.U32(0); // IsEquiped; formation and actor state are sent separately.
+                    itemWriter.String(""); // ExtraJsonData.
+                }
+            });
             writer.Bit(false); // Default, empty ParameterWrapperArray argument.
         });
+    }
+
+    private static bool UsesItemPayloadFraming(MintServerProtocolProfile profile) =>
+        profile.ClientVersion == "1.6.5";
+
+    private static void WriteInventoryPayload(BitWriter writer, MintServerProtocolProfile profile, Action<BitWriter> writeItems)
+    {
+        if (!UsesItemPayloadFraming(profile))
+        {
+            writeItems(writer);
+            return;
+        }
+        var inner = new BitWriter();
+        writeItems(inner);
+        var payload = InventoryPayloadCodec.EncodeUncompressed(inner.Buffer);
+        writer.Write(16, checked((ushort)payload.Length));
+        writer.Bytes(payload);
     }
 
     private static void ValidateCharacterItems(NetworkGuid inventory, IReadOnlyList<CharacterInventoryItem> items)
@@ -213,7 +231,7 @@ public static class InventoryRpcPackets
         }
     }
 
-    private static void WriteCharacterItem(BitWriter writer, CharacterInventoryItem item)
+    private static void WriteCharacterItem(BitWriter writer, CharacterInventoryItem item, MintServerProtocolProfile profile)
     {
         var vitals = item.Vitals ?? item.Attributes.InitialVitals;
         writer.U32(checked((uint)item.Level));
@@ -243,11 +261,21 @@ public static class InventoryRpcPackets
         }
         writer.Write(16, checked((ushort)item.PassiveSkills.Count));
         foreach (var skill in item.PassiveSkills) writer.Name(UnrealName.Custom(skill));
-        // Empty StolenAbility retains the native constructor's enum/scale defaults.
-        writer.Packed(0); // AbilityCfg.AbilityClass.
-        writer.Write(8, 15); writer.Write(8, 2);
-        writer.F32(1); // AbilityCfg.ChangeAvatarCapsuleScale.
-        writer.Packed(0); writer.F32(0); // TargetAvatarClass, TargetAtk.
+        if (UsesItemPayloadFraming(profile))
+        {
+            // 1.6.5 FStolenAbilityNetInfo: two empty TSoftClassPtr (FString path at EngineNetVer=28) and float TargetAtk.
+            WriteEmptySoftObjectPath(writer); // AbilityClass.
+            WriteEmptySoftObjectPath(writer); // TargetAvatarClass.
+            writer.F32(0); // TargetAtk.
+        }
+        else
+        {
+            // Legacy FStolenAbility retains the native constructor's enum/scale defaults.
+            writer.Packed(0); // AbilityCfg.AbilityClass.
+            writer.Write(8, 15); writer.Write(8, 2);
+            writer.F32(1); // AbilityCfg.ChangeAvatarCapsuleScale.
+            writer.Packed(0); writer.F32(0); // TargetAvatarClass, TargetAtk.
+        }
         writer.Write(16, checked((ushort)item.CitySkills.Count));
         foreach (var skill in item.CitySkills) { writer.Name(UnrealName.Custom(skill.Id)); writer.U32(skill.Level); }
         writer.Write(16, item.EquippedFashionId == null ? 0u : 1u);
@@ -267,8 +295,19 @@ public static class InventoryRpcPackets
             }
         }
         writer.Write(16, 0); // DecorationEquipData.
+        if (UsesItemPayloadFraming(profile))
+            writer.Write(16, 0); // 1.6.5 DecorationEmojiEquipData.
         writer.Write(16, checked((ushort)item.ClaimedBreakthroughRewards.Count));
         foreach (var stage in item.ClaimedBreakthroughRewards) writer.U32(stage);
         for (var i = 0; i < 4; i++) writer.U32(0);
+    }
+
+    private static void WriteEmptySoftObjectPath(BitWriter writer)
+    {
+        // Verified against 1.6.5 HTGame.exe (0x8a3dd91 sets EngineNetVer=28 < 29):
+        // FSoftClassProperty::NetSerializeItem (0x18f6290) -> FNetBitReader::operator<<(FSoftObjectPtr&) (0x17e2630)
+        // -> FArchiveUObject::SerializeSoftObjectPtr (0x1794c30) -> FNetBitReader::operator<<(FSoftObjectPath&) (0x17e25a0)
+        // -> FArchive::operator<<(FString&) (0x1507480). Empty FString serializes as int32(0).
+        writer.U32(0);
     }
 }

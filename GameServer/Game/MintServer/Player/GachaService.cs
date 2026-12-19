@@ -1,6 +1,8 @@
 using System.Text.Json;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
+using MintServer.GameServer.Game.MintServer.Domain;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
@@ -125,7 +127,7 @@ public sealed class GachaService(MintServerWorld world)
                 SocialAndGachaWire.WrapNameArray([]),
                 SocialAndGachaWire.WrapName(state.CurrentDiceSkin),
             };
-            target.Add(world.PacketProjection.BuildPlayerRpc(initIdx, w => SocialAndGachaWire.WriteWrapperArray(w, items)));
+            target.Add(world.PacketProjection.BuildPlayerRpc(initIdx, w => SocialAndGachaWire.WriteWrapperArray(w, items, includePresence: false)));
         }
 
         if (world.Profile.TryRpc(MintServerRpc.ClientSyncMonopolyLotteryGiftDatas, out var giftIdx))
@@ -135,7 +137,7 @@ public sealed class GachaService(MintServerWorld world)
             {
                 new(ParameterWrapperType.Array, "FMonopolyLotteryGiftData", giftBytes),
             };
-            target.Add(world.PacketProjection.BuildPlayerRpc(giftIdx, w => SocialAndGachaWire.WriteWrapperArray(w, items)));
+            target.Add(world.PacketProjection.BuildPlayerRpc(giftIdx, w => SocialAndGachaWire.WriteWrapperArray(w, items, includePresence: false)));
         }
     }
 
@@ -161,6 +163,7 @@ public sealed class GachaService(MintServerWorld world)
                 var costQty = isOne ? catalog.GashaponBase.OneCurrencyNum : catalog.GashaponBase.TenCurrencyNum;
                 var costId = catalog.GashaponBase.CurrencyId;
                 var rewards = new List<GachaItemAmount>(draws);
+                var acquired = new List<string>();
 
                 if (!HasItem(persistence.Current, costId, costQty))
                 {
@@ -174,9 +177,10 @@ public sealed class GachaService(MintServerWorld world)
                     {
                         var rolled = catalog.RollDrop(pool.DropId, _rng)
                             ?? throw new InvalidDataException($"Missing Gashapon drop for {pool.PoolId}.");
-                        GrantReward(data, rolled.ItemId, rolled.Quantity, rewards);
+                        GrantReward(data, rolled.ItemId, rolled.Quantity, rewards, acquired);
                     }
                 });
+                PublishAcquired(acquired);
 
                 world.Mail.SyncInventory();
                 var rewardNames = rewards.Select(r => r.ItemId).ToArray();
@@ -192,6 +196,7 @@ public sealed class GachaService(MintServerWorld world)
                 if (toRecycle.Count == 0)
                     return new(false, "Empty recycle list.", []);
                 var rewards = new List<GachaItemAmount>();
+                var acquired = new List<string>();
                 var costs = toRecycle.GroupBy(item => item.ItemId, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity), StringComparer.OrdinalIgnoreCase);
                 if (costs.Keys.Any(id => !catalog.GashaponPrizeIds.Contains(id)))
@@ -202,8 +207,9 @@ public sealed class GachaService(MintServerWorld world)
                 persistence.Update(data =>
                 {
                     foreach (var (itemId, qty) in costs) BackpackStacks.Spend(data, itemId, qty);
-                    GrantReward(data, catalog.GashaponBase.ReplacementId, creditQty, rewards);
+                    GrantReward(data, catalog.GashaponBase.ReplacementId, creditQty, rewards, acquired);
                 });
+                PublishAcquired(acquired);
 
                 world.Mail.SyncInventory();
                 QueueGashaponRpc(stateGuid, (int)GashaponMsgSToC.SynConfirmSwitch,
@@ -253,6 +259,7 @@ public sealed class GachaService(MintServerWorld world)
                 if (payment == null) return new(false, "Incomplete blind-box price or insufficient currency.", []);
 
                 var rewards = new List<GachaItemAmount>();
+                var acquired = new List<string>();
                 var newRecords = new List<BlindBoxRecordState>();
                 var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 persistence.Update(data =>
@@ -280,7 +287,7 @@ public sealed class GachaService(MintServerWorld world)
 
                         boxState.DrawsDone++;
                         boxState.DrawnCounts[selected.Key] = checked(Drawn(selected) + 1);
-                        GrantReward(data, selected.Gift.ItemId, selected.Gift.ItemAmount, rewards);
+                        GrantReward(data, selected.Gift.ItemId, selected.Gift.ItemAmount, rewards, acquired);
                         newRecords.Add(new(boxId, selected.Gift.ItemId, boxState.DrawsDone, (sbyte)box.LotteryType, now));
                     }
                     state.BlindBoxRecords.InsertRange(0, newRecords);
@@ -288,6 +295,7 @@ public sealed class GachaService(MintServerWorld world)
                         state.BlindBoxRecords.RemoveRange(200, state.BlindBoxRecords.Count - 200);
                     StoreState(data, state);
                 });
+                PublishAcquired(acquired);
                 world.Mail.SyncInventory();
 
                 QueueBlindBoxRpc(stateGuid, GashaponLotteryMsgSTC.LotteryRec, [
@@ -399,6 +407,7 @@ public sealed class GachaService(MintServerWorld world)
                     return new(true, null, []);
                 }
                 var rewards = new List<GachaItemAmount>();
+                var acquired = new List<string>();
                 var rounds = new List<(int RoundIndex, bool Ten, GachaItemAmount Reward, int DiceVal, int GuaranteeCount, byte CellClass)>();
                 var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 persistence.Update(data =>
@@ -451,7 +460,7 @@ public sealed class GachaService(MintServerWorld world)
                             cellClass = pickDrop?.CellClass ?? 6;
                         }
 
-                        GrantReward(data, rolled.ItemId, rolled.Quantity, rewards);
+                        GrantReward(data, rolled.ItemId, rolled.Quantity, rewards, acquired);
                         poolState.LastAwardItemId = rolled.ItemId;
                         var diceVal = _rng.Next(1, 7);
                         rounds.Add((state.RoundIndex, isTen, rolled, diceVal, poolState.CardPollCount, cellClass));
@@ -461,6 +470,7 @@ public sealed class GachaService(MintServerWorld world)
                         state.MonopolyRecords.RemoveRange(300, state.MonopolyRecords.Count - 300);
                     StoreState(data, state);
                 });
+                PublishAcquired(acquired);
                 world.Mail.SyncInventory();
 
                 var roundArrayBytes = BuildMonopolyRoundArrayBytes(moduleId, poolState, rounds);
@@ -558,7 +568,7 @@ public sealed class GachaService(MintServerWorld world)
         }
     }
 
-    private void GrantReward(PlayerData data, string itemId, long quantity, List<GachaItemAmount> outRewards)
+    private void GrantReward(PlayerData data, string itemId, long quantity, List<GachaItemAmount> outRewards, List<string>? acquired = null)
     {
         if (string.IsNullOrWhiteSpace(itemId) || itemId == "None" || quantity <= 0)
             throw new InvalidDataException("Missing or invalid gacha reward.");
@@ -569,11 +579,8 @@ public sealed class GachaService(MintServerWorld world)
         {
             if (data.Characters.All(c => !string.Equals(c.Key, charKey, StringComparison.OrdinalIgnoreCase)))
             {
-                data.Characters.Add(new()
-                {
-                    Key = charKey,
-                    Slot = checked(data.Characters.Count == 0 ? 1u : data.Characters.Max(c => c.Slot) + 1u),
-                });
+                PlayerPersistence.AddOwnedCharacter(data, world.Assets, charKey, checked(data.Characters.Max(c => c.Slot) + 1u));
+                acquired?.Add(charKey);
                 outRewards.Add(new(itemId, 1));
                 return;
             }
@@ -582,8 +589,17 @@ public sealed class GachaService(MintServerWorld world)
             return;
         }
 
-        AddStackOrCapital(data, itemId, quantity);
+        if (world.Assets.Equipment.Find(itemId) is { } equipment)
+            EquipmentService.Grant(data, world.Assets, equipment, quantity);
+        else
+            AddStackOrCapital(data, itemId, quantity);
         outRewards.Add(new(itemId, quantity));
+    }
+
+    private void PublishAcquired(IReadOnlyList<string> acquired)
+    {
+        if (acquired.Count == 0) return;
+        world.Events.Publish(new CharactersAcquiredEvent(acquired.Distinct(StringComparer.Ordinal).ToArray()));
     }
 
     private string? FindCharacterKey(string itemId)

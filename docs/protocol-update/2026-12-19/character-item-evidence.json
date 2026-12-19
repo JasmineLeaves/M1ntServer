@@ -1,0 +1,378 @@
+{
+  "format": "mintserver-1.6.5-character-item-schema-v1",
+  "release": "1.6.5",
+  "module_sha256": "6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3",
+  "source_capture": "injected_20261219_101523_3796",
+  "types_sha256": "e2269811890157d0abc4f6dde66a275e5f0c8d6c4a3236bb9f8390bc35030f60",
+  "notify_type_bits": 7,
+  "initial_notify_type": 3,
+  "reload_notify_type": 43,
+  "item_payload_header": {
+    "version": 3,
+    "compression_none": 0,
+    "compression_lz4": 1,
+    "checksum": "FCrc::MemCrc32(bytes, byte_len, bit_count)",
+    "deserializer_rva": "0x8a3d9f0"
+  },
+  "struct_fields": {
+    "AwakenEffectData": [
+      {
+        "name": "Unlocked",
+        "kind": "Bool",
+        "offset": 0
+      },
+      {
+        "name": "EffectID",
+        "kind": "Name",
+        "offset": 4
+      }
+    ],
+    "CharacterItemFashionDyeData": [
+      {
+        "name": "FashionID",
+        "kind": "Name",
+        "offset": 0
+      },
+      {
+        "name": "CurrentDyeID",
+        "kind": "Int32",
+        "offset": 8
+      }
+    ],
+    "CharacterItemNetInfo": [
+      {
+        "name": "CharacterLevel",
+        "kind": "Int32",
+        "offset": 0
+      },
+      {
+        "name": "BreakthroughLevel",
+        "kind": "Int32",
+        "offset": 4
+      },
+      {
+        "name": "ForkItemNetId",
+        "kind": "Struct",
+        "offset": 8,
+        "struct": "HTItemNetID"
+      },
+      {
+        "name": "AwakenLevel",
+        "kind": "Int32",
+        "offset": 16
+      },
+      {
+        "name": "SaveHPPercent",
+        "kind": "Float",
+        "offset": 20
+      },
+      {
+        "name": "SaveHPMax",
+        "kind": "Float",
+        "offset": 24
+      },
+      {
+        "name": "SaveCharge",
+        "kind": "Float",
+        "offset": 28
+      },
+      {
+        "name": "SaveHeterochrome",
+        "kind": "Float",
+        "offset": 32
+      },
+      {
+        "name": "SaveSatiety",
+        "kind": "Float",
+        "offset": 36
+      },
+      {
+        "name": "SaveSatietyChangeTime",
+        "kind": "Double",
+        "offset": 40
+      },
+      {
+        "name": "SaveSatietyMaxValue",
+        "kind": "Float",
+        "offset": 48
+      },
+      {
+        "name": "SaveIsDead",
+        "kind": "Bool",
+        "offset": 52
+      },
+      {
+        "name": "EXP",
+        "kind": "Int32",
+        "offset": 56
+      },
+      {
+        "name": "SkillLevelData",
+        "kind": "Array",
+        "offset": 64,
+        "element": "SkillLevelData"
+      },
+      {
+        "name": "EquipmentSlots",
+        "kind": "Array",
+        "offset": 80,
+        "element": "EquipmentStruct"
+      },
+      {
+        "name": "EquipCoreSlots",
+        "kind": "Array",
+        "offset": 96,
+        "element": "EquipmentSlotInfo"
+      },
+      {
+        "name": "FileRead",
+        "kind": "Array",
+        "offset": 112,
+        "element": "FName"
+      },
+      {
+        "name": "AwakenEffectDataLists",
+        "kind": "Array",
+        "offset": 128,
+        "element": "AwakenEffectData"
+      },
+      {
+        "name": "PassiveSkillData",
+        "kind": "Array",
+        "offset": 144,
+        "element": "FName"
+      },
+      {
+        "name": "StolenAbility",
+        "kind": "Struct",
+        "offset": 160,
+        "struct": "StolenAbilityNetInfo"
+      },
+      {
+        "name": "CityAbilityLevelData",
+        "kind": "Array",
+        "offset": 248,
+        "element": "CityAbilityLevelData"
+      },
+      {
+        "name": "AppearanceEquipData",
+        "kind": "Array",
+        "offset": 264,
+        "element": "FName"
+      },
+      {
+        "name": "FashionDyeDataArray",
+        "kind": "Array",
+        "offset": 280,
+        "element": "CharacterItemFashionDyeData"
+      },
+      {
+        "name": "DecorationEquipData",
+        "kind": "Array",
+        "offset": 296,
+        "element": "DecorationEquipData"
+      },
+      {
+        "name": "DecorationEmojiEquipData",
+        "kind": "Array",
+        "offset": 312,
+        "element": "DecorationEmojiEquipData"
+      },
+      {
+        "name": "BreakRewardGetLevels",
+        "kind": "Array",
+        "offset": 328,
+        "element": "std::int32_t"
+      },
+      {
+        "name": "ChiichanRewardCount",
+        "kind": "Int32",
+        "offset": 344
+      },
+      {
+        "name": "ChiichanDailyMaxFons",
+        "kind": "Int32",
+        "offset": 348
+      },
+      {
+        "name": "HanielUIStack",
+        "kind": "Int32",
+        "offset": 352
+      },
+      {
+        "name": "ChaosSinsCore",
+        "kind": "Int32",
+        "offset": 356
+      }
+    ],
+    "CityAbilityLevelData": [
+      {
+        "name": "CityAbilityId",
+        "kind": "Name",
+        "offset": 0
+      },
+      {
+        "name": "CityAbilityLevel",
+        "kind": "Int32",
+        "offset": 8
+      }
+    ],
+    "DecorationEmojiEquipData": [
+      {
+        "name": "FashionID",
+        "kind": "Name",
+        "offset": 0
+      },
+      {
+        "name": "DecorationId",
+        "kind": "Name",
+        "offset": 8
+      },
+      {
+        "name": "EmojiId",
+        "kind": "Name",
+        "offset": 16
+      }
+    ],
+    "HTItemNetID": [
+      {
+        "name": "solt",
+        "kind": "UInt32",
+        "offset": 0
+      },
+      {
+        "name": "serial",
+        "kind": "UInt32",
+        "offset": 4
+      }
+    ],
+    "HTItemNetInfo": [
+      {
+        "name": "ItemID",
+        "kind": "Name",
+        "offset": 0
+      },
+      {
+        "name": "UniqueID",
+        "kind": "Struct",
+        "offset": 8,
+        "struct": "HTItemNetID"
+      },
+      {
+        "name": "Amount",
+        "kind": "Int64",
+        "offset": 16
+      },
+      {
+        "name": "Durable",
+        "kind": "Int32",
+        "offset": 24
+      },
+      {
+        "name": "CreateTime",
+        "kind": "Int64",
+        "offset": 32
+      },
+      {
+        "name": "ExpireTime",
+        "kind": "Int64",
+        "offset": 40
+      },
+      {
+        "name": "CharacterNetInfo",
+        "kind": "Array",
+        "offset": 48,
+        "element": "CharacterItemNetInfo"
+      },
+      {
+        "name": "ForkNetInfo",
+        "kind": "Array",
+        "offset": 64,
+        "element": "ForkItemNetInfo"
+      },
+      {
+        "name": "EquipmentNetInfo",
+        "kind": "Array",
+        "offset": 80,
+        "element": "EquipmentItemNetInfo"
+      },
+      {
+        "name": "FishNetInfo",
+        "kind": "Array",
+        "offset": 96,
+        "element": "FishItemNetInfo"
+      },
+      {
+        "name": "RandomModifyBaseData",
+        "kind": "Array",
+        "offset": 112,
+        "element": "FName"
+      },
+      {
+        "name": "RandomModifyData",
+        "kind": "Array",
+        "offset": 128,
+        "element": "RandomModifyDataSaveStruct"
+      },
+      {
+        "name": "ShortcutUseTimer",
+        "kind": "Double",
+        "offset": 144
+      },
+      {
+        "name": "CanUseUtcTimeTicks",
+        "kind": "Int64",
+        "offset": 152
+      },
+      {
+        "name": "bIsTemporary",
+        "kind": "Bool",
+        "offset": 160
+      },
+      {
+        "name": "IsEquiped",
+        "kind": "Int32",
+        "offset": 164
+      },
+      {
+        "name": "ExtraJsonData",
+        "kind": "String",
+        "offset": 168
+      }
+    ],
+    "SkillLevelData": [
+      {
+        "name": "SkillID",
+        "kind": "Name",
+        "offset": 0
+      },
+      {
+        "name": "SkillTag",
+        "kind": "Name",
+        "offset": 8
+      },
+      {
+        "name": "SkillLevel",
+        "kind": "Int32",
+        "offset": 16
+      }
+    ],
+    "StolenAbilityNetInfo": [
+      {
+        "name": "AbilityClass",
+        "kind": "SoftClass",
+        "offset": 0
+      },
+      {
+        "name": "TargetAvatarClass",
+        "kind": "SoftClass",
+        "offset": 40
+      },
+      {
+        "name": "TargetAtk",
+        "kind": "Float",
+        "offset": 80
+      }
+    ]
+  }
+}

@@ -8,7 +8,7 @@ public sealed record SocialSnapshot(IReadOnlyList<SocialProfile> Friends, IReadO
     IReadOnlyList<SocialProfile> Blocked);
 
 /// <summary>Serializes social transactions on the same connection and lock as account/player storage.</summary>
-public sealed class SocialStore
+public sealed class SocialStore : ISocialStore
 {
     private readonly MintServerDatabase _database;
     internal SocialStore(MintServerDatabase database) => _database = database;
@@ -23,10 +23,13 @@ public sealed class SocialStore
             ReadProfiles("SELECT blocked_id FROM social_blocks WHERE owner_id=$id ORDER BY blocked_id", owner));
     }));
 
-    public string ChangeRelationship(long owner, long target, string action) => _database.Synchronized(() => _database.Transaction(() =>
+    public bool IsFriend(long owner, long target) => _database.Synchronized(() => Linked(owner, target));
+
+    public string ChangeRelationship(long owner, long target, string action, bool requireMatch = false) => _database.Synchronized(() => _database.Transaction(() =>
     {
         RequireAccount(owner);
         RequireAccount(target);
+        string Unmatched(string message) => requireMatch ? throw new InvalidOperationException(message) : message;
         if (owner == target) throw new ArgumentException("Cannot change a relationship with yourself.");
         switch (action)
         {
@@ -53,12 +56,12 @@ public sealed class SocialStore
             case "reject":
                 return _database.Execute("DELETE FROM social_requests WHERE sender_id=$b AND recipient_id=$a", ("$a", owner), ("$b", target)) > 0
                     ? "Incoming friend request removed."
-                    : "No incoming friend request from that account.";
+                    : Unmatched("No incoming friend request from that account.");
             case "remove":
                 var removedFriends = DeleteFriends(owner, target);
                 var removedRequests = DeleteRequests(owner, target);
                 if (removedFriends > 0) return "Friend removed.";
-                return removedRequests > 0 ? "Pending friend requests removed." : "No friendship or pending request with that account.";
+                return removedRequests > 0 ? "Pending friend requests removed." : Unmatched("No friendship or pending request with that account.");
             case "block":
                 if (!Exists("SELECT 1 FROM social_blocks WHERE owner_id=$a AND blocked_id=$b", owner, target))
                 {
@@ -71,7 +74,7 @@ public sealed class SocialStore
             case "unblock":
                 return _database.Execute("DELETE FROM social_blocks WHERE owner_id=$a AND blocked_id=$b", ("$a", owner), ("$b", target)) > 0
                     ? "Account removed from your block list."
-                    : "No matching entry in your block list.";
+                    : Unmatched("No matching entry in your block list.");
             default: throw new ArgumentException("Unknown relationship action.");
         }
     }));

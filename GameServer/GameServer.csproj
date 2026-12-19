@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.csproj" />
+    <ProjectReference Include="..\GameData\GameData.csproj" />
     <ProjectReference Include="..\NteProtocol\NteProtocol.csproj" />
   </ItemGroup>
 

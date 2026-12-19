@@ -15,16 +15,7 @@ MATERIAL = 'SkillUpMaterial_01_lv1'
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'player_033_adler'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-                if not field['reference_custom_index']})
-    display = json.loads((ROOT / 'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json').read_text(encoding='utf-8'))
-    for field in display['controlled_fields']:
-        if 'player_033_adler' in field['layout']:
-            wire.LAYOUTS['HTPlayerCharacter'][1][field['command']['relative_handle']] = ('is_controlled_character', 'PropertyBool')
+    wire.load_current_profile('player_033_adler')
 
     server = Server()
     server.config.update(ProtocolProfile='current', PlayerCharacter='player_033_adler', DatabaseEnabled=True,

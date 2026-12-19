@@ -60,7 +60,7 @@ internal static class PlayerCustomizationSender
         if (!world.Profile.TryRpc(MintServerRpc.ClientAppearanceRpc, out var index)) return;
         world.ActorObject(world.Player.StateGuid).Rpcs.Add(PlayerRpcPackets.Build(index, w =>
         {
-            w.Write(3, (ulong)type);
+            w.Write(MintServerProtocolProfiles.AppearanceMsgSToCBits, (ulong)type);
             SocialAndGachaWire.WriteWrapperArray(w, args);
         }));
     }

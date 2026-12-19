@@ -1,9 +1,11 @@
+using System.Text.Json;
 using MintServer.Database;
+using MintServer.GameServer.Game.MintServer.State;
 
 namespace MintServer.GameServer.Game.MintServer.Social;
 
-/// <summary>Server-owned social behavior. Native friend and ChatSDK codecs remain unimplemented.</summary>
-public sealed class SocialService(SocialStore store)
+/// <summary>Server-owned friendships, remarks and chat history.</summary>
+public sealed class SocialService(ISocialStore store)
 {
     public static SocialProfile Gm { get; } = new(0, "GM", 1, PlayerData.DefaultAvatarId, true);
 
@@ -13,7 +15,25 @@ public sealed class SocialService(SocialStore store)
         return snapshot with { Friends = new[] { Gm }.Concat(snapshot.Friends).ToArray() };
     }
 
-    public string ChangeRelationship(long owner, long target, string action)
+    internal bool IsFriend(long owner, long target) => target == Gm.Id || store.IsFriend(owner, target);
+
+    internal void SetRemark(PlayerPersistence persistence, long target, string remark)
+    {
+        const string key = "social.remarks.v1";
+        if (!IsFriend(persistence.Current.AccountId, target)) throw new InvalidDataException("A remark requires a friend.");
+        if (remark.Any(char.IsControl)) throw new InvalidDataException("Invalid friend remark.");
+        persistence.Update(data =>
+        {
+            var remarks = data.Features.TryGetValue(key, out var saved)
+                ? saved.Deserialize<Dictionary<long, string>>() ?? throw new InvalidDataException("Invalid friend remarks.")
+                : new Dictionary<long, string>();
+            if (string.IsNullOrWhiteSpace(remark)) remarks.Remove(target);
+            else remarks[target] = remark;
+            data.Features[key] = JsonSerializer.SerializeToElement(remarks);
+        });
+    }
+
+    public string ChangeRelationship(long owner, long target, string action, bool requireMatch = false)
     {
         if (target == Gm.Id)
         {
@@ -21,7 +41,7 @@ public sealed class SocialService(SocialStore store)
             if (action is "request" or "accept") return "GM is already your friend.";
             throw new ArgumentException("The built-in GM friend cannot be removed or blocked.");
         }
-        return store.ChangeRelationship(owner, target, action);
+        return store.ChangeRelationship(owner, target, action, requireMatch);
     }
 
     public IReadOnlyList<ChatMessage> Send(long sender, long recipient, string text) =>

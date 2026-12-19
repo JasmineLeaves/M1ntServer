@@ -22,14 +22,14 @@ internal static class ClientVersionTests
             if (!condition) throw new InvalidOperationException("Client version assertion failed.");
         }
 
-        Check("new defaults select the 1.5.14 native profile and observed Mint character", () =>
+        Check("new defaults select the 1.6.5 native profile and observed Mint character", () =>
         {
             var config = new MintServerConfiguration();
             var profile = MintServerProtocolProfiles.Select(config.ProtocolProfile);
             Require(config.ProtocolProfile == MintServerConfiguration.DefaultProtocolProfile);
             Require(profile == MintServerProtocolProfiles.NativeClient && profile.CanStart);
-            Require(profile.ClientVersion == MintServerProtocol.ClientVersion && profile.ClientVersion == "1.5.14");
-            Require(profile.NetworkVersion == 1039291632 && !profile.UsesReferenceLayouts);
+            Require(profile.ClientVersion == MintServerProtocol.ClientVersion && profile.ClientVersion == "1.6.5");
+            Require(profile.NetworkVersion == 665400085 && !profile.UsesReferenceLayouts);
             Require(config.PlayerCharacter == MintServerConfiguration.DefaultPlayerCharacter && config.PlayerCharacter == "Player_019_Mint");
             Require(!config.NativeLoginEnabled);
             Require(new PlayerData().AvatarId == PlayerData.DefaultAvatarId && PlayerData.DefaultAvatarId == "1019");
@@ -62,18 +62,18 @@ internal static class ClientVersionTests
             var abilities = MintServerLayouts.Create("AbilitySystemComponent", profile)["activatable_abilities"];
             Require(abilities.Index == 7 && abilities.Kind == "FastArraySerializerClassic<GameplayAbilitySpec>");
         });
-        Check("1.5.14 exposes verified metadata, NetworkVersion and is ready for startup", () =>
+        Check("1.6.5 exposes verified metadata, NetworkVersion and is ready for startup", () =>
         {
-            var profile = MintServerProtocolProfiles.Select("1.5.14");
-            Require(profile == MintServerProtocolProfiles.Select("1.5.14", true));
-            Require(profile == MintServerProtocolProfiles.Select("native-8cc26492f4d7"));
-            Require(profile == MintServerProtocolProfiles.Select("8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657"));
-            Require(profile.ClientVersion == "1.5.14" && profile.NetworkVersion == 1039291632);
+            var profile = MintServerProtocolProfiles.Select("1.6.5");
+            Require(profile == MintServerProtocolProfiles.Select("1.6.5", true));
+            Require(profile == MintServerProtocolProfiles.Select("native-6417e7c8dbfb"));
+            Require(profile == MintServerProtocolProfiles.Select("6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3"));
+            Require(profile.ClientVersion == "1.6.5" && profile.NetworkVersion == 665400085);
             Require(profile.Rpc(MintServerRpc.ClientInitAndReliableLotteryInfo) > 0 && profile.CanStart);
-            Require(profile.TryServerRpc("PlayerState", 497, out var heartbeat) && heartbeat == MintServerRpc.ServerHeartbeat);
+            Require(profile.TryServerRpc("PlayerState", 512, out var heartbeat) && heartbeat == MintServerRpc.ServerHeartbeat);
             Require(profile.TryHandle("HTGameState", "hotta_server_date_time_now", out var now) && now == 24);
-            Require(profile.TryLayoutBound("PlayerState", out var bound) && bound == 882);
-            Require(profile.TryLayoutBound("HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", out var mintBound) && mintBound == 213);
+            Require(profile.TryLayoutBound("PlayerState", out var bound) && bound == 907);
+            Require(profile.TryLayoutBound("HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", out var mintBound) && mintBound == 222);
             Require(profile.TryLayoutBound("WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C", out var mintWeaponBound) && mintWeaponBound == 13);
             Require(profile.TryLayoutBound("WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Player_Adler.Weapon_Player_Adler_C", out var adlerWeaponBound) && adlerWeaponBound == 13);
             Require(profile.TryLayoutBound("WeaponBase@/Game/sequence_pack/SkillsAnimation_Live/haniel/Weapon_Player_Haniel_2.Weapon_Player_Haniel_2_C", out var hanielWeaponBound) && hanielWeaponBound == 13);
@@ -86,14 +86,16 @@ internal static class ClientVersionTests
             var abilities = MintServerLayouts.Create("AbilitySystemComponent", profile)["activatable_abilities"];
             Require(abilities.Index == 7 && abilities.Kind == "FastArraySerializerClassic<GameplayAbilitySpec>");
         });
-        Check("retired 1.3.10, 1.5.6 and 1.5.13 protocols are rejected as runtime profiles", () =>
+        Check("retired 1.3.10, 1.5.6, 1.5.13 and 1.5.14 protocols are rejected as runtime profiles", () =>
         {
             foreach (var retired in new[]
             {
                 "1.3.10", "1.5.6", "64ed3cae0b5f", "native-64ed3cae0b5f",
                 "64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec",
                 "1.5.13", "native-c3d9eecfb185",
-                "c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3"
+                "c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3",
+                "1.5.14", "8cc26492f4d7", "native-8cc26492f4d7",
+                "8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657"
             })
             {
                 try { _ = MintServerProtocolProfiles.Select(retired); throw new InvalidOperationException($"Retired protocol {retired} was not rejected."); }

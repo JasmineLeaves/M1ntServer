@@ -7,7 +7,8 @@ using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
 using MintServer.GameServer.Game.MintServer.Activities;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
@@ -63,7 +64,7 @@ internal static class MailTests
         public void Dispatch(int op, BitBuffer? payload = null, NetworkGuid? actor = null)
         {
             RpcDispatcher.Dispatch(Session, actor ?? World.Player.StateGuid, World.Actors[World.Player.StateGuid].Archetype,
-                679, (payload ?? Vector(op)).Reader());
+                World.Profile.Rpc(MintServerRpc.ServerMailRPC), (payload ?? Vector(op)).Reader());
         }
         public long Quantity() => World.Player.SavedData!.Inventory.Sum(item => item.Quantity);
         public string Saved() => JsonSerializer.Serialize(Database.LoadPlayer(Account));
@@ -90,8 +91,11 @@ internal static class MailTests
                 Require((int)value.Operation == op && value.Id == (op <= 6 ? "mail-1" : null));
             }
             var profile = MintServerProtocolProfiles.CurrentClient;
-            Require(profile.TryServerRpc("PlayerState", 679, out var rpc) && rpc == MintServerRpc.ServerMailRPC);
-            Require(profile.Rpc(MintServerRpc.ClientMailRPC) == 324 && !profile.TryServerRpc("PlayerControllerBase", 679, out _));
+            var serverMailRpc = profile.Rpc(MintServerRpc.ServerMailRPC);
+            Require(serverMailRpc == 696 && profile.TryServerRpc("PlayerState", serverMailRpc, out var rpc)
+                && rpc == MintServerRpc.ServerMailRPC);
+            Require(profile.Rpc(MintServerRpc.ClientMailRPC) == 334
+                && !profile.TryServerRpc("PlayerControllerBase", serverMailRpc, out _));
         });
         Check("trailing, truncated, wrong-owner and malformed wrappers cannot commit rewards", f =>
         {
@@ -329,18 +333,27 @@ internal static class MailTests
         Require(stream.Position == stream.Length); return result;
     }
 
-    private static (uint Slot, uint Serial) ReadStack(BitReader reader, long amount, bool set, string templateId = Material)
+    private static (uint Slot, uint Serial) ReadStack(BitReader outer, long amount, bool set, string templateId = Material)
     {
-        Require(reader.Bit()); _ = reader.Packed(); Require(reader.Bit() && reader.Read(7) == (set ? 8UL : 1UL));
-        Require(reader.Bit() && reader.Read(16) == 1 && reader.Name().Text == templateId);
+        Require(outer.Bit()); _ = outer.Packed(); Require(outer.Bit() && outer.Read(7) == (set ? 8UL : 1UL));
+        Require(outer.Bit());
+        var payloadLength = checked((int)outer.Read(16));
+        var payloadBytes = new byte[payloadLength];
+        for (var i = 0; i < payloadLength; i++) payloadBytes[i] = checked((byte)outer.Read(8));
+        var reader = InventoryPayloadCodec.DecodeUncompressed(payloadBytes).Reader();
+        Require(reader.Read(16) == 1 && reader.Name().Text == templateId);
         var slot = reader.U32(); var serial = reader.U32();
         Require(slot != 0 && serial == 0x80000000 && reader.Read(64) == (ulong)amount);
         Require(reader.U32() == 0 && reader.Read(64) == 0 && reader.Read(64) == 0);
         for (var index = 0; index < 6; index++) Require(reader.Read(16) == 0);
         Require(reader.F64() == 0 && reader.Read(64) == 0 && !reader.Bit() && reader.U32() == 0 && reader.String() == "");
-        Require(reader.Bit() && reader.Read(16) == 1 && reader.Read(6) == (set ? 7UL : 6UL));
-        var name = reader.Name(); Require(name.Text == null && name.Index == 0 && reader.Read(16) == (set ? 8UL : 4UL));
-        Require((set ? reader.Read(64) : reader.U32()) == (set ? (ulong)amount : 0) && reader.U32() == 0 && reader.Remaining == 0);
+        Require(reader.Remaining == 0);
+        var parameters = SocialAndGachaWire.ReadWrapperArray(outer);
+        Require(parameters.Count == 1);
+        Require(set
+            ? parameters[0].Type == ParameterWrapperType.Int64 && SocialAndGachaWire.UnwrapInt64(parameters[0]) == amount
+            : parameters[0].Type == ParameterWrapperType.Int32 && SocialAndGachaWire.UnwrapInt32(parameters[0]) == 0);
+        Require(outer.Remaining == 0);
         return (slot, serial);
     }
 

@@ -2,7 +2,8 @@ using System.Net;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
@@ -105,6 +106,75 @@ internal static class CombatTests
             service.SetBase(new(100), "Charge", 20);
             Require(service.CanActivate(new(100), ability));
         });
+        Check("aggregate costs, unknown costs and missing cooldowns reject before any mutation", () =>
+        {
+            var clock = new Clock();
+            var ability = new AbilityDefinition("/Game/A", "Default__A_C", 2);
+            var definition = new AbilityCombatDefinition(ability.ReflectedClass, 3, new HashSet<string> { "CoolDown.Skill" },
+                [new("Charge", EffectModifierOperation.AddBase, -10), new("Charge", EffectModifierOperation.AddBase, -8)],
+                [], [], new Dictionary<string, IReadOnlyList<string>>());
+            var rules = new Dictionary<string, AbilityCombatDefinition> { [definition.Id] = definition };
+            var service = new CombatService(new CombatCatalog(new Dictionary<string, EffectDefinition>(), rules, []), clock,
+                (source, id) => source == new NetworkGuid(100) && id == "A" ? 2u : null);
+            NetworkGuid actor = new(100);
+            service.Register(actor, new Dictionary<string, double> { ["Health"] = 100, ["Charge"] = 15 });
+            Require(!service.CanActivate(actor, ability));
+            service.SetBase(actor, "Charge", 20);
+            foreach (var invalid in new[] { definition with { UnsupportedCost = "native" }, definition with { Cooldown = null },
+                         definition with { Cooldown = double.NaN }, definition with { Cooldown = -1 } })
+            {
+                rules[definition.Id] = invalid;
+                Require(!service.CanActivate(actor, ability));
+                var rejected = false;
+                try { service.CommitKnownAbilityValues(actor, ability); }
+                catch (InvalidOperationException) { rejected = true; }
+                Require(rejected && service.Attribute(actor, "Charge") == 20 && service.CooldownRemaining(actor, "CoolDown.Skill") == 0);
+            }
+            rules[definition.Id] = definition with { CooldownCurve = level => 3 * level };
+            service.CommitKnownAbilityValues(actor, ability);
+            Require(service.Attribute(actor, "Charge") == 2 && service.CooldownRemaining(actor, "CoolDown.Skill") == 6);
+            clock.Seconds = 5; service.Tick();
+            Require(service.CooldownRemaining(actor, "CoolDown.Skill") == 1);
+        });
+        Check("damage reads the source skill level, preserves explicit zeros and rejects incomplete level data", () =>
+        {
+            var level = 1u;
+            var hit = Effect("scaled", EffectDuration.Instant, 0) with
+            {
+                Executions = [new("/Script/HTGame.DamageExecutionCalculation", [])
+                    { AbilityId = "GA_Test", AtkRateByLevel = [1, 2, 0], DefRateByLevel = [0, 0, 1] }]
+            };
+            var service = new CombatService(new CombatCatalog(new Dictionary<string, EffectDefinition> { [hit.Id] = hit },
+                new Dictionary<string, AbilityCombatDefinition>(), []), abilityLevel: (source, id) =>
+                    source == new NetworkGuid(100) && id == "GA_Test" ? level : null);
+            NetworkGuid attacker = new(100), target = new(102);
+            service.Register(attacker, new Dictionary<string, double> { ["Health"] = 100, ["Attack"] = 10, ["Defense"] = 5 });
+            service.Register(target, new Dictionary<string, double> { ["Health"] = 100 });
+            foreach (var expected in new[] { 90, 70, 65 })
+            {
+                Require(service.TryApplyEffect(attacker, target, hit.Id, out _));
+                Require(service.Attribute(target, "Health") == expected);
+                level++;
+            }
+            Require(!service.TryApplyEffect(attacker, target, hit.Id, out _) && service.Attribute(target, "Health") == 65);
+            Require(!service.TryApplyEffect(target, attacker, hit.Id, out _) && service.Attribute(attacker, "Health") == 100);
+        });
+        Check("damage execution changes target unbalance and resource effects obey maxima", () =>
+        {
+            var hit = Effect("hit", EffectDuration.Instant, 0) with
+            {
+                Executions = [new("/Script/HTGame.DamageExecutionCalculation", []) { AtkRate = 1, UnbalValue = 4 }]
+            };
+            var restore = Effect("restore", EffectDuration.Instant, 0,
+                modifiers: [new("Charge", EffectModifierOperation.AddBase, 50), new("Strength", EffectModifierOperation.AddBase, 150)]);
+            var service = Create(new(), hit, restore);
+            service.SetBase(new(100), "ChargeMax", 45);
+            service.SetBase(new(102), "Unbal", 3);
+            Require(service.TryApplyEffect(new(100), new(102), "hit", out _));
+            Require(service.Attribute(new(102), "Unbal") == 7 && service.Attribute(new(100), "Unbal") == 0);
+            Require(service.TryApplyEffect(new(100), new(100), "restore", out _));
+            Require(service.Attribute(new(100), "Charge") == 45 && service.Attribute(new(100), "Strength") == 100);
+        });
         Check("unsupported native effects fail without partial mutation", () =>
         {
             var unsupported = Effect("native", EffectDuration.Instant, 0) with { UnsupportedReason = "native formula" };
@@ -144,7 +214,9 @@ internal static class CombatTests
         });
         Check("actual current Mint definitions load and resolve curves and costs", () =>
         {
-            var assets = GameAssets.Load(TestAssets.ResolveResourcesDirectory());
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl"))) root = root.Parent;
+            var assets = GameAssets.Load(Path.Combine(root!.FullName, "Resources"));
             var mint = assets.Characters["Player_019_Mint"];
             Require(mint.Abilities.Take(4).All(ability => ability.Action != null));
             Require(mint.Abilities.Select(ability => ability.InputId).Take(4).SequenceEqual(new uint[] { 0, 1, 2, 3 }));
@@ -155,7 +227,7 @@ internal static class CombatTests
             var mintQte = assets.Combat.Abilities["/Game/Blueprints/Abilities/Player/Ability_019_Mint/GA_Mint019_QTE.GA_Mint019_QTE_C"];
             Require(mintUlt.UnsupportedCost == null && mintUlt.Costs.Single() == new EffectModifier("Charge", EffectModifierOperation.AddBase, -100));
             Require(mintEvade.UnsupportedCost == null && mintEvade.Costs.Single() == new EffectModifier("Strength", EffectModifierOperation.AddBase, -15));
-            Require(mintQte.UnsupportedCost == null && mintQte.Costs.Count == 0);
+            Require(mintQte.UnsupportedCost != null && mintQte.Costs.Count == 0);
             var adlerUlt = assets.Combat.Abilities["/Game/Blueprints/Abilities/Player/Ability_033_Adler/GA_Adler_UltraSkill.GA_Adler_UltraSkill_C"];
             var hanielUlt = assets.Combat.Abilities["/Game/Blueprints/Abilities/Player/Ability_020_haniel/GA_Haniel_UltraSkill.GA_Haniel_UltraSkill_C"];
             var maleUlt = assets.Combat.Abilities["/Game/Blueprints/Abilities/Player/Ability_046_Male/GA_Female046_UltraSkill.GA_Female046_UltraSkill_C"];
@@ -173,7 +245,9 @@ internal static class CombatTests
         });
         Check("actual ability charge and shared PlayerState strength costs enforce checks and survive character switches", () =>
         {
-            var assets = GameAssets.Load(TestAssets.ResolveResourcesDirectory());
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl"))) root = root.Parent;
+            var assets = GameAssets.Load(Path.Combine(root!.FullName, "Resources"));
             var directory = Directory.CreateTempSubdirectory("mintserver-ability-cost-");
             try
             {
@@ -290,7 +364,9 @@ internal static class CombatTests
         });
         Check("character change transfers possession, rejects stale ownership, preserves account and reuses pawns", () =>
         {
-            var assets = GameAssets.Load(TestAssets.ResolveResourcesDirectory());
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl"))) root = root.Parent;
+            var assets = GameAssets.Load(Path.Combine(root!.FullName, "Resources"));
             var directory = Directory.CreateTempSubdirectory("mintserver-switch-");
             try
             {
@@ -478,12 +554,14 @@ internal static class CombatTests
 
     private static MintServerSession PracticeSession(Clock clock, string character)
     {
-        var resDir = TestAssets.ResolveResourcesDirectory();
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl"))) root = root.Parent;
+        var resDir = Path.Combine(root!.FullName, "Resources");
         var assets = GameAssets.Load(resDir);
         var invPath = Path.Combine(resDir, "InventoryCatalog.json");
         var invSha = File.Exists(invPath) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(invPath))?["ModuleSha256"]?.GetValue<string>() : null;
-        var profileName = string.Equals(invSha, MintServerProtocolProfiles.Client1514.ClientSha256, StringComparison.OrdinalIgnoreCase)
-            ? MintServerProtocolProfiles.Client1514.ClientVersion
+        var profileName = string.Equals(invSha, MintServerProtocolProfiles.Client165.ClientSha256, StringComparison.OrdinalIgnoreCase)
+            ? MintServerProtocolProfiles.Client165.ClientVersion
             : MintServerConfiguration.DefaultProtocolProfile;
         var config = new MintServerConfiguration { CombatPracticeEnabled = true, PlayerCharacter = character, ProtocolProfile = profileName };
         return Join(new MintServerWorld(assets, config, MintServerProtocolProfiles.Select(config.ProtocolProfile, false),

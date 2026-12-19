@@ -20,7 +20,7 @@ public sealed class ChatSdkServer : IDisposable
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly MintServerConfiguration _config;
     private readonly NativeAuthentication? _authentication;
-    private readonly MintServerDatabase? _database;
+    private readonly ISocialStore? _social;
     private readonly CancellationTokenSource _stop = new();
     private readonly TcpListener _tcpListener;
     private readonly HttpListener _httpListener = new();
@@ -47,11 +47,11 @@ public sealed class ChatSdkServer : IDisposable
     }
 
     public ChatSdkServer(MintServerConfiguration config, NativeAuthentication? authentication = null,
-        MintServerDatabase? database = null)
+        ISocialStore? database = null)
     {
         _config = config;
         _authentication = authentication;
-        _database = database;
+        _social = database;
         _tcpListener = new TcpListener(MintServerConfiguration.Endpoint(config.ChatSdkAddress));
         var httpEndpoint = MintServerConfiguration.Endpoint(config.ChatSdkHttpAddress);
         var host = httpEndpoint.Address.Equals(IPAddress.Any) ? "+" : httpEndpoint.Address.ToString();
@@ -223,10 +223,10 @@ public sealed class ChatSdkServer : IDisposable
         long msgId = seq;
         IReadOnlyList<ChatMessage>? persisted = null;
 
-        if (_database != null)
+        if (_social != null)
         {
             var gmReply = recipientId == GmAccountId ? BuildGmReply(incoming.Content) : null;
-            persisted = _database.Social.Send(sender.AccountId, recipientId, incoming.Content, gmReply);
+            persisted = _social.Send(sender.AccountId, recipientId, incoming.Content, gmReply);
             if (persisted.Count > 0) msgId = persisted[0].Id;
         }
 
@@ -369,11 +369,11 @@ public sealed class ChatSdkServer : IDisposable
     {
         if (uidText == "0")
             return new { code = 0, msg = "ok", data = new { uid = "0", nickname = "GM", avatar = PlayerData.DefaultAvatarId, online = true } };
-        if (_database != null && long.TryParse(uidText, out var uid))
+        if (_social != null && long.TryParse(uidText, out var uid))
         {
             try
             {
-                var p = _database.Social.Profile(uid);
+                var p = _social.Profile(uid);
                 return new { code = 0, msg = "ok", data = new { uid = p.Id.ToString(), nickname = p.Name, avatar = p.AvatarId, online = _online.ContainsKey(uid) } };
             }
             catch (InvalidOperationException) { }
@@ -383,9 +383,9 @@ public sealed class ChatSdkServer : IDisposable
 
     private object BuildBlacklistResponse(string uidText)
     {
-        if (_database != null && long.TryParse(uidText, out var uid))
+        if (_social != null && long.TryParse(uidText, out var uid))
         {
-            var snap = _database.Social.Snapshot(uid);
+            var snap = _social.Snapshot(uid);
             return new { code = 0, msg = "ok", data = snap.Blocked.Select(b => b.Id.ToString()).ToArray() };
         }
         return new { code = 0, msg = "ok", data = Array.Empty<string>() };
@@ -393,10 +393,10 @@ public sealed class ChatSdkServer : IDisposable
 
     private object BuildHistoryResponse(string uidText, string targetText, string limitText)
     {
-        if (_database != null && long.TryParse(uidText, out var uid) && long.TryParse(targetText, out var target))
+        if (_social != null && long.TryParse(uidText, out var uid) && long.TryParse(targetText, out var target))
         {
             var limit = int.TryParse(limitText, out var parsed) && parsed is > 0 and <= 200 ? parsed : 50;
-            var history = _database.Social.History(uid, target, long.MaxValue, limit);
+            var history = _social.History(uid, target, long.MaxValue, limit);
             return new
             {
                 code = 0,
@@ -416,9 +416,9 @@ public sealed class ChatSdkServer : IDisposable
 
     private object BuildSessionsResponse(string uidText)
     {
-        if (_database != null && long.TryParse(uidText, out var uid))
+        if (_social != null && long.TryParse(uidText, out var uid))
         {
-            var snap = _database.Social.Snapshot(uid);
+            var snap = _social.Snapshot(uid);
             var sessions = new[] { new { targetId = "0", name = "GM", online = true } }
                 .Concat(snap.Friends.Select(f => new { targetId = f.Id.ToString(), name = f.Name, online = _online.ContainsKey(f.Id) }))
                 .ToArray();

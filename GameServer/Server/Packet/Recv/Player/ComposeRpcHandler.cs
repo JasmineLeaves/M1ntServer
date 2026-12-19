@@ -1,4 +1,5 @@
 using MintServer.GameServer.Game.MintServer;
+using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
@@ -16,9 +17,7 @@ public static class ComposeRpcHandler
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target, BitReader reader)
     {
         var world = session.World;
-        if (!world.Player.PossessionAcknowledged || !world.Player.StateGuid.Valid || actor != world.Player.StateGuid
-            || target != world.Actors[world.Player.StateGuid].Archetype)
-            return;
+        if (!RpcGuard.OwnsPlayerState(session, actor, target)) return;
 
         try
         {
@@ -45,12 +44,13 @@ public static class ComposeRpcHandler
 
             if (world.Profile.TryRpc(MintServerRpc.ClientComposeRPC, out var clientIdx))
             {
-                world.ActorObject(world.Player.StateGuid).Rpcs.Add(PlayerRpcPackets.Build(clientIdx,
-                    w => SocialAndGachaWire.WriteHottaRpcMessage(w, new([
-                        SocialAndGachaWire.WrapBool(true),
-                        SocialAndGachaWire.WrapName(itemId),
-                        SocialAndGachaWire.WrapInt32(batches)
-                    ], msg.MessageType))));
+                var writer = new BitWriter();
+                SocialAndGachaWire.WriteHottaRpcMessage(writer, new([
+                    SocialAndGachaWire.WrapBool(true),
+                    SocialAndGachaWire.WrapName(itemId),
+                    SocialAndGachaWire.WrapInt32(batches)
+                ], msg.MessageType));
+                world.ActorObject(world.Player.StateGuid).Rpcs.Add((clientIdx, writer.Buffer));
             }
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException

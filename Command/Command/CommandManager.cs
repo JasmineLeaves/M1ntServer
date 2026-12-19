@@ -50,7 +50,7 @@ public sealed class CommandManager
 
     public CommandArg Parse(string input, ICommandSender sender)
     {
-        if (!sender.IsConsole && sender.Uid is not (>= 1 and <= MintServerDatabase.MaximumAccountId))
+        if (!sender.IsConsole && sender.Uid is not (>= 1 and <= AccountIdLimits.Maximum))
             throw new ArgumentException("游戏内指令需要有效的已认证发送者 UID。");
         var words = CommandArg.Tokenize(input);
         if (words.Count == 0) throw new ArgumentException("请输入指令；/help 查看全部用法。");
@@ -75,7 +75,7 @@ public sealed class CommandManager
             if (end > prefixLength && !target.Quoted && target.Value.StartsWith('@'))
             {
                 if (!long.TryParse(target.Value.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
-                    || parsed is < 1 or > MintServerDatabase.MaximumAccountId)
+                    || parsed is < 1 or > AccountIdLimits.Maximum)
                     throw new ArgumentException("@UID 必须是有效的正整数账号编号。");
                 uid = parsed;
                 end--;

@@ -2,7 +2,8 @@ using MintServer.Configuration;
 using MintServer.Authentication;
 using MintServer.Database;
 using MintServer.NteProtocol;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.WebServer.MintServer;
@@ -10,6 +11,8 @@ using MintServer.Util;
 using System.Security.Cryptography;
 using System.Text;
 using MintServer.Command.Command;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace MintServer.Program.Hosting;
 
@@ -31,6 +34,7 @@ internal sealed class MintServerRuntime : IDisposable
     private MintServerDatabase? _database;
     private GameAssets? _assets;
     private MintServerConfiguration? _config;
+    private IHost? _host;
 
     public void Start(MintServerConfiguration config, string? sdkEnrollmentUserId = null, string? sdkEnrollmentIdentity = null)
     {
@@ -98,21 +102,73 @@ internal sealed class MintServerRuntime : IDisposable
             }
         }
         var mapDelivery = new GameSdkMapDelivery();
-        _game = new(config, assets, database, admission, mapDelivery);
-        _services.Push(_game); _game.Start();
-        GameLogger.Info($"Game server listening on {config.UdpAddress} (UDP)");
-        _sdk = new GameSdkServer(config, authentication, _sdkCredentials, database, admission, mapDelivery);
-        _services.Push(_sdk); _sdk.Start();
-        SdkLogger.Info($"GameSDK server listening on {config.GameSdkAddress} (TCP)");
+        var services = new ServiceCollection();
+        services.AddSingleton(config);
+        services.AddSingleton(assets);
+        services.AddSingleton(mapDelivery);
+        services.AddSingleton<CommandManager>(_commands);
+        if (database != null)
+        {
+            services.AddSingleton(database);
+            services.AddSingleton<IPlayerStore>(database);
+            services.AddSingleton<IAccountStore>(database);
+            services.AddSingleton<ISocialStore>(database);
+            services.AddSingleton<ISdkCredentialStore>(database);
+        }
+        if (admission != null) services.AddSingleton(admission);
+        if (authentication != null) services.AddSingleton(authentication);
+        if (phoneAccounts != null) services.AddSingleton(phoneAccounts);
+        if (_sdkCredentials != null) services.AddSingleton(_sdkCredentials);
+
+        _game = new MintServerUdpServer(config, assets, database, admission, mapDelivery);
+        services.AddSingleton(_game);
+        services.AddSingleton<IHostedService>(sp => new DelegateHostedService(
+            () =>
+            {
+                _game!.Start();
+                GameLogger.Info($"Game server listening on {config.UdpAddress} (UDP)");
+            },
+            () => _game!.Dispose()));
+
+        _sdk = new GameSdkServer(config, authentication, _sdkCredentials, database, admission,
+            mapDelivery, playerStore: database);
+        services.AddSingleton(_sdk);
+        services.AddSingleton<IHostedService>(sp => new DelegateHostedService(
+            () =>
+            {
+                _sdk!.Start();
+                SdkLogger.Info($"GameSDK server listening on {config.GameSdkAddress} (TCP)");
+            },
+            () => _sdk!.Dispose()));
+
         if (config.ChatSdkEnabled)
         {
             _chatSdk = new ChatSdkServer(config, authentication, database);
-            _services.Push(_chatSdk); _chatSdk.Start();
-            ChatSdkLogger.Info($"ChatSDK server listening on {config.ChatSdkAddress} (TCP) and http://{config.ChatSdkHttpAddress}/ (HTTP)");
+            services.AddSingleton(_chatSdk);
+            services.AddSingleton<IHostedService>(sp => new DelegateHostedService(
+                () =>
+                {
+                    _chatSdk!.Start();
+                    ChatSdkLogger.Info($"ChatSDK server listening on {config.ChatSdkAddress} (TCP) and http://{config.ChatSdkHttpAddress}/ (HTTP)");
+                },
+                () => _chatSdk!.Dispose()));
         }
+
         _patcher = new PatcherServer(config, authentication, phoneAccounts);
-        _services.Push(_patcher); _patcher.Start();
-        WebLogger.Info($"HTTP server listening on http://{config.PatcherAddress}/");
+        services.AddSingleton(_patcher);
+        services.AddSingleton<IHostedService>(sp => new DelegateHostedService(
+            () =>
+            {
+                _patcher!.Start();
+                WebLogger.Info($"HTTP server listening on http://{config.PatcherAddress}/");
+            },
+            () => _patcher!.Dispose()));
+
+        _host = new HostBuilder().ConfigureServices(collection =>
+        {
+            foreach (var service in services) collection.Add(service);
+        }).Build();
+        _host.StartAsync().GetAwaiter().GetResult();
     }
 
     public void ArmSdkCredential(string userId, string identitySha256)
@@ -139,6 +195,14 @@ internal sealed class MintServerRuntime : IDisposable
     public void Dispose()
     {
         List<Exception> errors = [];
+        if (_host != null)
+        {
+            try { _host.StopAsync().GetAwaiter().GetResult(); }
+            catch (Exception exception) { errors.Add(exception); }
+            try { _host.Dispose(); }
+            catch (Exception exception) { errors.Add(exception); }
+            _host = null;
+        }
         while (_services.TryPop(out var service))
             try { service.Dispose(); } catch (Exception exception) { errors.Add(exception); }
         if (errors.Count > 0) throw new AggregateException("MintServer service shutdown failed.", errors);

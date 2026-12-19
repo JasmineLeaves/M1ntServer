@@ -1,3 +1,4 @@
+using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Inventory;
 using MintServer.GameServer.Server.Packet.Send.Player;
@@ -13,8 +14,7 @@ public static class CharacterCultivationRpcHandler
     public static void Handle(MintServerSession session, NetworkGuid actor, NetworkGuid target, MintServerRpc rpc, BitReader reader)
     {
         var world = session.World;
-        if (!world.Player.PossessionAcknowledged || !world.Player.StateGuid.Valid || actor != world.Player.StateGuid
-            || target != world.Actors[actor].Archetype || world.Player.Cultivation == null) return;
+        if (!RpcGuard.OwnsPlayerState(session, actor, target) || world.Player.Cultivation == null) return;
         try
         {
             var request = CharacterCultivationWire.Read(rpc, reader);

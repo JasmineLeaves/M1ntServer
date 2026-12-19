@@ -1,5 +1,11 @@
 # 角色操作与战斗状态（2026-11-21）
 
+## 2026-12-13 技能等级、消耗与效果
+
+`MintServerPlayerService.AbilityLevel` 按来源 Pawn 和技能名读取已授予的 `GameplayAbilitySpec.level`。带曲线的冷却按此等级求值。`DT_SkillDamageData` 中带等级数组的执行器按 `GAName` 查找来源技能，将第一级映射到数组第一项，保留显式零值。缺少来源技能或等级越界时拒绝应用该效果。持续效果保存应用时解析出的倍率。技能和觉醒升级仍通过已提交的 FastArray 刷新等级。该映射由表结构和现有一级值推断，待原版逐级数值核对。
+
+同一资源的多笔消耗汇总后检查。带标签却缺少冷却、消耗金额未解析或资源不足时拒绝激活。薄荷 QTE 的 `HTAbilityHeterochromeCost` 子对象只有空字段，暂不按零费用放行。效果恢复的体力和已知上限的能量进行限幅。伤害执行中 `UnbalValue` 写入目标。服务端演练的命中和伤害规则仍独立，完整原版伤害与特效尚未验收。
+
 ## 服务端战斗演练
 
 在当前协议的配置中设置 `"CombatPracticeEnabled": true`（默认关闭）。玩家接管角色后，管理员在服务端控制台用 `/players` 查 UID，再用 `/combat start @UID` 开始、`/combat status @UID` 查看、`/combat stop @UID` 结束。系统在角色面前 240 cm 放置一个会反击的逻辑对手，控制台显示其位置和血量。对手和飞行体只存在于本会话服务端，客户端不会生成对应模型或特效。
@@ -35,10 +41,10 @@
 | 内容 | 当前事实与影响 |
 | --- | --- |
 | 完整伤害公式 | 当前 GE 调用 `/Script/HTGame.DamageExecutionCalculation`；原版倍率、减伤、属性反应、命中/投射物和 Context 未完全恢复。普通伤害 API 不能替代它。 |
-| 薄荷技能冷却 | `CoolDwonCurveTable` 导出文件是 `CurveTableMetadata` 且 values 为空，缺少行值。不会自动取 0 或 1 秒当原版冷却。 |
-| 终结技/闪避消耗 | 原生 `HTAbilityChargeCost`、`HTAbilityStrengthCost` 从 `SkillCostDataTable` 读取数值；现有资源没有该表。原生路径见规格中的函数地址。已解析消耗机制可执行，但缺失行不能扣猜测值。 |
+| 薄荷技能冷却 | 已从 `Resources/CurveTables.json` 加载 `CoolDwonCurveTable`。其他缺失曲线不使用猜测时长。 |
+| 终结技/闪避消耗 | `DT_GameplayAbilityCostData` 支持已确认的能量和体力消耗。部分特殊消耗类仍缺规则。 |
 | 全部 Buff 表现 | 可执行已支持的持续/周期/标签/修饰器；未知自定义计算、GameplayCue、完整 ActiveGameplayEffects 网络复制和角色脚本仍未完成。 |
-| Elyms 切换 | 目前只有 `DT_Character` 表项，没有捕获到 Elyms 的 GrantedAbilities/PassiveAbilities 或完整复制布局，因此仍拒绝生成。库存中存在不代表可以生成。 |
+| Elyms 切换 | 1.5.14 回环已覆盖薄荷与 Elyms 互切。独立布局和实机表现仍需复核。 |
 | 其他角色 | 当前实际资源和布局均有依据的角色可通过统一换人入口；已验证薄荷 ↔ Adler 的服务端切换和重新接管。其余需要同样的资源、复制布局和客户端验收。 |
 
 完整请求不能在这些缺口仍存在时宣称完成。没有执行客户端、没有提取新运行进程，也没有修改用户存档补角色。

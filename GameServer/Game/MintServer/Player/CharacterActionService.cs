@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.State;
+using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
 using MintServer.Util;
 
@@ -35,6 +37,8 @@ public sealed class CharacterActionService(MintServerWorld world)
     private NetworkGuid _stateManager;
     private short _latestPredictionKey;
     private readonly HashSet<uint> _reportedRejectedHandles = [];
+    private int _reportedOwnershipDrops;
+    private int _reportedRejectedStates;
 
     public IReadOnlyDictionary<uint, AbilityExecution> ActiveAbilities => new ReadOnlyDictionary<uint, AbilityExecution>(_active);
     public NetworkGuid AbilitySystemGuid => _abilitySystem;
@@ -57,6 +61,8 @@ public sealed class CharacterActionService(MintServerWorld world)
         _completionOrder.Clear();
         _latestPredictionKey = 0;
         _reportedRejectedHandles.Clear();
+        _reportedOwnershipDrops = 0;
+        _reportedRejectedStates = 0;
         ExecutionsStarted = 0;
         var pawn = world.Player.PawnGuid;
         var playerState = world.Player.StateGuid.Valid ? world.ActorObject(world.Player.StateGuid).Layout : null;
@@ -106,13 +112,28 @@ public sealed class CharacterActionService(MintServerWorld world)
     private bool CanAct => world.Combat.IsAlive(world.Player.PawnGuid)
         && !IsInState(CharacterState.Dead) && !IsInState(CharacterState.HitStun);
 
+    internal void ReportDroppedRpc(MintServerRpc rpc, NetworkGuid controller, NetworkGuid actor, NetworkGuid target, bool pawn)
+    {
+        if (_reportedOwnershipDrops >= 32) return;
+        _reportedOwnershipDrops++;
+        var player = world.Player;
+        var expectedTarget = pawn ? (actor.Valid && world.Actors.TryGetValue(actor, out var actorState) ? actorState.Archetype : default)
+            : rpc is MintServerRpc.SendEnterStateRequestToServer or MintServerRpc.SendBreakStateRequestToServer ? _stateManager : _abilitySystem;
+        Logger.Warn($"Dropped {rpc}: possessed={player.PossessionAcknowledged}, actor={actor.Value}/{player.PawnGuid.Value}, target={target.Value}/{expectedTarget.Value}, controller={controller.Value}.");
+    }
+
     public bool ChangeState(CharacterStateRequest request, bool enter, bool alreadyApplied)
     {
-        var valid = request.State is > CharacterState.Invalid and <= CharacterState.Swing
+        var valid = request.State is > CharacterState.Invalid and <= CharacterState.InCableCar
             && request.State is not (CharacterState.Dead or CharacterState.HitStun)
-            && request.Requester <= CharacterState.Swing && !request.PredictionKey.IsServerInitiated
+            && request.Requester <= CharacterState.InCableCar && !request.PredictionKey.IsServerInitiated
             && (request.Time == 0 || !_stateTimes.TryGetValue(request.State, out var previous) || request.Time >= previous);
         if (enter) valid &= CanAct;
+        if (!valid && _reportedRejectedStates < 32)
+        {
+            _reportedRejectedStates++;
+            Logger.Warn($"Rejected {(enter ? "enter" : "break")} state {request.State} (requester={request.Requester}, time={request.Time}, serverKey={request.PredictionKey.IsServerInitiated}, canAct={CanAct}, alreadyApplied={alreadyApplied}).");
+        }
         if (valid)
         {
             if (request.Time != 0) _stateTimes[request.State] = request.Time;
@@ -187,6 +208,7 @@ public sealed class CharacterActionService(MintServerWorld world)
             world.Practice.Commit(world.Player.PawnGuid, _abilities[handle], handle, key.Current);
             _latestPredictionKey = key.Current;
             ExecutionsStarted++;
+            Logger.Debug($"Ability {handle} ({_abilities[handle].Name}) accepted for {world.Player.CharacterKey}, key={key.Current}, pressed={inputPressed}.");
         }
         else
         {
@@ -334,7 +356,7 @@ public sealed class CharacterActionService(MintServerWorld world)
 
     public bool SetWeaponHoldState(uint holdState)
     {
-        if (holdState > 2 || !world.Player.PawnGuid.Valid) return false;
+        if (holdState >= MintServerProtocolProfiles.WeaponHoldStateMax || !world.Player.PawnGuid.Valid) return false;
         var layout = world.ActorObject(world.Player.PawnGuid).Layout;
         if (!layout.Fields.Any(field => field.Name == "weapon_hold_state")) return false;
         layout.Set("weapon_hold_state", holdState);

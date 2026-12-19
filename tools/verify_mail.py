@@ -19,15 +19,7 @@ FILLER = 'SkillUpMaterial_02_lv1'
 
 
 def main():
-    evidence = json.loads((ROOT/'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_bytes())
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'player_033_adler'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields'] if not field['reference_custom_index']})
-    display = json.loads((ROOT/'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json').read_bytes())
-    for field in display['controlled_fields']:
-        if 'player_033_adler' in field['layout']:
-            wire.LAYOUTS['HTPlayerCharacter'][1][field['command']['relative_handle']] = ('is_controlled_character', 'PropertyBool')
+    _, _, rpc = wire.load_current_profile('player_033_adler')
     server = Server(); client = sdk = other_sdk = None; checks = 0
     server.config.update(ProtocolProfile='current', PlayerCharacter='player_033_adler', DatabaseEnabled=True,
                          DatabasePath=str(server.directory/'players.sqlite3'))
@@ -80,7 +72,7 @@ def main():
             candidate.handshake(); candidate.control(0, Bits().write(8,1).write(32,0).string('').write(16,0))
             candidate.control(5, Bits().string('response').string('/Game/test').write(8,0).string(flat_string(travel,1)).string('Windows'))
             candidate.control(4, Bits().write(32,100000)); candidate.control(9)
-            candidate.rpc(3,69,Bits().packed(candidate.actors[4][0])); candidate.rpc(3,208)
+            candidate.rpc(3,rpc['ServerAcknowledgePossession'],Bits().packed(candidate.actors[4][0])); candidate.rpc(3,rpc['ServerRequestActorItems'])
             return sock, candidate
         except BaseException:
             sock.close(); candidate.close(); raise
@@ -102,12 +94,12 @@ def main():
             for value in blob: body.write(8,value)
         body.write(32,0).write(32,op)
         if extra: body.write(1,1)
-        client.rpc(channel,679,body)
+        client.rpc(channel,rpc['ServerMailRPC'],body)
 
     def notify_types(start):
         result=[]
         for channel, name, index, payload in client.rpcs[start:]:
-            if channel==3 and index==133:
+            if channel==3 and index==rpc['ClientInventoryNotifyMessage']:
                 r=Bits(payload.data,payload.length); assert r.read(1)==1; r.packed(); assert r.read(1)==1
                 result.append(r.read(7))
         return result
@@ -115,17 +107,20 @@ def main():
     def stack_updates(start):
         updates={}
         for channel, name, index, payload in client.rpcs[start:]:
-            if channel!=3 or index!=133: continue
+            if channel!=3 or index!=rpc['ClientInventoryNotifyMessage']: continue
             r=Bits(payload.data,payload.length); assert r.read(1)==1
             inventory=r.packed(); assert inventory and r.read(1)==1
             kind=r.read(7)
             if kind not in (1,8): continue
-            assert r.read(1)==1 and r.read(16)==1
-            template=r.name(); slot=r.read(32); serial=r.read(32); amount=r.read(64)
+            assert r.read(1)==1
+            body = wire.decode_inventory_payload(r)
+            assert body.read(16)==1
+            template=body.name(); slot=body.read(32); serial=body.read(32); amount=body.read(64)
             assert slot and serial==0x80000000
-            assert r.read(32)==0 and r.read(64)==0 and r.read(64)==0
-            assert all(r.read(16)==0 for _ in range(6))
-            assert r.f64()==0 and r.read(64)==0 and r.read(1)==0 and r.read(32)==0 and r.string()==''
+            assert body.read(32)==0 and body.read(64)==0 and body.read(64)==0
+            assert all(body.read(16)==0 for _ in range(6))
+            assert body.f64()==0 and body.read(64)==0 and body.read(1)==0 and body.read(32)==0 and body.string()==''
+            assert body.pos==body.length
             assert r.read(1)==1 and r.read(16)==1 and r.read(6)==(7 if kind==8 else 6)
             assert r.name()==0 and r.read(16)==(8 if kind==8 else 4)
             assert r.read(64 if kind==8 else 32)==(amount if kind==8 else 0)
@@ -185,7 +180,7 @@ def main():
         with sqlite3.connect(server.config['DatabasePath']) as db:
             db.execute("CREATE TRIGGER reject_expiry BEFORE UPDATE ON players BEGIN SELECT RAISE(ABORT,'fixture'); END")
         time.sleep(max(0, expires - time.time()) + .5)
-        client.rpc(3,208)
+        client.rpc(3,rpc['ServerRequestActorItems'])
         assert server.process.poll() is None and not saved()['Mail']['expires']['Expired']
         if select.select([sdk], [], [], .2)[0]:
             message, payload = sdk_read(sdk)
@@ -222,13 +217,13 @@ def main():
         assert crafted[0]==1 and crafted[3]==1
         start=len(client.rpcs)
         command(f'/inventory decompose {CRAFTED} 1 recipe-1 @{account}')
-        client.rpc(3,208)
+        client.rpc(3,rpc['ServerRequestActorItems'])
         recipe_updates=stack_updates(start)
         assert recipe_updates=={MATERIAL:(8,*updates[MATERIAL][1:3],32), CRAFTED:(8,*crafted[1:3],0)}
         assert quantity()==35
         start=len(client.rpcs)
         command(f'/inventory decompose {CRAFTED} 1 recipe-1 @{account}')
-        client.rpc(3,208)
+        client.rpc(3,rpc['ServerRequestActorItems'])
         assert not stack_updates(start) and quantity()==35
         passed('recipe command consumes the mailed item and synchronizes both absolute quantities once')
 

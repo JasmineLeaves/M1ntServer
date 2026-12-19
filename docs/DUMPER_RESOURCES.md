@@ -37,6 +37,27 @@ python tools/import_dumper_resources.py --capture G:/EbonCore-Dumper/out/reflect
 
 验证时对同一 `Resources` 运行 `--inspect-dumper`，并用独立端口启动新进程。分别记录从进程创建到 `Server started` 的时间、峰值工作集、同一空闲时长后的工作集和私有字节。进程启动高峰、空闲占用和长期在线占用需要分别测量。该实现仍逐个打开原始 JSONL 文件，没有引入需重建的缓存。
 
+## 2026-12-19 1.6.5 增量导入
+
+2026-12-19 将 1.6.5（`6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3`）采集 `injected_20261219_101523_3796\resources\res_1`（30,546 个对象）增量合并到既有 `Resources/` 清单中，得到 40,009 个并集对象（保留历史来源、`unresolved` 标记与 `data/_offline_pak`），并同步基于 1.6.5 明文表重建了以下运行时派生文件：
+
+- `Resources/CharacterAppearances.json`（30 个默认时装、122 套时装、21 项其他外观）
+- `Resources/CharacterCultivationResources.json`（5 张 1.6.5 养成/物品表）
+- `Resources/InventoryCatalog.json`（2,318 个物品、28 个容器、45 条合成与 45 条分解配方）
+- `Resources/WorldEntities.json`（193 个地图包、107 个已加载世界实体；`ObservedBuildSha256` 标记为 1.6.5，pak 来源仍保留原始指纹）
+
+其余离线解包补充目录（`CurveTables.json`、`GachaCatalog.json`、`LocalizationCatalog.json`、`OfflineCombatSupplement.json`、`CharacterExperienceRules.json`）仍沿用经校验的 1.5.14 离线 pak 产物（保留其原始 `8cc26492...` 指纹，不篡改来源哈希）。
+
+实际 `--inspect-dumper Resources` 加载结果为 **32 个角色**（其中 27 名公开可玩角色，新增非公开行 `1044` `Player_044_Eri`）、**26 个武器定义**、**114 条功能解锁记录**、**36 个 UI 开关**与 **127 条传送点**（大世界 `XL_map_bigworld_test` 61 条）。
+
+### 2026-12-19 1.6.5 妮夏（1078）增量导入
+
+同日使用 Dumper 角色定向加载模式采集 `1078`（`player_078_Nitsa.player_078_Nitsa_C`，`char_6cfdf65669124da78f671eec0f6c6951\resources\res_1`，449 个对象，同构建 `6417e7c8...`），通过 `tools/import_dumper_resources.py --base-resources` 合并至 40,009 基线，得到 **40,385 个并集对象**（新增 376 个、更新 53 个），并同步至根目录 `Resources/` 与 `Program/bin/Debug/net10.0/Resources/`（含 `CharacterAppearances.json`、`CharacterCultivationResources.json`、`InventoryCatalog.json`、`WorldEntities.json`）。
+
+- `DT_Character.jsonl` 保持原始 `1078` `bIsPublic: false` 不变；通过 `StarterRoster.json` 追加 `"player_078_Nitsa"`（`["player_090_elyms", "player_078_Nitsa"]`），使新账号（含 `UnlockAllCharacters = true/false`）初始获得 28 名角色，并将妮夏放入 0 号编队 3 号位。
+- 实际 `--inspect-dumper Resources` 加载结果为 **32 个角色**、**27 个武器定义**（新增 `Weapon_Player_Nitsa`）、**4,726 个效果**与 **571 个技能**；`player_078_Nitsa` 含 9 个已采集技能（5 主动 + 4 被动）、`Character page 1078` 解码出 4 主动技能 / 2 城市技能 / 1 时装记录。
+- 已知边界：武器 CDO 本体（软引用）与 `HTPlayerCharacter@player_078_Nitsa` / `WeaponBase@Weapon_Player_Nitsa` 精确复制布局未采到（1.6.5 会回退复用模板布局）；老存档不受 `StarterRoster.json` 变更影响；客户端实机显示与切换待重启服务端后验收。
+
 ## 2026-12-12 增量导入
 
 部分 11 月的原始目录已不在本机。导入器支持用 `--base-resources` 读取已有的合并清单，保留历史来源和每个对象的构建指纹。新采集必须与基线的最新构建匹配。仅在目标目录为空时生成候选。命令不会把候选自动安装到运行目录。

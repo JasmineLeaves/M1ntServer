@@ -13,20 +13,8 @@ from verify_mintserver import Server, assert_released
 
 
 def configure_decoder():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_bytes())
-    for row in evidence['layouts']:
-        if row['variant'] not in (None, 'Player_019_Mint'):
-            continue
-        wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-            field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-            if not field['reference_custom_index']})
-    visibility = json.loads((ROOT / 'docs/protocol-update/2026-11-21/combat/protocol.spec.json').read_bytes())
-    for field in visibility['hidden_fields']:
-        layout = field['layout'].split('@', 1)[0]
-        wire.LAYOUTS[layout][1][field['command']['relative_handle']] = ('hidden', 'PropertyBool')
-    controlled = json.loads((ROOT / 'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json').read_bytes())
-    for field in controlled['controlled_fields']:
-        wire.LAYOUTS['HTPlayerCharacter'][1][field['command']['relative_handle']] = ('is_controlled_character', 'PropertyBool')
+    _, _, rpc = wire.load_current_profile('Player_019_Mint')
+    return rpc
 
 
 class SwitchClient(UdpClient):
@@ -61,9 +49,13 @@ def captured_fixture(source, target):
         origin = Path(row['source_capture'])
         return origin.parents[len(Path(row['file']).parts) - 1] if origin.suffix == '.jsonl' else origin
 
-    party = [row for row in actors if capture(row) == capture(table)]
-    if len(party) != len(required) or {row['class'] for row in party} != required:
-        raise ValueError(f'Expected exactly four character actors and their weapons in {capture(table)}, found {len(party)}')
+    by_capture = {}
+    for row in actors:
+        by_capture.setdefault(capture(row), []).append(row)
+    party = next((rows for rows in by_capture.values()
+                  if len(rows) == len(required) and {row['class'] for row in rows} == required), None)
+    if party is None:
+        raise ValueError(f'Expected exactly four character actors and their weapons in one capture, found { {str(k): len(v) for k, v in by_capture.items()} }')
     selected = [*party, table]
     target.mkdir()
     for row in selected:
@@ -86,7 +78,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets', type=Path, default=ROOT / 'Resources')
     args = parser.parse_args()
-    configure_decoder()
+    rpc = configure_decoder()
     server = Server()
     fixture = server.directory / 'captured-switch-assets'
     captured_fixture(args.assets.resolve(), fixture)
@@ -150,10 +142,11 @@ def main():
             target = by_slot[slot]
             before = len(client.rpcs)
             change = Bits().write(32, slot).write(32, 1).write(1, 1).name(ids[slot])
-            client.rpc(current, 188, change)
+            client.rpc(current, rpc['ServerChangeCharacter'], change)
+            expected_indices = [rpc['ClientRestart'], rpc['ClientSetLocation'], rpc['ClientChangeCharacter']]
             messages = [(index, data) for channel, _, index, data in client.rpcs[before:]
-                        if channel == 3 and index in (119, 42, 13)]
-            check([index for index, _ in messages] == [42, 13, 119], 'restart, location and change packets arrive in order')
+                        if channel == 3 and index in expected_indices]
+            check([index for index, _ in messages] == expected_indices, 'restart, location and change packets arrive in order')
             restart, location, changed = [Bits(data.data, data.length) for _, data in messages]
             check(restart.read(1) == 1 and restart.packed() == pawns[target] and restart.pos == restart.length,
                   'restart targets the selected existing pawn')

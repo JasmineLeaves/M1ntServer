@@ -9,9 +9,10 @@
 | `Schemas/GameSdk.fbs` | 原参考项目的 GameSDK FlatBuffers schema，保留字段、类型、顺序与默认值 |
 | `GameSdk/GameSdkMessageId.cs` | 参考 GameSDK 消息编号 |
 | `Unreal/ControlMessageId.cs` | Unreal 控制通道消息编号 |
-| `MintServerProtocol.cs` | 当前客户端发布版本 `1.5.14` 与网络校验值 `1039291632` |
-| `MintServerProtocolProfile.cs` | `1.5.14` 的 `current` / `native-current` 模式选择与旧版（`1.3.10`、`1.5.6`、`1.5.13`）显式拒绝 |
-| `MintServer1514.Generated.cs` | 从 `1.5.14` SDK 与同构建运行映射交叉验证生成的 `Client1514`、`CurrentClient` 与 `NativeClient`（119 RPC / 197 字段 / 17 上界） |
+| `MintServerProtocol.cs` | 当前客户端发布版本 `1.6.5` 与网络校验值 `665400085` |
+| `MintServerProtocolProfile.cs` | `1.6.5` 的 `current` / `native-current` 模式选择与旧版（`1.3.10`、`1.5.6`、`1.5.13`、`1.5.14`）显式拒绝 |
+| `MintServer165.Generated.cs` | 从 `1.6.5` SDK 与同构建运行映射交叉验证生成的 `Client165`、`CurrentClient` 与 `NativeClient`（119 RPC / 197 字段 / 17 上界） |
+| `Wire/InventoryPayloadCodec.cs` | 1.6.5 `ClientInventoryNotifyMessage` 的 `ItemPayload`（版本 3 + `FCrc::MemCrc32`）编解码 |
 | `Wire/BitStream.cs` | Unreal 位流、FString / FName、向量与旋转编码 |
 | `Wire/Bunch.cs` | Unreal 通道 Bunch |
 | `Wire/NetworkGuid.cs` | 网络 GUID 与导出链编码 |
@@ -28,15 +29,36 @@ SDK 复杂响应构造仍在 `WebServer/MintServer/GameSdkPackets.cs`。消息�
 python tools/verify_mintserver_protocols.py
 ```
 
-1.5.6（`64ed3cae...`）与 1.5.13（`c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3`）运行时启动入口已随本次升级一并淘汰，两版生成结果仅保留在 `tests/MintServer.Tests/Historical*.Generated.cs` 中供离线回归对照，并通过以下命令核对历史生成器一致性：
+1.5.6（`64ed3cae...`）、1.5.13（`c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3`）与 1.5.14（`8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`）运行时启动入口已随本次升级一并淘汰，历史生成结果仅保留在 `tests/MintServer.Tests/Historical*.Generated.cs` 中供离线回归对照，并通过以下命令核对历史生成器一致性：
 
 ```powershell
 python tools/generate_nte_profile.py --check
+python tools/generate_nte_1514_profile.py --check
 ```
 
-各 profile 记录各自的发布版本 `ClientVersion`。UDP 使用 `NetworkVersion`，现有 GameSDK 使用 `20200704` 协议通知标识。固定 1.3.10、1.5.6 与 1.5.13 历史数据仅用于离线字节与协议回归对照。
+各 profile 记录各自的发布版本 `ClientVersion`。UDP 使用 `NetworkVersion`，现有 GameSDK 使用 `20200704` 协议通知标识。固定 1.3.10、1.5.6、1.5.13 与 1.5.14 历史数据仅用于离线字节与协议回归对照。
 
-### 1.5.14 协议证据与进服试测
+### 1.6.5 协议证据与变更摘要
+
+2026-12-19 核对的构建为 `6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3`，`NetworkVersion = 665400085`（来自 `injected_20261219_101523_3796/network_version.json` 双读缓存值）。本机 `G:\EbonCore-Dumper\out\sdk\CppSDK` 与 `injected_20261219_101523_3796` 的运行映射交叉验证，并对照同构建补充采集 `injected_20261219_092354_30352/sdk_snapshot_2`。服务端当前需要的 **119 个 RPC、17 个布局上界和 197 个字段**已全部绑定（相对 1.5.14 有 75 项 RPC 索引和 84 项字段句柄偏移）。详见 [1.6.5 SDK 证据](../docs/protocol-update/2026-12-19/sdk-network-evidence.json) 与 [1.6.5 角色物品结构证据](../docs/protocol-update/2026-12-19/character-item-evidence.json)。
+
+相对 1.5.14 的关键线格式变更：
+- `ClientInventoryNotifyMessage` 第 3 参数由 `TArray<FHTItemNetInfo>` 改为 `TArray<uint8> ItemPayload`（`0x8a3d9f0` 反序列化：10 字节头 `version=3`、`compressed=0|1`、`int32 bitCount`、`uint32 FCrc::MemCrc32(body, bitCount)` + `FNetBitReader` 负载）。
+- `FCharacterItemNetInfo`（288 → 360 字节）：`StolenAbility` 改为 `FStolenAbilityNetInfo`（`TSoftClassPtr AbilityClass` + `TSoftClassPtr TargetAvatarClass` + `float TargetAtk`；`0x8a3d9f0` 以 `EngineNetVer=28 < 29` 反序列化，每个 `TSoftClassPtr` 走 `0x18f6290 -> 0x17e2630 -> 0x1794c30 -> 0x17e25a0 -> 0x1507480` 读取单个 `FString`，空路径写 `int32(0)`），并在 `DecorationEquipData` 后新增 `TArray<FDecorationEmojiEquipData> DecorationEmojiEquipData`；经验字段在反射类型中为 `EXP`。
+- 枚举位宽：`EAppearanceMsgCToS` 上界升至 9（位宽由 3 位增至 **4 位**）；`ENotifyItemType` 与 `EAppearanceMsgSToC` 仍保持 7 位与 3 位。
+
+在仓库根目录运行以下检查（第二行需要本机 1.6.5 原始快照和 SDK；入口回环使用临时账号、临时 SQLite 和独立端口）：
+
+```powershell
+python tools/generate_nte_165_profile.py --check
+python tools/generate_nte_165_profile.py --check --dumper-out G:\EbonCore-Dumper\out
+python tools/verify_entry_165.py
+.\Program\bin\Debug\net10.0\MintServer.exe --check-profile 1.6.5
+```
+
+`--check-profile` 与 `--check-profile 1.6.5` 当前均预期退出码为 **0**。服务端默认发布版本已升级至 **1.6.5**（`MintServerProtocol.ClientVersion = "1.6.5"`）。`sdk-network-evidence.json` 中的 `packet_verified` 仍诚实保留 `false`，`entry_verification.status` 为 `code_evidence_verified_pending_real_client`：1.6.5 真实 `HTGame.exe` 进服以及抽卡、养成、传送、邮件与角色切换等完整玩法逐包抓包仍待实机验收。
+
+### 1.5.14 历史协议证据（已归档）
 
 2026-12-12 核对的构建为 `8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`，`NetworkVersion = 1039291632`。本机 `G:\EbonCore-Dumper\out\sdk\CppSDK` 的类型来自 `injected_20261212_164351_23304/sdk_snapshot_1`，网络映射来自同构建 `injected_20261206_005055_30360`。后者有 60 个类缓存，两个来源共有的 21 个复制布局一致。SDK 标记为 `observed_partial`，1497 个 RPC 中仍有 293 个没有观测到运行时索引。服务端当前需要的 **119 个 RPC、17 个布局上界和 197 个字段**已绑定。详见 [SDK 证据](../docs/protocol-update/2026-12-05/sdk-network-evidence.json)。
 

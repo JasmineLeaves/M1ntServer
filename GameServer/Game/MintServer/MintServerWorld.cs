@@ -4,8 +4,10 @@ using MintServer.Database;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Unreal;
 using MintServer.NteProtocol.Wire;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Player;
+using MintServer.GameServer.Game.MintServer.Domain;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 
@@ -14,15 +16,18 @@ namespace MintServer.GameServer.Game.MintServer;
 /// <summary>One mutable world per UDP session, owned by the server receive thread.</summary>
 public sealed class MintServerWorld : IDisposable
 {
-    private readonly MintServerDatabase? _database;
+    private bool _disposed;
+    private readonly IPlayerStore? _playerStore;
+    public ISocialStore? SocialStore { get; }
     private readonly GameAdmission? _admission;
     private long? _accountId;
-    internal MintServerDatabase? Database => _database;
     internal long? AccountId => _accountId ?? Player.Persistence?.Current.AccountId;
     private string? _uniqueId;
     private GameSdkMapDelivery? _mapDelivery;
     private System.Net.IPAddress? _remoteAddress;
     private readonly Dictionary<NetworkGuid, NetworkGuid> _outers = [];
+    public GameWorld GameWorld { get; }
+    public DomainEventBus Events => PlayerInstance.Events;
     public GameAssets Assets { get; }
     public MapDefinition Map { get; }
     public SceneDefinition? Scene { get; private set; }
@@ -33,6 +38,7 @@ public sealed class MintServerWorld : IDisposable
     public Dictionary<NetworkGuid, WorldActor> Actors { get; } = [];
     public Dictionary<NetworkGuid, ReplicatedObject> Objects { get; } = [];
     public MintServerPlayerService Player { get; }
+    public PlayerInstance PlayerInstance { get; }
     public MapRecordService Maps { get; }
     public MailService Mail { get; }
     public GachaService Gacha { get; }
@@ -50,21 +56,23 @@ public sealed class MintServerWorld : IDisposable
     public NetworkGuid PlayerStateClass { get; }
     public NetworkGuid HudClass { get; }
 
-    public MintServerWorld(GameAssets assets, MintServerConfiguration config, MintServerDatabase? database = null,
-        GameAdmission? admission = null, IPlayerPacketProjection? packetProjection = null)
+    public MintServerWorld(GameAssets assets, MintServerConfiguration config, IPlayerStore? database = null,
+        GameAdmission? admission = null, IPlayerPacketProjection? packetProjection = null, GameWorld? gameWorld = null)
         : this(assets, config, MintServerProtocolProfiles.Select(config.ProtocolProfile, config.NativeLoginEnabled),
-            database, admission, packetProjection: packetProjection)
+            database, admission, packetProjection: packetProjection, gameWorld: gameWorld)
     {
     }
 
     internal MintServerWorld(GameAssets assets, MintServerConfiguration config, MintServerProtocolProfile profile,
-        MintServerDatabase? database = null, GameAdmission? admission = null, TimeProvider? combatClock = null,
-        IPlayerPacketProjection? packetProjection = null)
+        IPlayerStore? database = null, GameAdmission? admission = null, TimeProvider? combatClock = null,
+        IPlayerPacketProjection? packetProjection = null, GameWorld? gameWorld = null)
     {
-        _database = database;
+        _playerStore = database;
+        SocialStore = database as ISocialStore;
         _admission = admission;
         Assets = assets; Config = config;
-        Map = assets.Worlds.Resolve(config.Map);
+        GameWorld = gameWorld ?? new GameWorld(assets, config);
+        Map = GameWorld.Map;
         Profile = profile;
         _packetProjection = packetProjection;
         Guids = new(Map.Path);
@@ -108,11 +116,12 @@ public sealed class MintServerWorld : IDisposable
             state.RequiredExports.Add(component);
         }
         Player = new(this);
+        PlayerInstance = new(Player);
         Maps = new(this);
         Mail = new(this);
         Gacha = new(this);
         combatClock ??= TimeProvider.System;
-        Combat = new(assets.Combat, combatClock);
+        Combat = new(assets.Combat, combatClock, Player.AbilityLevel);
         Actions = new(this);
         Practice = new(this, combatClock);
         Combat.Died += Actions.ActorDied;
@@ -249,7 +258,8 @@ public sealed class MintServerWorld : IDisposable
             resolvedUnique = issuedUnique;
             try
             {
-                if (_database != null) Player.LoadAccount(_database, accountId);
+                if (_playerStore != null) Player.LoadAccount(_playerStore, accountId);
+                if (Player.Persistence is { } persistence) PlayerInstance.OnLoaded(persistence.Current);
             }
             catch
             {
@@ -270,15 +280,21 @@ public sealed class MintServerWorld : IDisposable
     public PlayerSpawnState? Join()
     {
         if (_uniqueId == null || Player.PawnGuid.Valid) return null;
-        return Player.Spawn(_uniqueId);
+        var spawn = Player.Spawn(_uniqueId);
+        PlayerInstance.OnEnterWorld(this);
+        return spawn;
     }
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         try
         {
-            // The receive thread checkpoints before releasing the account for a reconnect.
+            // The receive thread checkpoints and drains the per-database writer before releasing an account.
+            PlayerInstance.OnLeaveWorld(this);
             Player.CheckpointPosition(force: true);
+            Player.Persistence?.FlushPositionCheckpoints();
         }
         finally
         {

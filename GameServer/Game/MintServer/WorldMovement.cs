@@ -1,4 +1,5 @@
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.NteProtocol.Wire;
 
 namespace MintServer.GameServer.Game.MintServer;
@@ -74,7 +75,7 @@ public sealed class WorldMovement
     }
 
     public static bool CanOccupy(MovementDefinition definition, UnrealVector position) =>
-        WorldCatalog.IsValidPosition(position) && !definition.CollisionBoxes.Any(box => Inside(definition, box, position));
+        MovementDefinition.CanOccupy(definition, position);
 
     public static bool CanTraverse(MovementDefinition definition, UnrealVector from, UnrealVector to) =>
         WorldCatalog.IsValidPosition(from) && CanOccupy(definition, to)

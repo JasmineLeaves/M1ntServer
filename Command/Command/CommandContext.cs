@@ -1,19 +1,21 @@
 using MintServer.Configuration;
 using MintServer.Database;
-using MintServer.GameServer.Game.MintServer.Assets;
+using MintServer.GameData.Catalogs;
+using MintServer.GameData.Loaders;
 using MintServer.GameServer.Game.MintServer.Social;
 using MintServer.GameServer.Server.MintServer;
 
 namespace MintServer.Command.Command;
 
 /// <summary>World references are used only while the UDP receive thread executes a command.</summary>
-public sealed class CommandContext(MintServerConfiguration config, GameAssets assets, MintServerDatabase? database,
+public sealed class CommandContext(MintServerConfiguration config, GameAssets assets, IAccountStore? database,
     IReadOnlyCollection<MintServerSession> sessions, Action? requestStop = null, Action<string, string>? bindSdk = null)
 {
     public MintServerConfiguration Config { get; } = config;
     public GameAssets Assets { get; } = assets;
-    public MintServerDatabase Database => database ?? throw new InvalidOperationException("此指令需要 DatabaseEnabled=true。");
-    public SocialService Social => new(Database.Social);
+    public IAccountStore Database => database ?? throw new InvalidOperationException("此指令需要 DatabaseEnabled=true。");
+    public SocialService Social => new(database as ISocialStore
+        ?? throw new InvalidOperationException("Social store is unavailable."));
     public IReadOnlyCollection<MintServerSession> Sessions { get; } = sessions;
 
     public void RequestStop() => (requestStop ?? throw new InvalidOperationException("停止服务回调未连接。"))();

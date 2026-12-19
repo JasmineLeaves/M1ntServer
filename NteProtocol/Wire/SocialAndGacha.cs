@@ -167,6 +167,8 @@ public enum AppearanceMsgCToS : byte
     FashionAlternateReq = 4,
     FashionAlternateExcludeReq = 5,
     EquipDecorationReq = 6,
+    RandomDecorationEmojiReq = 7,
+    GunSkinEquipReq = 8,
 }
 
 public enum AppearanceMsgSToC : byte
@@ -175,6 +177,8 @@ public enum AppearanceMsgSToC : byte
     EquipRsp = 1,
     UnlockFashionDye = 2,
     UnlockDecorationRsp = 3,
+    UnlockAppearanceLikeRsp = 4,
+    GunSkinEquipSync = 5,
 }
 
 public sealed record ParameterWrapperEntry(ParameterWrapperType Type, string? CustomTypeName, byte[] BinaryData);
@@ -195,51 +199,112 @@ public static class SocialAndGachaWire
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
     private static readonly Encoding StrictUtf16 = new UnicodeEncoding(false, false, true);
 
+    private const int MaximumWrapperCount = 1024;
     private const int MaximumBinaryDataBytes = 1024 * 1024;
 
     private static bool HasCustomTypeName(ParameterWrapperType type) =>
         type is ParameterWrapperType.Array or ParameterWrapperType.ObjectArray or ParameterWrapperType.Custom;
 
-    public static IReadOnlyList<ParameterWrapperEntry> ReadWrapperArray(BitReader reader, int maxCount = 32)
+    private static ParameterWrapperEntry ReadWrapperItem(BitReader reader)
     {
-        if (!reader.Bit()) return [];
-        var count = checked((int)reader.Read(16));
-        if (count > maxCount) throw new InvalidDataException($"ParameterWrapperArray exceeds {maxCount} items.");
-        var items = new ParameterWrapperEntry[count];
-        for (var i = 0; i < count; i++)
+        // Verified against 1.5.14 (0x6bdc130) and 1.6.5 (0x6c10180) FParameterWrapper::NetSerialize:
+        // uint8 ParamType; optional FName when ParamType in {36, 37, 38};
+        // ParamType == 35 -> PackedGuid; ParamType == 37 -> uint32 count + PackedGuids;
+        // else uint32-length TArray<uint8> BinaryData.
+        var type = (ParameterWrapperType)reader.Read(8);
+        string? customName = HasCustomTypeName(type) ? reader.Name().Text : null;
+        byte[] data;
+        if (type == ParameterWrapperType.Object)
         {
-            // Verified against 1.5.14 FParameterWrapper::NetSerialize (RVA 0x6bdc130):
-            // uint8 ParamType; optional FName when ParamType in {36, 37, 38}; int32-length TArray<uint8> BinaryData.
-            var type = (ParameterWrapperType)reader.Read(8);
-            string? customName = HasCustomTypeName(type) ? reader.Name().Text : null;
+            data = new byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, reader.Packed());
+        }
+        else if (type == ParameterWrapperType.ObjectArray)
+        {
+            var objectCount = reader.U32();
+            if (objectCount > MaximumWrapperCount)
+                throw new InvalidDataException($"ParameterWrapper object array count {objectCount} out of range.");
+            data = new byte[checked(4 + (int)objectCount * 4)];
+            BinaryPrimitives.WriteUInt32LittleEndian(data, objectCount);
+            for (var j = 0; j < (int)objectCount; j++)
+                BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4 + j * 4, 4), reader.Packed());
+        }
+        else
+        {
             var len = unchecked((int)reader.U32());
             if (len < 0 || len > MaximumBinaryDataBytes)
                 throw new InvalidDataException($"ParameterWrapper binary data length {len} out of range.");
-            var data = reader.Bytes(len);
-            items[i] = new(type, customName, data);
+            data = len == 0 ? [] : reader.Bytes(len);
         }
-        _ = reader.U32(); // ReadParameterIndex
-        return items;
+        return new(type, customName, data);
     }
 
-    public static void WriteWrapperArray(BitWriter writer, IReadOnlyList<ParameterWrapperEntry> items)
+    private static void WriteWrapperItem(BitWriter writer, ParameterWrapperEntry item)
     {
-        writer.Bit(true);
-        writer.Write(16, checked((ushort)items.Count));
-        foreach (var item in items)
+        writer.Write(8, (ulong)item.Type);
+        if (HasCustomTypeName(item.Type))
+            writer.Name(string.IsNullOrEmpty(item.CustomTypeName) ? new(0, null) : UnrealName.Custom(item.CustomTypeName));
+        if (item.Type == ParameterWrapperType.Object)
         {
-            writer.Write(8, (ulong)item.Type);
-            if (HasCustomTypeName(item.Type))
-                writer.Name(string.IsNullOrEmpty(item.CustomTypeName) ? new(0, null) : UnrealName.Custom(item.CustomTypeName));
+            if (item.BinaryData.Length != 4)
+                throw new InvalidDataException("Object ParameterWrapper requires a 4-byte NetGUID.");
+            writer.Packed(BinaryPrimitives.ReadUInt32LittleEndian(item.BinaryData));
+        }
+        else if (item.Type == ParameterWrapperType.ObjectArray)
+        {
+            if (item.BinaryData.Length < 4)
+                throw new InvalidDataException("ObjectArray ParameterWrapper is truncated.");
+            var objectCount = BinaryPrimitives.ReadUInt32LittleEndian(item.BinaryData);
+            if (objectCount > MaximumWrapperCount || item.BinaryData.Length != checked(4 + (int)objectCount * 4))
+                throw new InvalidDataException("ObjectArray ParameterWrapper length mismatch.");
+            writer.U32(objectCount);
+            for (var j = 0; j < (int)objectCount; j++)
+                writer.Packed(BinaryPrimitives.ReadUInt32LittleEndian(item.BinaryData.AsSpan(4 + j * 4, 4)));
+        }
+        else
+        {
             writer.U32(checked((uint)item.BinaryData.Length));
             writer.Bytes(item.BinaryData);
         }
-        writer.U32(0); // ReadParameterIndex
     }
 
-    public static HottaRpcEnvelope ReadHottaRpcMessage(BitReader reader)
+    public static IReadOnlyList<ParameterWrapperEntry> ReadWrapperArray(BitReader reader, int maxCount = 32)
     {
-        var items = ReadWrapperArray(reader);
+        if (!reader.Bit()) return [];
+        if (maxCount is < 0 or > MaximumWrapperCount) maxCount = MaximumWrapperCount;
+        // Verified against 1.5.14 (0x6bdc7c0..0x6bdc8f6) and 1.6.5 (0x6c10810..0x6c10946)
+        // FParameterWrapperArray::NetSerialize: uint32 count (max 0x400), no ReadParameterIndex.
+        var count = reader.U32();
+        if (count > (uint)maxCount) throw new InvalidDataException($"ParameterWrapperArray exceeds {maxCount} items.");
+        var items = new ParameterWrapperEntry[checked((int)count)];
+        for (var i = 0; i < items.Length; i++)
+            items[i] = ReadWrapperItem(reader);
+        return items;
+    }
+
+    public static void WriteWrapperArray(BitWriter writer, IReadOnlyList<ParameterWrapperEntry> items,
+        bool includePresence = true)
+    {
+        if (items.Count > MaximumWrapperCount)
+            throw new InvalidDataException($"ParameterWrapperArray exceeds {MaximumWrapperCount} items.");
+        if (includePresence) writer.Bit(true);
+        writer.U32(checked((uint)items.Count));
+        foreach (var item in items)
+            WriteWrapperItem(writer, item);
+    }
+
+    public static HottaRpcEnvelope ReadHottaRpcMessage(BitReader reader, int maxCount = 32)
+    {
+        // 1.6.5 struct_ops: HottaRpcMessage has capabilities 0x2004 (no WithNetSerializer),
+        // inheriting ParameterWrappers (TArray<FParameterWrapper>) + ReadParameterIndex (int32), then Type (int32).
+        if (!reader.Bit()) return new([], 0);
+        if (maxCount is < 0 or > MaximumWrapperCount) maxCount = MaximumWrapperCount;
+        var count = checked((int)reader.Read(16));
+        if (count > maxCount) throw new InvalidDataException($"HottaRpcMessage exceeds {maxCount} items.");
+        var items = new ParameterWrapperEntry[count];
+        for (var i = 0; i < count; i++)
+            items[i] = ReadWrapperItem(reader);
+        _ = reader.U32(); // ReadParameterIndex
         var type = unchecked((int)reader.U32());
         if (reader.Remaining != 0) throw new InvalidDataException("Trailing data in FHottaRpcMessage.");
         return new(items, type);
@@ -247,7 +312,13 @@ public static class SocialAndGachaWire
 
     public static void WriteHottaRpcMessage(BitWriter writer, HottaRpcEnvelope message)
     {
-        WriteWrapperArray(writer, message.Parameters);
+        if (message.Parameters.Count > MaximumWrapperCount)
+            throw new InvalidDataException($"HottaRpcMessage exceeds {MaximumWrapperCount} items.");
+        writer.Bit(true);
+        writer.Write(16, checked((ushort)message.Parameters.Count));
+        foreach (var item in message.Parameters)
+            WriteWrapperItem(writer, item);
+        writer.U32(0); // ReadParameterIndex
         writer.U32(unchecked((uint)message.MessageType));
     }
 

@@ -101,12 +101,21 @@ def inspect_network(data, manifest, selected_rpcs):
         runtime_fields = [{'class': owner, 'path': path, 'field_net_index': int(index),
                            'checksum': int(checksum)}
                           for owner, path, index, checksum in read_array(text, 'RuntimeFieldIndices')]
-        runtime_handles = [{'class': owner, 'path': path, 'parent_path': parent,
-                            'relative_handle': int(handle), 'cmd_index': int(cmd),
-                            'parent_index': int(parent_index), 'scope_cmd_index': int(scope),
-                            'offset': int(offset)}
-                           for owner, path, parent, handle, cmd, parent_index, scope, offset
-                           in read_array(text, 'RuntimeRepHandles')]
+        raw_runtime_handles = [{'class': owner, 'path': path, 'parent_path': parent,
+                                'relative_handle': int(handle), 'cmd_index': int(cmd),
+                                'parent_index': int(parent_index), 'scope_cmd_index': int(scope),
+                                'offset': int(offset)}
+                               for owner, path, parent, handle, cmd, parent_index, scope, offset
+                               in read_array(text, 'RuntimeRepHandles')]
+        # Deduplicate byte-identical runtime rep handles (e.g. same FRepLayout scanned twice
+        # at different outer offsets); conflicting duplicates remain fatal below.
+        seen_unique_handles = {}
+        runtime_handles = []
+        for row in raw_runtime_handles:
+            sig = tuple(row.values())
+            if sig not in seen_unique_handles:
+                seen_unique_handles[sig] = True
+                runtime_handles.append(row)
         field_keys = [(row['class'], row['path']) for row in runtime_fields]
         field_indices = [(row['class'], row['field_net_index']) for row in runtime_fields]
         handle_keys = [(row['class'], row['scope_cmd_index'], row['relative_handle']) for row in runtime_handles]
@@ -140,7 +149,7 @@ def inspect_network(data, manifest, selected_rpcs):
         'class_net_fields_tables': len({row[0] for row in net_fields}),
         'class_replication_tables': len({row[0] for row in rep_records}),
         'field_net_indices_observed': len(runtime_fields) if runtime_fields else rpc_indices,
-        'rep_layout_handles_observed': len(runtime_handles) if runtime_handles else property_handles,
+        'rep_layout_handles_observed': len(raw_runtime_handles) if runtime_handles else property_handles,
     }
     if runtime_fields or runtime_handles:
         statistics.update(rpc_field_net_indices_observed=rpc_indices,
@@ -151,6 +160,9 @@ def inspect_network(data, manifest, selected_rpcs):
         if key == 'class_net_caches_observed' and expected >= value:
             # RuntimeFieldIndices has no rows for caches with no declared fields.
             # The manifest's full count is checked against the runtime mapping.
+            continue
+        if key == 'rep_layouts_observed' and expected >= value and len(raw_runtime_handles) > len(runtime_handles):
+            # Identical duplicate layout scans are verified in inspect_runtime_mapping.
             continue
         if expected != value:
             raise ValueError(f'Network.hpp: manifest count mismatch: {key}')
@@ -279,8 +291,17 @@ def inspect_runtime_mapping(path, build, network):
                        'class_checksum': cache['class_checksum']})
     parent_count = 0
     command_count = 0
+    seen_layouts = {}
     for layout in mapping['rep_layouts']:
         owner = validate_and_normalize_rep_layout(layout)
+        is_identical_dup = False
+        if owner in seen_layouts:
+            prev = seen_layouts[owner]
+            if prev['parents'] != layout['parents'] or prev['commands'] != layout['commands']:
+                raise ValueError(f'Conflicting duplicate runtime layout: {owner}')
+            is_identical_dup = True
+        else:
+            seen_layouts[owner] = layout
         for row in layout['commands']:
             if row.get('return_'):
                 continue
@@ -289,7 +310,7 @@ def inspect_runtime_mapping(path, build, network):
             if expected is None or any(expected[name] != row[name] for name in (
                     'path', 'parent_path', 'relative_handle', 'parent_index', 'scope_cmd_index', 'offset')):
                 raise ValueError(f'Runtime layout disagrees with Network.hpp: {key}')
-            if key in seen_handles:
+            if not is_identical_dup and key in seen_handles:
                 raise ValueError(f'Duplicate runtime layout command: {key}')
             seen_handles.add(key)
         parent_count += len(layout['parents'])

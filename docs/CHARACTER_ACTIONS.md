@@ -17,7 +17,7 @@
 | `ServerEndAbility` / `ServerCancelAbility` | 仅结束匹配预测键的活动实例；旧结束包不能结束后续施放 |
 | `ServerCurrentMontage*` / `ServerMontage_*` / `ServerMulticastMontage` / `ServerStopAnimMontage` | 校验归属并更新活动能力当前蒙太奇段，避免客户端动画同步 RPC 触发未处理丢弃 |
 | `ServerSetReplicatedTargetData` / `Cancelled`、`ServerTriggerRootMotionNotifyArgs`、`ServerAbilityFunction_HybridMode` / `ServerAbilityFunction`、`ServerFinishAutoFire` | 按 1.5.14 二进制/反射布局解码（含 `FSkillRootMotionForRepParam::NetSerialize` `0x793d380` 与 `FParameterWrapperArray::NetSerialize` `0x6bdc980`）并做归属与数值边界校验 |
-| `ServerSetCurrentWeaponHoldState` / `ServerCheckEquipWeapon` / `ServerOnSkillEffectEnd` / `Server*GameEffectsWithClass*` | 在 `HTPlayerCharacter` 上更新并复制 `WeaponHoldState`（2 位 `EWeaponHoldStateType`，handle 57）；`AbilitySystemComponent` 出生时同步 `SpawnedAttributes`（handle 15）指向角色 `AttributeSet` |
+| `ServerSetCurrentWeaponHoldState` / `ServerCheckEquipWeapon` / `ServerOnSkillEffectEnd` / `Server*GameEffectsWithClass*` | 在 `HTPlayerCharacter` 上更新并复制 `WeaponHoldState`（1.6.5 为 3 位 `EWeaponHoldStateType`，`HoldWeapon_Max = 5`，取值 `0..4`，handle 57；1.5.14 为 2 位）；`AbilitySystemComponent` 出生时同步 `SpawnedAttributes`（handle 15）指向角色 `AttributeSet` |
 
 普攻、闪避、技能、终结技优先按 `AbilityTags` 前缀（含 `Ability.Skill.*`、`Ability.GSkill`、`Ability.JumpSkill`）分类，并在标签未覆盖时按 `ESkillInputIDType`（含 `InputID_GSkill = 35`、`InputID_JumpSkill = 41`）回退；默认段优先从 `HTMontageSelect_Default.PlayMontageName` 中按主段规则确定性选取，无选择器时从 `MontageToPlays` 确定性回退。被动能力（`InputID == 255`）仍不通过主动激活接口放行。
 

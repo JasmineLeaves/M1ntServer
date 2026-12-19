@@ -21,9 +21,9 @@ def load_contract():
     historical = (ROOT / 'tests/MintServer.Tests/HistoricalClients.Generated.cs').read_text(encoding='utf-8')
     if contract['client_sha256'] not in historical:
         raise ValueError('Symphonic contract historical 1.5.6 fingerprint is not preserved in test history.')
-    active = (ROOT / 'NteProtocol/MintServer1514.Generated.cs').read_text(encoding='utf-8')
-    if '8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657' not in active:
-        raise ValueError('Current 1.5.14 fingerprint is missing from active profile.')
+    active = (ROOT / 'NteProtocol/MintServer165.Generated.cs').read_text(encoding='utf-8')
+    if '6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3' not in active:
+        raise ValueError('Current 1.6.5 fingerprint is missing from active profile.')
     return contract
 
 
@@ -53,8 +53,8 @@ def main():
     original_config = config_path.read_bytes()
     checked = subprocess.run([str(server.binary), '--symphonic', '--check-profile', '--mintserver-config', str(config_path)],
                              cwd=server.directory, capture_output=True, text=True, timeout=15)
-    active_sha = '8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657'
-    assert checked.returncode == 0 and active_sha in checked.stdout and 'client version: 1.5.14' in checked.stdout, checked.stdout + checked.stderr
+    active_sha = '6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3'
+    assert checked.returncode == 0 and active_sha in checked.stdout and 'client version: 1.6.5' in checked.stdout, checked.stdout + checked.stderr
     assert config_path.read_bytes() == original_config
     absent_config = server.directory / 'must-not-be-created.json'
     rejected = subprocess.run([str(server.binary), '--symphonic', '--protocol-profile', '1.3.10',
@@ -62,10 +62,10 @@ def main():
                               capture_output=True, text=True, timeout=15)
     assert rejected.returncode != 0 and not absent_config.exists()
     assert '--protocol-profile' in rejected.stderr + rejected.stdout
-    retired_switch = subprocess.run([str(server.binary), '--entry-test', '1.5.14', '--mintserver-config', str(absent_config)],
+    retired_switch = subprocess.run([str(server.binary), '--entry-test', '1.6.5', '--mintserver-config', str(absent_config)],
                                     cwd=server.directory, capture_output=True, text=True, timeout=15)
     assert retired_switch.returncode != 0 and not absent_config.exists()
-    print('[PASS] Symphonic CLI checks the current 1.5.14 build and rejects removed switches', flush=True)
+    print('[PASS] Symphonic CLI checks the current 1.6.5 build and rejects removed switches', flush=True)
     template_path = ROOT / 'Resources/patchersdk/serverlist_hhtest.json'
     template_bytes = template_path.read_bytes()
     template = json.loads(template_bytes)

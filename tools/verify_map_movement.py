@@ -43,12 +43,7 @@ class ObservedClient(UdpClient):
 
 
 def main():
-    evidence = json.loads((ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.json').read_text(encoding='utf-8'))
-    for row in evidence['layouts']:
-        if row['variant'] in (None, 'Player_019_Mint'):
-            wire.LAYOUTS[row['layout']] = (row['projection_maximum_index'], {
-                field['relative_handle']: (field['field'], field['current_kind']) for field in row['fields']
-                if not field['reference_custom_index']})
+    wire.load_current_profile('Player_019_Mint')
     server = Server()
     catalog_path = server.directory / 'reference-assets/Maps/Worlds.json'
     catalog = json.loads(catalog_path.read_text(encoding='utf-8'))
