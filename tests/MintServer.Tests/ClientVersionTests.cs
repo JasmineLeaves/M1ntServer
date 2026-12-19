@@ -84,7 +84,7 @@ internal static class ClientVersionTests
             Require(element.MaximumIndex == 0 && element.Fields.Select(field => field.Handle).SequenceEqual(
                 new uint[] { 1, 2, 3, 4, 5, 6, 7 }) && element.Fields.All(field => field.Index == 0));
             var abilities = MintServerLayouts.Create("AbilitySystemComponent", profile)["activatable_abilities"];
-            Require(abilities.Index == 7 && abilities.Kind == "FastArraySerializerClassic<GameplayAbilitySpec>");
+            Require(abilities.Index == 7 && abilities.Kind == "FastArraySerializer<GameplayAbilitySpec>");
         });
         Check("retired 1.3.10, 1.5.6, 1.5.13 and 1.5.14 protocols are rejected as runtime profiles", () =>
         {

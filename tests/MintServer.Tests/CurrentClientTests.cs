@@ -99,7 +99,7 @@ internal static class CurrentClientTests
             Require(fallback.MaximumIndex == 222 && profile.CanStart);
             profile.EnsureReady();
         });
-        Check("current ability FastArray selects classic mode and scoped spec handles", () =>
+        Check("current ability FastArray selects delta-struct mode and scoped spec handles", () =>
         {
             var layout = MintServerLayouts.Create("AbilitySystemComponent", profile);
             var items = new AbilityArray();
@@ -111,7 +111,7 @@ internal static class CurrentClientTests
             var writer = new BitWriter();
             ReplicationPackets.WriteProperty(writer, layout["activatable_abilities"]);
             var reader = writer.Buffer.Reader();
-            Require(!reader.Bit());
+            Require(reader.Bit());
             Require(reader.U32() == 1 && reader.U32() == 0 && reader.U32() == 0 && reader.U32() == 1);
             Require(reader.U32() == 1 && reader.Bit());
             Require(reader.Packed() == 1 && reader.U32() == 10000);
@@ -126,7 +126,7 @@ internal static class CurrentClientTests
             writer = new BitWriter();
             ReplicationPackets.WriteProperty(writer, layout["activatable_abilities"]);
             reader = writer.Buffer.Reader();
-            Require(!reader.Bit() && reader.U32() == 1); // A full snapshot must retain the header even without a dirty flag.
+            Require(reader.Bit() && reader.U32() == 1); // A full snapshot must retain delta-struct mode and header even without a dirty flag.
         });
         Check("current world spawns and emits initialization with an observed character", () =>
         {

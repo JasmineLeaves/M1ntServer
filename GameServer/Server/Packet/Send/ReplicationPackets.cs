@@ -37,11 +37,12 @@ public static class ReplicationPackets
             case "FastArraySerializer<GameplayAbilitySpec>":
             case "FastArraySerializerClassic<GameplayAbilitySpec>":
                 var abilities = (AbilityArray)field.Value;
-                var classic = field.Kind == "FastArraySerializerClassic<GameplayAbilitySpec>";
-                // Current ReceiveCustomDeltaProperty reads this as support for
-                // delta-struct serialization. False selects the classic item path.
-                writer.Bit(!classic && abilities.Changed);
-                if (!classic && !abilities.Changed) break;
+                // ReceiveCustomDeltaProperty reads bSupportsFastArrayDeltaStructSerialization.
+                // True sets DeltaFlags |= 5 (2 -> 7) and dispatches FastArrayDeltaSerialize_DeltaSerializeStructs
+                // (sub_1450A9060), which consumes the 4-int32 header plus RepID, checksum bit and RepLayout fields.
+                // False sets DeltaFlags = 3 and takes the non-delta raw struct item reader (no checksum/handles).
+                var supportsDeltaStructs = field.Kind == "FastArraySerializer<GameplayAbilitySpec>";
+                writer.Bit(supportsDeltaStructs);
                 writer.U32(abilities.ArrayReplicationKey); writer.U32(0); writer.U32(0);
                 writer.U32((uint)abilities.Items.Count);
                 for (var i = 0; i < abilities.Items.Count; i++)

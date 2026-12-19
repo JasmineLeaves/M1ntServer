@@ -44,7 +44,7 @@ internal sealed class MintServerRuntime : IDisposable
         {
             var abilities = MintServerLayouts.Create("AbilitySystemComponent", profile)["activatable_abilities"];
             var item = MintServerLayouts.Create("GameplayAbilitySpec", profile);
-            if (abilities.Index == 0 || abilities.Kind != "FastArraySerializerClassic<GameplayAbilitySpec>"
+            if (abilities.Index == 0 || abilities.Kind != "FastArraySerializer<GameplayAbilitySpec>"
                 || item.Fields.Count != 7)
                 throw new InvalidDataException($"Missing {profile.ClientVersion} initial ability container bindings.");
         }

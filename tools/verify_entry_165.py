@@ -16,7 +16,7 @@ from verify_native_login import authorize_local_account, login_payload
 
 
 def read_abilities(client, bits):
-    assert bits.read(1) == 0
+    assert bits.read(1) == 1
     key, base, deleted, count = [bits.read(32) for _ in range(4)]
     assert key == count == 8 and base == deleted == 0
     for i in range(count):

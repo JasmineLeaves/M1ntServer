@@ -198,7 +198,7 @@
     ["AbilitySystemComponent", "atk", 23, "PropertyF32", 0, 79, 6924],
     ["AbilitySystemComponent", "charge_current", 24, "PropertyF32", 0, 80, 6928],
     ["AbilitySystemComponent", "unbal_speed", 28, "PropertyF32", 0, 84, 6944],
-    ["AbilitySystemComponent", "activatable_abilities", 0, "FastArraySerializerClassic<GameplayAbilitySpec>", 7, 13, 1296],
+    ["AbilitySystemComponent", "activatable_abilities", 0, "FastArraySerializer<GameplayAbilitySpec>", 7, 13, 1296],
     ["HTGameState", "remote_role", 5, "PropertyNetRole", 0, 4, 104],
     ["HTGameState", "role", 14, "PropertyNetRole", 0, 13, 368],
     ["HTGameState", "game_mode_class", 17, "PropertyObject", 0, 16, 712],

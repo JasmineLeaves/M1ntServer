@@ -42,6 +42,7 @@ Confirmed by offline native analysis，离线代码副本 SHA-256 为 `7d89c3f9e
 - DataLayer 初始化的当前枚举 `SetActiveDataLayers=43`，字段保持 ParameterWrappers / ReadParameterIndex / Type 的反射顺序。
 - 空 GameplayTagContainer 写一个 true 位。UniqueID flags=0 + FString 是当前解码器的默认类型路径，依赖默认在线子系统类型可解析，尚未以真实客户端验收。
 - FastArray 首次同步显式写 **false** 的 bSupportsFastArrayDelta，选择当前已还原的 classic 路径；原实现的 true 会请求 delta 结构模式。后接 4 个 Int32 头、item ID、一个被普通接收路径忽略的校验位和嵌套字段句柄。未脏变的完整快照仍保留头部，不能只发送模式位后结束。
+  - **2026-12-19 实机修正（1.6.5）**：上述 `false` 假设经 1.6.5 实机 `F10` 快照（`injected_20261219_174303_9872`）与 `sub_1450A6270` 反编译证实相反。写 `false` 会使 `DeltaFlags=3` 并落入非 delta 原始结构读取路径（无校验位、无属性句柄），导致薄荷 `ActivatableAbilities` 被错位解析为 2 条 `Ability=None` 废项；官服全部角色均为 `DeltaFlags=7`。1.6.5 profile 已改为 `FastArraySerializer<GameplayAbilitySpec>`（写 `true`，走 `sub_1450A9060` delta-struct 路径），历史 `1.5.x` 冻结快照保留原样。
 
 FastArray 支持本次新建角色的初次同步、普通网络连接；没有宣称支持已处于 delta 模式的旧容器、InternalAck/replay、非空动态标签或任意技能更新/删除。原 1.3.10 路径保留其来源字节，不用当前分支改变参考差分。
 

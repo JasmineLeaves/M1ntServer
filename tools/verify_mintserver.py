@@ -202,7 +202,7 @@ def main():
         passed('UDP cookie handshake, control login/join, spawn, exports and all six actor channels decode')
 
         abilities = next(data for _, name, index, data in client.rpcs if name == 'AbilitySystemComponent' and index == 7)
-        assert abilities.read(1) == 0
+        assert abilities.read(1) == 1
         key, base, deleted, changed = [abilities.read(32) for _ in range(4)]
         assert key == changed and base == deleted == 0 and changed > 0
         for i in range(changed):

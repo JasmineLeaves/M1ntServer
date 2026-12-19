@@ -55,7 +55,7 @@ def main():
         assert isinstance(client.properties[5, 'PlayerState']['play_time_seconds'], float)
         passed('version-zero handshake, control login and all current actor layouts decode')
         abilities = next(data for _, name, index, data in client.rpcs if name == 'AbilitySystemComponent' and index == 7)
-        assert abilities.read(1) == 0  # bSupportsFastArrayDelta=false chooses classic serialization.
+        assert abilities.read(1) == 1  # bSupportsFastArrayDelta=true selects DeltaSerializeStructs (DeltaFlags=7).
         key, base, deleted, changed = [abilities.read(32) for _ in range(4)]
         assert key == changed and changed > 0 and base == deleted == 0
         for i in range(changed):
@@ -168,6 +168,7 @@ def main():
             formations = []
             for _ in range(data.read(16)):
                 name, ugc_id = data.string(), data.string()
+                assert data.read(1) == 0 and data.read(64) == 0  # 1.6.5 Persistent and PersistentOrder.
                 members = [(data.name(), data.read(32), data.read(32)) for _ in range(data.read(16))]
                 formations.append((name, ugc_id, members))
             assert data.pos == data.length

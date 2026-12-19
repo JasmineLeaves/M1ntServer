@@ -678,6 +678,10 @@ def project(dumper_out, supplement_captures=None, *, evidence_dir=EVIDENCE.paren
             missing_fields.append((key, name))
             continue
         command, custom_index = resolved
+        # 1.6.5 official live ASCs report DeltaFlags=7 (IsUsingDeltaSerialization), matching
+        # FastArrayDeltaSerialize (0x1450a6270) -> sub_1450A9060 when bSupportsFastArrayDelta=true.
+        if (key, name) == ('AbilitySystemComponent', 'activatable_abilities'):
+            kind = 'FastArraySerializer<GameplayAbilitySpec>'
         fields.append([key, name, 0 if custom_index else command['relative_handle'],
                        kind, custom_index, command['cmd_index'], command['offset']])
 
@@ -873,6 +877,9 @@ def load_saved_evidence(evidence_bytes, *, evidence_dir=EVIDENCE.parent):
     if (sorted(fields) != sorted(expected_fields)
             or sorted(bounds) != sorted(projected_bounds(previous))):
         raise ValueError('Incomplete or changed 1.6.5 field/bound projection')
+    ability_rows = [row for row in evidence['fields'] if row[:2] == ['AbilitySystemComponent', 'activatable_abilities']]
+    if len(ability_rows) != 1 or ability_rows[0][3] != 'FastArraySerializer<GameplayAbilitySpec>':
+        raise ValueError('1.6.5 ActivatableAbilities must use FastArraySerializer<GameplayAbilitySpec> (bSupportsFastArrayDelta=true)')
     return evidence
 
 

@@ -1,5 +1,15 @@
 # 编队角色显示与操作修复
 
+## 2026-12-19：1.6.5 `FCharacterFormationData` 新增字段
+
+对比 1.5.14 与 1.6.5 的 `CppSDK/Types.hpp`（`FCharacterFormationData` 从 `0x30` 增至 `0x40`），确认 `UgcId` 与 `FormationItems` 之间新增了两个字段：
+- `bool Persistent`（偏移 `0x20`，原生网络布尔 1 bit，当前固定发送 `false`）
+- `int64 PersistentOrder`（偏移 `0x28`，8 字节，当前固定发送 `0`）
+
+旧版 `InventoryRpcPackets.CharacterFormations` 缺少这两个字段，导致 1.6.5 实机快照（`injected_20261219_174303_9872`）中 `BP_PlayerStateBase_C_2147480928.InventoryComponent.CharacterFormations` 全部 6 队被解码为空（`FormationName=""`、`UgcId=""`、`FormationItems=[None,None,None,None]`），而 `Client_SetCharacterItems` 正常（`FFormationItemInfo` 未变）。
+
+已更新 [InventoryRpcPackets.cs](../GameServer/Server/Packet/Send/Inventory/InventoryRpcPackets.cs)（在 `1.6.5` 分支补写 `Persistent=false` 和 `PersistentOrder=0`）、[CharacterFormationTests.cs](../tests/MintServer.Tests/CharacterFormationTests.cs) 与 [verify_current_client.py](../tools/verify_current_client.py)。1.6.5 新增的 `HTPlayerState.ServerSetFormationPersistent`（RPC `825`）尚未绑定和持久化。
+
 ## 2026-11-22 本轮定位
 
 用户反馈编队界面仍不显示角色。上一轮只补齐 Client_SetCharacterFormations 和编辑请求；本轮参考 Lacrimosa 的 InventoryManager、FormationManager 及 PlayerInstance，核对了以下服务端差异。结论来自静态源码与已保存的协议证据，不能单独证明游戏界面问题已消失。

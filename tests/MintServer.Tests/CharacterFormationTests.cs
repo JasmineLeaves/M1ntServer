@@ -335,6 +335,7 @@ internal static class CharacterFormationTests
         for (var formationIndex = 0; formationIndex < 6; formationIndex++)
         {
             Require(reader.String() == "" && reader.String() == "", "Default formation text fields should be empty.");
+            Require(!reader.Bit() && reader.Read(64) == 0, "1.6.5 formation persistent fields should default to false and zero.");
             Require(reader.Read(16) == 4, "Every formation should carry its four fixed member slots.");
             for (var memberIndex = 0; memberIndex < 4; memberIndex++)
             {
