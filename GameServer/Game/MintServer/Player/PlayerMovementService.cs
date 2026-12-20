@@ -99,6 +99,7 @@ internal sealed class PlayerMovementService(MintServerPlayerService player) : IP
             Logger.Debug(error);
             return;
         }
+        _player.World.Actions.ObserveMovementMode(_lastMove?.MovementMode, move.MovementMode);
         // Only accepted samples may be checkpointed; pending teleports never replace this position.
         _player.World.Actors[actor].Position = move.Location;
         _player.World.Actors[actor].Rotation = move.Rotation;

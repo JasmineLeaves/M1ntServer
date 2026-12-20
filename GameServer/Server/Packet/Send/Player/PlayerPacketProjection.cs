@@ -34,6 +34,15 @@ public sealed class PlayerPacketProjection : IPlayerPacketProjection
         uint handle, CurrentPredictionKey key, bool accepted, BitBuffer? eventData = null) =>
         CharacterActionPackets.Activation(profile, handle, key, accepted, eventData);
 
+    public (uint Index, BitBuffer Data) CharacterActionEndOrCancel(MintServerProtocolProfile profile,
+        uint handle, CurrentPredictionKey key, bool cancelled) =>
+        CharacterActionPackets.EndOrCancel(profile, handle,
+            new AbilityActivationInfo(0, false, key), cancelled);
+
+    public (uint Index, BitBuffer Data) CharacterActionStateBreak(MintServerProtocolProfile profile,
+        CharacterState state, CurrentPredictionKey key) =>
+        CharacterActionPackets.StateBreak(profile, state, key);
+
     public (uint Index, BitBuffer Data)? IgnoreCooldownsAndCosts(MintServerProtocolProfile profile,
         bool ignoreCooldowns, bool ignoreCosts) =>
         CharacterActionPackets.IgnoreCooldownsAndCosts(profile, ignoreCooldowns, ignoreCosts);

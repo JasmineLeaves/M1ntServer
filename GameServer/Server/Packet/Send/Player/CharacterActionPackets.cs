@@ -84,6 +84,23 @@ public static class CharacterActionPackets
         return (profile.Rpc(cancelled ? MintServerRpc.ClientCancelAbility : MintServerRpc.ClientEndAbility), writer.Buffer);
     }
 
+    public static (uint Index, BitBuffer Data) StateBreak(MintServerProtocolProfile profile,
+        CharacterState state, CurrentPredictionKey key)
+    {
+        // Same rollback shape used by the native rejected-enter response: an empty
+        // argument list, no requester, local policy, the prediction key and success.
+        var writer = new BitWriter();
+        writer.Bit(true);
+        writer.Write(7, (byte)state);
+        writer.U32(0);
+        writer.Write(7, 0);
+        writer.F32(0);
+        writer.Write(2, 0);
+        key.Write(writer);
+        writer.Bit(true);
+        return (profile.Rpc(MintServerRpc.SendBreakStateRequestToClient), writer.Buffer);
+    }
+
     public static (uint Index, BitBuffer Data) State(MintServerProtocolProfile profile,
         CharacterStateRequest request, bool enter, bool accepted)
     {

@@ -1,5 +1,6 @@
 using System.Net;
 using MintServer.Configuration;
+using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Game.MintServer;
 using MintServer.GameData.Catalogs;
 using MintServer.GameData.Loaders;
@@ -323,6 +324,62 @@ internal static class CharacterActionTests
                 Require(session.World.Actions.ActiveAbilities.Count == 0 && !session.World.Actions.IsInState(CharacterState.UseAbilities));
             }
             Require(session.World.Actions.ExecutionsStarted == 4);
+        });
+        Check("landing clears airborne states, cancels a stuck attack and restores running gait", () =>
+        {
+            using var session = Session(assets);
+            Dispatch(session, MintServerRpc.SendEnterStateRequestToServer, State(CharacterState.Flying, true, 1));
+            Dispatch(session, MintServerRpc.ServerTryActivateAbility, Activate(10000, 7));
+            Require(session.World.Actions.IsInState(CharacterState.Flying)
+                && session.World.Actions.ActiveAbilities.Count == 1);
+
+            var pawn = session.World.Player.PawnGuid;
+            var controller = session.Connection.Controller;
+            var location = session.World.Actors[pawn].Position;
+            session.World.Player.AcceptMove(controller, pawn, new(1, location, 3));
+            session.World.Player.AcceptMove(controller, pawn, new(2, location, 1));
+
+            Require(!session.World.Actions.IsInState(CharacterState.Flying)
+                && session.World.Actions.ActiveAbilities.Count == 0
+                && session.World.Actions.Gait == CharacterActionService.GaitRunning
+                && session.World.Actions.DesiredGait == CharacterActionService.GaitRunning
+                && session.World.Player.LastMove?.MovementMode == 1);
+            var cancel = session.World.Objects[session.World.Actions.AbilitySystemGuid].Rpcs.Last(rpc =>
+                rpc.Index == session.World.Profile.Rpc(MintServerRpc.ClientCancelAbility));
+            var cancelReader = cancel.Data.Reader();
+            Require(cancelReader.Bit() && cancelReader.U32() == 10000 && cancelReader.Bit()
+                && cancelReader.Read(3) == 0 && !cancelReader.Bit()
+                && CurrentPredictionKey.Read(cancelReader) == new CurrentPredictionKey(7, false)
+                && cancelReader.Remaining == 0);
+            var breaks = session.World.Objects[session.World.Actions.StateManagerGuid].Rpcs
+                .Where(rpc => rpc.Index == session.World.Profile.Rpc(MintServerRpc.SendBreakStateRequestToClient))
+                .Select(rpc =>
+                {
+                    var reader = rpc.Data.Reader();
+                    var state = CharacterActionWire.StateRequest(reader, enter: false).State;
+                    return (State: state, Accepted: reader.Bit(), Remaining: reader.Remaining);
+                }).ToArray();
+            Require(breaks.Any(breakState => breakState.State == CharacterState.Flying
+                    && breakState.Accepted && breakState.Remaining == 0)
+                && breaks.Any(breakState => breakState.State == CharacterState.UseAbilities
+                    && breakState.Accepted && breakState.Remaining == 0));
+        });
+        Check("walking after a tracked flying state recovers even without a falling movement sample", () =>
+        {
+            using var session = Session(assets);
+            var pawn = session.World.Player.PawnGuid;
+            var controller = session.Connection.Controller;
+            var location = session.World.Actors[pawn].Position;
+            session.World.Player.AcceptMove(controller, pawn, new(1, location, 1));
+            Dispatch(session, MintServerRpc.SendEnterStateRequestToServer, State(CharacterState.Flying, true, 1));
+            Dispatch(session, MintServerRpc.ServerTryActivateAbility, Activate(10000, 7));
+
+            // Flight can be represented by a character state without a sampled 3 -> 1 movement edge.
+            session.World.Player.AcceptMove(controller, pawn, new(2, location, 1));
+
+            Require(!session.World.Actions.IsInState(CharacterState.Flying)
+                && !session.World.Actions.IsInState(CharacterState.UseAbilities)
+                && session.World.Actions.ActiveAbilities.Count == 0);
         });
         Check("duplicate activation is idempotent and ended prediction keys cannot replay", () =>
         {

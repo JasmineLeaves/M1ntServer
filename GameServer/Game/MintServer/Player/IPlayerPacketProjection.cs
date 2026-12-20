@@ -17,6 +17,10 @@ public interface IPlayerPacketProjection
     (uint Index, BitBuffer Data) CancelLevelTransfer(MintServerProtocolProfile profile);
     (uint Index, BitBuffer Data) CharacterActionActivation(MintServerProtocolProfile profile,
         uint handle, CurrentPredictionKey key, bool accepted, BitBuffer? eventData = null);
+    (uint Index, BitBuffer Data) CharacterActionEndOrCancel(MintServerProtocolProfile profile,
+        uint handle, CurrentPredictionKey key, bool cancelled);
+    (uint Index, BitBuffer Data) CharacterActionStateBreak(MintServerProtocolProfile profile,
+        CharacterState state, CurrentPredictionKey key);
     (uint Index, BitBuffer Data)? IgnoreCooldownsAndCosts(MintServerProtocolProfile profile,
         bool ignoreCooldowns, bool ignoreCosts);
     (uint Index, BitBuffer Data)? GaitChanged(MintServerProtocolProfile profile, uint gait, uint desiredGait);

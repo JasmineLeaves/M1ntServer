@@ -34,6 +34,7 @@ public sealed class CharacterActionService(MintServerWorld world)
     private readonly Dictionary<uint, AbilityExecution> _active = [];
     private readonly Dictionary<uint, (AbilityEventData Data, long Received)> _pendingData = [];
     private readonly Dictionary<CharacterState, float> _stateTimes = [];
+    private readonly Dictionary<CharacterState, CurrentPredictionKey> _statePredictions = [];
     private readonly HashSet<CharacterState> _states = [];
     private readonly HashSet<(uint Handle, short Key)> _completed = [];
     private readonly Queue<(uint Handle, short Key)> _completionOrder = [];
@@ -67,6 +68,7 @@ public sealed class CharacterActionService(MintServerWorld world)
         _pendingData.Clear();
         _states.Clear();
         _stateTimes.Clear();
+        _statePredictions.Clear();
         _completed.Clear();
         _completionOrder.Clear();
         _latestPredictionKey = 0;
@@ -185,10 +187,15 @@ public sealed class CharacterActionService(MintServerWorld world)
         if (valid)
         {
             if (request.Time != 0) _stateTimes[request.State] = request.Time;
-            if (enter) _states.Add(request.State);
+            if (enter)
+            {
+                _states.Add(request.State);
+                _statePredictions[request.State] = request.PredictionKey;
+            }
             else
             {
                 if (request.State != CharacterState.LevelTransfer || !world.Player.AwaitingMapTransfer) _states.Remove(request.State);
+                _statePredictions.Remove(request.State);
                 if (request.State == CharacterState.UseAbilities) EndAll(cancelled: true);
             }
         }
@@ -323,10 +330,60 @@ public sealed class CharacterActionService(MintServerWorld world)
         return true;
     }
 
-    private void EndAll(bool cancelled = false)
+    private void EndAll(bool cancelled = false, bool notifyClient = false)
     {
-        foreach (var execution in _active.Values.ToArray()) End(execution.Handle, execution.PredictionKey, cancelled);
+        foreach (var execution in _active.Values.ToArray())
+        {
+            if (notifyClient && _abilitySystem.Valid && world.Objects.ContainsKey(_abilitySystem))
+                world.Objects[_abilitySystem].Rpcs.Add(world.PacketProjection.CharacterActionEndOrCancel(
+                    world.Profile, execution.Handle, execution.PredictionKey, cancelled));
+            End(execution.Handle, execution.PredictionKey, cancelled);
+        }
         _pendingData.Clear();
+    }
+
+    internal void ObserveMovementMode(byte? previous, byte current)
+    {
+        // Movement mode alone can miss a landing when the client uses a custom/flying
+        // mode or sends no accepted Falling sample. An accepted Walking sample plus a
+        // server-tracked airborne state is sufficient to confirm that the state is stale.
+        if (current != 1) return;
+
+        var airborneStates = _states.Where(state => state is CharacterState.Falling or CharacterState.Flying
+            or CharacterState.Jumping or CharacterState.Gliding or CharacterState.GlideLaunch
+            or CharacterState.Surmount).ToArray();
+        var recoverUseAbilities = _active.Count != 0 || _states.Contains(CharacterState.UseAbilities);
+        var landedFromFalling = previous == 3;
+        if (airborneStates.Length == 0 && !(landedFromFalling && recoverUseAbilities)) return;
+
+        EndAll(cancelled: true, notifyClient: true);
+        foreach (var state in airborneStates)
+        {
+            var prediction = _statePredictions.GetValueOrDefault(state);
+            if (_stateManager.Valid && world.Objects.ContainsKey(_stateManager))
+                world.Objects[_stateManager].Rpcs.Add(world.PacketProjection.CharacterActionStateBreak(
+                    world.Profile, state, prediction));
+            _states.Remove(state);
+            _stateTimes.Remove(state);
+            _statePredictions.Remove(state);
+        }
+        if (recoverUseAbilities)
+        {
+            var prediction = _statePredictions.GetValueOrDefault(CharacterState.UseAbilities);
+            if (_stateManager.Valid && world.Objects.ContainsKey(_stateManager))
+                world.Objects[_stateManager].Rpcs.Add(world.PacketProjection.CharacterActionStateBreak(
+                    world.Profile, CharacterState.UseAbilities, prediction));
+            _states.Remove(CharacterState.UseAbilities);
+            _stateTimes.Remove(CharacterState.UseAbilities);
+            _statePredictions.Remove(CharacterState.UseAbilities);
+        }
+
+        var gaitChanged = _gait != GaitRunning || _desiredGait != GaitRunning || _gaitHoldRequests.Count > 0;
+        _gaitHoldRequests.Clear();
+        _desiredGait = GaitRunning;
+        _gait = GaitRunning;
+        if (gaitChanged) PublishGait(sendRpc: true);
+        Logger.Info($"Recovered airborne action state on landing: cleared {airborneStates.Length} states and active abilities.");
     }
 
     internal void LeaveCharacter()

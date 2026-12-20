@@ -22,6 +22,7 @@
 
 `MintServerConfiguration.InfiniteStamina` 默认值为 `true`（兼容旧配置文件缺省值），在非参考 profile 下：
 - `CombatService` 跳过 `Strength` 消耗检查与扣除，`SetBase(..., "Strength", ...)` 与 `Tick()` 均保持体力满值（`100`）；即使服务端数值不变，也每 250 ms 重发一次 `strength_current`，纠正客户端本地预测扣减造成的技能/冲刺误判。设为 `false` 时保留原有扣费与 2.0 秒延迟恢复逻辑。
+- 接受的移动包从 `MovementMode=3`（Falling）回到 `MovementMode=1`（Walking）时，服务端执行一次落地恢复：清理 `Falling/Flying/Jumping/Gliding/GlideLaunch/Surmount` 与残留 `UseAbilities`，向客户端补发 `ClientCancelAbility` 和 `SendBreakStateRequestToClient`，并把 gait/desired gait 恢复为 Running，避免空中攻击漏掉结束包后永久锁住技能栏和冲刺。
 - 1.6.5 `BP_PlayerStateBase` 初始化并复制 `StrengthMax`（handle 64，`100F`）与 `StrengthConsumeReduceParam`（handles 66..69：`DodgeConsumeCoe`、`GlideConsumeCoe`、`SwimingConsumeCoe`、`VinesConsumeCoe`；依据 1.5.x 离线反汇编 `0x1483191a0` / `0x148327ed4` 消耗乘数为 `1 + clamp(coe, -0.9, 20.0)`，默认无限体力时置 `-0.9F`，否则置 `0F`）。
 
 普攻、闪避、技能、终结技优先按 `AbilityTags` 前缀（含 `Ability.Skill.*`、`Ability.GSkill`、`Ability.JumpSkill`）分类，并在标签未覆盖时按 `ESkillInputIDType`（含 `InputID_GSkill = 35`、`InputID_JumpSkill = 41`）回退；默认段优先从 `HTMontageSelect_Default.PlayMontageName` 中按主段规则确定性选取，无选择器时从 `MontageToPlays` 确定性回退。被动能力（`InputID == 255`）仍不通过主动激活接口放行。
