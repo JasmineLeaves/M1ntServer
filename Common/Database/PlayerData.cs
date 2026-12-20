@@ -36,6 +36,8 @@ public sealed class PlayerFormationData
 {
     public string Name { get; set; } = "";
     public string UgcId { get; set; } = "";
+    public bool Persistent { get; set; }
+    public long PersistentOrder { get; set; }
     public List<string?> CharacterKeys { get; set; } = [];
 }
 

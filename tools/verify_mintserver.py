@@ -30,9 +30,11 @@ class Server:
         self.arguments = tuple(arguments)
         self.directory = Path(tempfile.mkdtemp(prefix='mintserver-mintserver-'))
         self.udp, self.sdk, self.http = port(socket.SOCK_DGRAM), port(), port()
-        assert len({self.udp, self.sdk, self.http}) == 3
+        self.chat_sdk, self.chat_http = port(), port()
+        assert len({self.udp, self.sdk, self.http, self.chat_sdk, self.chat_http}) == 5
         self.config = {'UdpAddress': f'127.0.0.1:{self.udp}', 'GameSdkAddress': f'127.0.0.1:{self.sdk}',
                        'PatcherAddress': f'127.0.0.1:{self.http}', 'AdvertisedGameAddress': f'127.0.0.1:{self.udp}',
+                       'ChatSdkAddress': f'127.0.0.1:{self.chat_sdk}', 'ChatSdkHttpAddress': f'127.0.0.1:{self.chat_http}',
                        'DatabaseEnabled': False}
         # Byte-level regressions retain their original reference catalog even
         # when the user's runtime Resources contains newer local Dumper data.
@@ -118,7 +120,8 @@ def enter(server, allow_formation_members=False):
 
 
 def assert_released(server):
-    for kind, value in ((socket.SOCK_DGRAM, server.udp), (socket.SOCK_STREAM, server.sdk)):
+    for kind, value in ((socket.SOCK_DGRAM, server.udp), (socket.SOCK_STREAM, server.sdk),
+                        (socket.SOCK_STREAM, server.chat_sdk), (socket.SOCK_STREAM, server.chat_http)):
         with socket.socket(socket.AF_INET, kind) as probe:
             if os.name == 'nt':
                 probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -140,7 +143,7 @@ def main():
     pending_sdk = None
     try:
         server.start()
-        passed(f'the default {release} entry starts all three C# services using isolated configuration')
+        passed(f'the default {release} entry starts game, SDK, ChatSDK and HTTP services using isolated configuration')
         startup = (server.directory / 'server.log').read_text(encoding='utf-8')
         deadline = time.monotonic() + 2
         while 'Type stop to shut down.' not in startup and time.monotonic() < deadline:
@@ -148,11 +151,12 @@ def main():
             startup = (server.directory / 'server.log').read_text(encoding='utf-8')
         assert '\x1b' not in startup, 'redirected output must not contain interactive escape codes'
         modules = re.findall(r'^\[\d{2}:\d{2}:\d{2}\] \[(\w+)\] \[INFO\]', startup, re.M)
-        assert modules == ['Program', 'Program', 'Program', 'Program', 'Resources', 'Resources', 'GameServer', 'GameSDK', 'WebServer', 'Program'], startup
+        assert modules == ['Program', 'Program', 'Program', 'Program', 'Resources', 'Resources', 'GameServer', 'GameSDK', 'ChatSDK', 'WebServer', 'Program'], startup
         assert '[Program] [INFO] Log file: ' in startup and any((server.directory / 'Logs').glob('mintserver-*.log'))
         assert 'MintServer starting...' in startup and f'Game profile: Neverness to Everness {release}' in startup
         assert f'Game server listening on {server.config["UdpAddress"]} (UDP)' in startup
         assert f'GameSDK server listening on {server.config["GameSdkAddress"]} (TCP)' in startup
+        assert f'ChatSDK server listening on {server.config["ChatSdkAddress"]} (TCP)' in startup
         assert f'HTTP server listening on http://{server.config["PatcherAddress"]}/' in startup
         passed('original-style startup logs show ordered resource/listener stages and clean redirected output')
         with urllib.request.urlopen(f'http://127.0.0.1:{server.http}/serverlist_hhtest.json') as response:

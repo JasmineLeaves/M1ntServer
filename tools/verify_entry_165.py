@@ -159,6 +159,8 @@ def verify_entry_165():
                 assert not pawn['server_ready_flag'] and client.properties[5, 'PlayerState']['role_id'] == account
                 print(f'[PASS] {release} UDP handshake, Welcome, Join and first PlayerState channel')
                 read_abilities(client, message(client, 'AbilitySystemComponent', 7))
+                ignore_rpc = message(client, 'AbilitySystemComponent', 71)
+                assert ignore_rpc.length == 2 and ignore_rpc.read(1) == 1 and ignore_rpc.read(1) == 1
                 restart = message(client, 'PlayerControllerBase', rpc['ClientRestart'])
                 assert restart.read(1) == 1 and restart.packed() == client.actors[4][0] and restart.pos == restart.length
                 client.rpc(3, rpc['ServerAcknowledgePossession'], Bits().packed(client.actors[4][0]))
@@ -179,7 +181,24 @@ def verify_entry_165():
                 assert read_inventory(replay[0]) == owned == read_inventory(replay[1], 43)
                 state_calls = [index for _, name, index, _ in client.rpcs if name == 'PlayerState']
                 assert state_calls.index(rpc['ClientPlayerProperties']) < state_calls.index(rpc['ClientInitialRpcsFinished'])
-                print(f'[PASS] {release} inventory registration (3), reload (43) and PlayerState initialization')
+                props_bits = message(client, 'PlayerState', rpc['ClientPlayerProperties'])
+                assert props_bits.read(1) == 1 and props_bits.read(16) == 1 and props_bits.read(2) == 0
+                assert props_bits.read(32) == 0 and props_bits.packed() == client.actors[5][0]
+                hotta = {}
+                for _ in range(props_bits.read(32)):
+                    prop_name = props_bits.name()
+                    prop_bytes = bytes(props_bits.read(8) for _ in range(props_bits.read(32)))
+                    assert props_bits.read(32) == 0
+                    hotta[prop_name] = prop_bytes
+                assert props_bits.pos == props_bits.length
+                finished_bits = Bits(hotta['FinishedGuide'])
+                finished_guides = [finished_bits.name() for _ in range(finished_bits.read(16))]
+                assert finished_bits.length - finished_bits.pos < 8 and finished_bits.read(finished_bits.length - finished_bits.pos) == 0
+                assert {'Guide10041', 'Guide10032'} <= set(finished_guides) and not any(g.startswith(('//', '---')) for g in finished_guides)
+                assert 'TeachTest' not in finished_guides
+                trig_bits = Bits(hotta['TrigGuide'])
+                assert trig_bits.read(16) == 0 and trig_bits.pos == trig_bits.length
+                print(f'[PASS] {release} inventory registration (3), reload (43) and PlayerState initialization (FinishedGuide={len(finished_guides)})')
                 move = Bits().write(3, 0).write(7, 1).write(3, 0)
                 move.write(32, struct.unpack('<I', struct.pack('<f', 1.0))[0])
                 move.write(7, 1).write(3, 0).write(7, 0)

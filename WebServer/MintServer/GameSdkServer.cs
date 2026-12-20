@@ -58,6 +58,7 @@ public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthenti
             using var writes = new SemaphoreSlim(1, 1);
             GameSdkMapDelivery.Subscription? subscription = null;
             Task? mapWriter = null;
+            Task? customDataWriter = null;
             async Task Write(byte[] bytes)
             {
                 await writes.WaitAsync(lifetime.Token);
@@ -73,6 +74,25 @@ public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthenti
                             MapRecordArchive.Build(snapshot.RoleId, snapshot.Teleports, snapshot.Fog,
                                 snapshot.IncludesMail ? snapshot.Mail.Select(mail => new MailRecord(mail.Id, mail.Title, mail.Subtitle, mail.Body, mail.Sender,
                                     mail.Attachments, mail.SentUtc, mail.ExpiresUtc, mail.Starred, mail.Read, mail.Claimed)).ToArray() : null)));
+                }
+                catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+                catch
+                {
+                    lifetime.Cancel();
+                    client.Dispose(); // Wake the reader when its writer fails.
+                    throw;
+                }
+            }
+            async Task SendCustomData(GameSdkMapDelivery.Subscription updates)
+            {
+                try
+                {
+                    await foreach (var custom in updates.CustomDataReader.ReadAllAsync(lifetime.Token))
+                    {
+                        var envelope = SocialCustomDataArchive.WrapCustomDataEnvelope((CustomDataType)custom.DataType, custom.Payload);
+                        await Write(GameSdkPackets.Frame((uint)GameSdkMessageId.GatewayServerCustomMsgData, envelope));
+                        Logger.Debug($"Sent CustomData type={custom.DataType} ({custom.Payload.Length} bytes) via Gateway_ServerCustomMsgData.");
+                    }
                 }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
                 catch
@@ -113,7 +133,11 @@ public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthenti
                                 uid == null ? null : checked((ulong)accountId), saved?.ActiveCharacter));
                             if (profile == MintServerProtocolProfiles.Client165)
                                 Logger.Info($"{profile.ClientVersion} GameSDK 登录已处理，已向客户端发送进入游戏通知。");
-                            if (subscription != null) mapWriter = SendMaps(subscription);
+                            if (subscription != null)
+                            {
+                                mapWriter = SendMaps(subscription);
+                                customDataWriter = SendCustomData(subscription);
+                            }
                             break;
                         case GameSdkMessageId.GatewayClientKeepAliveCmd: _ = new FlatTable(payload).UInt32(0); break;
                         default: Logger.Warn($"Unknown GameSDK message {id}"); break;
@@ -138,6 +162,13 @@ public sealed class GameSdkServer(MintServerConfiguration config, NativeAuthenti
                     catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException
                         or InvalidDataException or OverflowException or ArgumentException)
                     { Logger.Debug($"GameSDK map writer ended: {exception.Message}"); }
+                }
+                if (customDataWriter != null)
+                {
+                    try { await customDataWriter; }
+                    catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException
+                        or InvalidDataException or OverflowException or ArgumentException)
+                    { Logger.Debug($"GameSDK custom data writer ended: {exception.Message}"); }
                 }
             }
         }

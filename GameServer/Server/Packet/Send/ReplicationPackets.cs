@@ -12,6 +12,7 @@ public static class ReplicationPackets
         {
             case "PropertyNetRole": writer.Write(3, Convert.ToUInt64(field.Value)); break;
             case "PropertyWeaponHoldState": writer.Write(MintServerProtocolProfiles.WeaponHoldStateBits, Convert.ToUInt64(field.Value)); break;
+            case "PropertyGait": writer.Write(MintServerProtocolProfiles.GaitBits, Convert.ToUInt64(field.Value)); break;
             case "PropertyBool": writer.Bit((bool)field.Value); break;
             case "PropertyU8": writer.Write(8, Convert.ToUInt64(field.Value)); break;
             case "PropertyU32": case "GameplayAbilityHandle": writer.U32(Convert.ToUInt32(field.Value)); break;
@@ -33,6 +34,15 @@ public static class ReplicationPackets
                 break;
             case "PropertyArray<PropertyName>":
                 WriteArray(writer, (UnrealName[])field.Value, (w, value) => w.Name(value));
+                break;
+            case "PropertyArray<CampPlanNameData>":
+                WriteArray(writer, (CampPlanNameValue[])field.Value, (w, value) =>
+                {
+                    w.Packed(1); w.Name(value.RoomId);
+                    w.Packed(2); w.U32(unchecked((uint)value.PlanIndex));
+                    w.Packed(3); w.String(value.PlanName);
+                    w.Packed(0);
+                });
                 break;
             case "FastArraySerializer<GameplayAbilitySpec>":
             case "FastArraySerializerClassic<GameplayAbilitySpec>":

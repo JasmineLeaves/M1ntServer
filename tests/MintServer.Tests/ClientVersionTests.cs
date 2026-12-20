@@ -73,6 +73,18 @@ internal static class ClientVersionTests
             Require(profile.TryServerRpc("PlayerState", 512, out var heartbeat) && heartbeat == MintServerRpc.ServerHeartbeat);
             Require(profile.TryHandle("HTGameState", "hotta_server_date_time_now", out var now) && now == 24);
             Require(profile.TryLayoutBound("PlayerState", out var bound) && bound == 907);
+            Require(profile.TryClassNetCache("/Script/HTGame.HTPlayerState", out var playerCache)
+                && playerCache.FieldsBase == 29 && playerCache.OwnFieldCount == 878 && playerCache.ExclusiveEnd == 907);
+            Require(profile.TryReplicationLayout("/Game/Blueprints/Share/Character/Player/BP_PlayerStateBase.BP_PlayerStateBase_C", out var stateLayout)
+                && stateLayout.ParentCount == 155 && stateLayout.CommandCount == 355);
+            foreach (var (owner, field, index) in new[]
+            {
+                ("/Script/Engine.PlayerState", "Score", 11U),
+                ("/Script/HottaFramework.HottaPlayerState", "CreateRoleUtcTime", 22U),
+                ("/Script/HTGame.HTPlayerState", "CurrentSpiritResource", 29U),
+                ("/Script/HTGame.HTPlayerState", "CampPlanNames", 105U),
+            })
+                Require(profile.TryFieldNetIndex(owner, field, out var observed) && observed.FieldNetIndex == index);
             Require(profile.TryLayoutBound("HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", out var mintBound) && mintBound == 222);
             Require(profile.TryLayoutBound("WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C", out var mintWeaponBound) && mintWeaponBound == 13);
             Require(profile.TryLayoutBound("WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Player_Adler.Weapon_Player_Adler_C", out var adlerWeaponBound) && adlerWeaponBound == 13);
@@ -80,6 +92,37 @@ internal static class ClientVersionTests
             Require(profile.TryLayoutBound("WeaponBase@/Game/Blueprints/Weapon/Player/Weapon_Female051_Player.Weapon_Female051_Player_C", out var femaleWeaponBound) && femaleWeaponBound == 13);
             profile.EnsureLayoutClass("WeaponBase", "/Game/Blueprints/Weapon/Player/Weapon_Player_Mint_2.Weapon_Player_Mint_2_C");
             profile.EnsureReady();
+            var expectedPlayerStateRpcs = new (MintServerRpc Rpc, uint Index, bool Server)[]
+            {
+                (MintServerRpc.ClientBeginGameplayTrialTransition, 228, false),
+                (MintServerRpc.ClientCampPlanOpResult, 233, false),
+                (MintServerRpc.ClientCancelGameplayTrialTransition, 234, false),
+                (MintServerRpc.ClientEquipmentRpc, 290, false),
+                (MintServerRpc.ClientFinishGameplayEntranceUnload, 299, false),
+                (MintServerRpc.ClientFinishGameplayTrialTransition, 300, false),
+                (MintServerRpc.ClientGangChaseSpawnManagerByWave, 311, false),
+                (MintServerRpc.ClientPaintingRewardResult, 365, false),
+                (MintServerRpc.ClientResetGameplayTrialContext, 405, false),
+                (MintServerRpc.ClientRoomNpcCommonBehaviorFun, 414, false),
+                (MintServerRpc.ClientSetCampPlanName, 425, false),
+                (MintServerRpc.ClientSyncGameplayExit, 463, false),
+                (MintServerRpc.ServerConfirmGameplayTrialExit, 617, true),
+                (MintServerRpc.ServerEquipmentRpc, 656, true),
+                (MintServerRpc.ServerRegisterGameplayEntranceVisit, 747, true),
+                (MintServerRpc.ServerReleaseGangChaseNpc, 748, true),
+                (MintServerRpc.ServerRequestGameplayExitSync, 769, true),
+                (MintServerRpc.ServerRequestGangChaseSpawnManager, 770, true),
+                (MintServerRpc.ServerRoomNpcCommonBehaviorFun, 791, true),
+                (MintServerRpc.ServerSetCampPlanName, 812, true),
+                (MintServerRpc.ServerSetFormationPersistent, 825, true),
+                (MintServerRpc.ServerSubmitPaintingCompletion, 867, true),
+            };
+            foreach (var (rpc, index, server) in expectedPlayerStateRpcs)
+            {
+                Require(profile.TryRpc(rpc, out var actual) && actual == index);
+                Require(profile.TryServerRpc("PlayerState", index, out var routed) == server
+                    && (!server || routed == rpc));
+            }
             var element = MintServerLayouts.Create("GameplayAbilitySpec", profile);
             Require(element.MaximumIndex == 0 && element.Fields.Select(field => field.Handle).SequenceEqual(
                 new uint[] { 1, 2, 3, 4, 5, 6, 7 }) && element.Fields.All(field => field.Index == 0));

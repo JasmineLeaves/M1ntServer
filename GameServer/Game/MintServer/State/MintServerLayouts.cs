@@ -14,7 +14,9 @@ public static partial class MintServerLayouts
         var item = name == "GameplayAbilitySpec" && actualClass == null;
         if (!profile.TryLayoutBound(key, out var maximumIndex) && !item)
             throw new InvalidDataException($"Profile {profile.Id}: complete wire layout and RPC encoding for {key} are not confirmed.");
-        var reference = CreateReference(name);
+        var reference = name == "HTAttributeSet" && profile.ClientVersion == "1.6.5"
+            ? Create165AttributeSetReference()
+            : CreateReference(name);
         var fields = reference.Fields.Select(field =>
         {
             if (!profile.TryField(key, field.Name, out var binding))
@@ -25,6 +27,31 @@ public static partial class MintServerLayouts
                 throw new InvalidDataException($"Profile {profile.Id}: custom field index for {key}.{field.Name} is not confirmed.");
             return new ReplicatedField(field.Name, binding.Kind ?? field.Kind, binding.Handle, binding.Index);
         }).ToList();
+        if (name == "PlayerState" && profile.ClientVersion == "1.6.5")
+        {
+            foreach (var (fieldName, kind) in new[]
+            {
+                ("score", "PropertyF32"),
+                ("create_role_utc_time", "PropertyI64"),
+                ("current_spirit_resource", "PropertyI32"),
+                ("strength_max", "PropertyF32"),
+                ("dodge_consume_coe", "PropertyF32"),
+                ("glide_consume_coe", "PropertyF32"),
+                ("swiming_consume_coe", "PropertyF32"),
+                ("vines_consume_coe", "PropertyF32"),
+                ("camp_plan_names", "PropertyArray<CampPlanNameData>"),
+                ("gait", "PropertyGait"),
+                ("desired_gait", "PropertyGait"),
+            })
+            {
+                if (!profile.TryField(key, fieldName, out var binding) || binding.Kind != kind
+                    || binding.Handle == 0 || binding.Index != 0)
+                {
+                    throw new InvalidDataException($"Profile {profile.Id}: no exact PlayerState RepLayout binding for {fieldName}.");
+                }
+                fields.Add(new(fieldName, binding.Kind, binding.Handle, binding.Index));
+            }
+        }
         if (name == "AbilitySystemComponent"
             && profile.TryField(key, "spawned_attributes", out var spawnedBinding)
             && spawnedBinding.Kind != null && spawnedBinding.Handle != 0 && spawnedBinding.Index == 0)
@@ -46,6 +73,23 @@ public static partial class MintServerLayouts
                 && holdBinding.Kind != null && holdBinding.Handle != 0 && holdBinding.Index == 0)
             {
                 fields.Add(new("weapon_hold_state", holdBinding.Kind, holdBinding.Handle, holdBinding.Index));
+            }
+            if (profile.TryField(key, "current_interact_vehicle", out var vehicleBinding)
+                && vehicleBinding.Kind == "PropertyObject" && vehicleBinding.Handle != 0 && vehicleBinding.Index == 0)
+            {
+                fields.Add(new("current_interact_vehicle", vehicleBinding.Kind, vehicleBinding.Handle, vehicleBinding.Index));
+            }
+            foreach (var fieldName in new[]
+                     {
+                         "tps_vehicle_lean_requested", "tps_ability_facing", "tps_hip_fire_facing"
+                     })
+            {
+                if (profile.TryField(key, fieldName, out var tpsBinding)
+                    && tpsBinding.Kind == "PropertyBool"
+                    && tpsBinding.Handle != 0 && tpsBinding.Index == 0)
+                {
+                    fields.Add(new(fieldName, tpsBinding.Kind, tpsBinding.Handle, tpsBinding.Index));
+                }
             }
         }
         if (name is "HTPlayerCharacter" or "WeaponBase")

@@ -11,7 +11,10 @@ namespace MintServer.Database;
 public sealed partial class MintServerDatabase
 {
     public SocialProfile Profile(long id) => Social.Profile(id);
+    public SocialProfileDetails ProfileDetails(long id) => Social.ProfileDetails(id);
     public SocialSnapshot Snapshot(long owner) => Social.Snapshot(owner);
+    public IReadOnlyList<SocialProfile> OutgoingRequests(long owner) => Social.OutgoingRequests(owner);
+    public IReadOnlyList<SocialProfile> Recommendations(long owner, int limit = 20) => Social.Recommendations(owner, limit);
     public bool IsFriend(long owner, long target) => Social.IsFriend(owner, target);
     public string ChangeRelationship(long owner, long target, string action, bool requireMatch = false) =>
         Social.ChangeRelationship(owner, target, action, requireMatch);

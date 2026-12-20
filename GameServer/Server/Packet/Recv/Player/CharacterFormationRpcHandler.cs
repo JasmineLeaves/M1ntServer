@@ -25,6 +25,7 @@ public static class CharacterFormationRpcHandler
             {
                 MintServerRpc.ServerActiveCharacterFormation => Activate(world, reader, out previousIndex),
                 MintServerRpc.ServerSetFormationName => Rename(world, reader),
+                MintServerRpc.ServerSetFormationPersistent => SetPersistent(world, reader),
                 MintServerRpc.ServerCharacterEquipFormation => Equip(world, reader),
                 MintServerRpc.ServerCharacterChangeFormation => Change(world, reader),
                 MintServerRpc.ServerCharacterUnEquipFormation => Unequip(world, reader),
@@ -57,6 +58,14 @@ public static class CharacterFormationRpcHandler
         var name = String(reader);
         CharacterActionWire.End(reader);
         return world.Player.RenameFormation(formationIndex, name);
+    }
+
+    private static bool SetPersistent(MintServerWorld world, BitReader reader)
+    {
+        var formationIndex = I32(reader);
+        var persistent = reader.Bit() && reader.Bit();
+        CharacterActionWire.End(reader);
+        return world.Player.SetFormationPersistent(formationIndex, persistent);
     }
 
     private static bool Equip(MintServerWorld world, BitReader reader)

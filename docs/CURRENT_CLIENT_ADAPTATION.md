@@ -4,6 +4,18 @@
 
 目标模块 SHA-256：`64ed3cae0b5fc61f3b56cdd933b4807cb23f0ec7913590db60d1a8642de2dfec`。当前构建的启动链适配已接入原项目，可使用 `--player-character player_033_adler` 启动；真实客户端接受情况仍待验收。没有改动已安装客户端、重新采集或注入。
 
+## 2026-12-19 晚间同构建增量
+
+较新的同构建 reflection capture（`injected_20261219_205219_31136`）增加 RPC/类声明的运行时缓存记录。71 个目标 RPC 声明和 24 个新增 replicated actor/component 成员另保存在 [完整参数与缓存补录](NEW_GAMEPLAY_RPC_165.md)。41 个目标项可按 `Network.hpp` + 24-byte owner cache record 直接绑定，另有 1 个 `ServerExitGameplay` 同构建锚点；剩余 30 项不具备直接 RPC `FieldNetIndex`，不会借用 ClassNetFields 位置。这里仍不是数据包抓包证据，profile `packet_verified` 继续为 `false`。
+
+### 2026-12-19 战斗属性与世界复制表补齐
+
+`replication-layout-evidence.json` 固定了该构建的 24 个 ClassNetCache 和 25 个 RepLayout 元数据项（23 个原始记录、2 个明确标注的 derived 布局）。`GameplayAttributeSet` 为 `198/397`，ClassNetCache 的 `FieldNetIndex` 范围为 0–197；完整展开 396 个 `BaseValue`/`CurrentValue` 浮点叶子，并与 `client/one`、`client/two` 中各 103 个属性对照，确认新增 95 个属性。Profile 中 198 项统一使用原始叶路径 `Parent.BaseValue` / `Parent.CurrentValue`，不再并入旧 snake_case 别名；FieldHandle 共 620 项。缺少养成来源值的新属性按 0 初始化，运行时 GameplayEffect 仍更新 `CurrentValue`。
+
+另固定 `HTAbilitySystemComponent` (`65/21` cache、`37/108` layout)、`AbilitySystemComponent` (`3/48` cache)、`HTPlayerAttributeSet` (`7/1` cache、`8/10` layout)、`GameExperienceComponent` (`2/1` cache、`3/4` layout)、`HTGameState` (`18/23` cache) 与 `BP_GameStateBase_C` (`39/158` layout)。UGC 赛车字段的缓存索引为 28、31、33，对应 RepLayout handle 为 36、50、54。`DamageTriggerActor` 的三项属性、`HTAbilitySpawnActor` 的四项属性和 `DamageActor_OneiroiSkill_Traction_C` 的 `19/40` layout 也已纳入生成证据；复杂结构字段当前只记录可复核 handle，不宣称已实现其序列化器。
+
+`MulticastShowBuffReactionText` 的索引 72 来自 `HTAbilityCharacter` ClassNetCache，profile 将 RPC 投影到 `HTPlayerCharacter` actor layout；`NetMulticast_NotifyOracleStoneOpen` 索引 16 是可靠 multicast。`HTVehicleComponent.maintainDiscountFromCitySkill` 的 ClassNetCache `FieldNetIndex=2` 有原始缓存记录，其 handle 3 是依据 `FieldNetIndex + 1` 推导，并与已观测的 `GameExperienceComponent`、`HTInventoryComponent`、`HTCharacterStateManagerComponent` 中 `ActorComponent` 继承 handle 1/2 交叉核对。`HTAchievementComponent` 没有自身 cache，只登记继承的 `bReplicates`/`bIsActive` handle 1/2。两项布局计数分别为 `3/4`、`2/3`；profile 与证据均将其标为 derived、`packet_verified=false`，未伪造原始 command bytes。后续 capture `injected_20261219_223735_33764` 标记 `sdk_validated_subset=false`，且没有 `runtime_mapping.json`，没有将其作为布局证据。完整映射与回环仍不代表真实客户端逐包验收。
+
 ## 采集覆盖和字段绑定
 
 用户新补采：`G:/EbonCore-Dumper/out/reflection/network_layouts_20261115_004927/network_snapshot_1`。离线重新核对 Owner、Parents、Cmds、内层 FProperty 和原始内存，确认 21 个完整布局、1,522 个非 Return 句柄。
@@ -79,3 +91,8 @@ python tools/verify_current_client.py
 `verify_current_client.py` 使用独立 Python 位流解码器、临时配置与端口，检查当前 RPC/句柄/时间宽度、classic 技能数组、两位 Hotta 标志、任务新增 bool、角色接管和关服。回环、代码字节重验和客户端验收为不同证据。
 
 回滚基线及 SHA-256 位于 `.local/current-layout-adaptation/baseline/`。只恢复本轮实际修改并核对后续用户变化，不批量删除分析目录或用户配置。没有提交或推送。
+
+
+### 2026-12-19 角色与 TPS 增量
+
+最新同构建 SDK 还固定了 `HTPlayerCharacter` 的 `base=87`、135 条 `FieldNetIndex`，以及五个玩家角色 `87/152` 和五把武器 `13/19` 的 RepLayout，新增 `Player_073_Chiichan` / `Weapon_Female073_Player`。`ChiiChanLogicObj` 的五项缓存索引为 `CurrentCoin=0`、`LoanedCoin=1`、`LoanCoinMax=2`、`CoinMax=3`、`ClientUpdateStockMarket=4`。TPS aim RPC 仍保留声明证据，但因缺少 `FVector2D` NetSerialize 数据包证据继续 fail-closed。

@@ -401,14 +401,23 @@ internal static class CharacterPageTests
 
         public NativeSchema()
         {
-            var root = new DirectoryInfo(AppContext.BaseDirectory);
-            while (root != null && !File.Exists(Path.Combine(root.FullName, "docs/protocol-update/2026-12-19/character-item-evidence.json")))
-            {
-                root = root.Parent;
-            }
-            var source = root?.FullName ?? throw new DirectoryNotFoundException("Native 1.6.5 character evidence");
-            _characters = JsonDocument.Parse(File.ReadAllText(Path.Combine(source, "docs/protocol-update/2026-12-19/character-item-evidence.json")));
+            var source = FindRepositoryEvidence("docs/protocol-update/2026-12-19/character-item-evidence.json");
+            _characters = JsonDocument.Parse(File.ReadAllText(source));
             _fields = _characters.RootElement.GetProperty("struct_fields");
+        }
+
+        private static string FindRepositoryEvidence(string relativePath)
+        {
+            foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+            {
+                for (DirectoryInfo? directory = new(start); directory != null; directory = directory.Parent)
+                {
+                    var candidate = Path.GetFullPath(Path.Combine(directory.FullName, relativePath));
+                    if (File.Exists(candidate)) return candidate;
+                }
+            }
+            throw new FileNotFoundException("Native 1.6.5 character evidence was not found from the test working directory or output directory.",
+                Path.GetFullPath(relativePath));
         }
 
         public List<JsonObject> Decode(BitBuffer data, uint inventory, uint notifyType = 3)

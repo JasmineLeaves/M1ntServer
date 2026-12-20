@@ -126,6 +126,8 @@ public sealed partial class GameAssets
         var functions = ReadFunctionIds(functionTable.Rows, functionTable.File, diagnostics);
         var menuTable = FindTable("DT_MenuButton", required: false);
         var uiSwitches = ReadUiSwitchIds(diagnostics, functionTable, menuTable);
+        var guideTable = FindTable("DT_GuideDataTable", required: false);
+        var forceGuides = ReadForceGuideIds(guideTable.Rows, guideTable.File);
         var avatars = FindTable("AvatarDataTable", required: false).Rows.Select(row => row.Key).ToArray();
         if (avatars.Length == 0) diagnostics.Add("AvatarDataTable was not captured; avatar unlock list is empty.");
         diagnostics.Add($"{characters.Values.Count(character => !character.AbilitiesCaptured)} character definitions have no captured ability list; they can be owned but cannot be spawned.");
@@ -153,6 +155,7 @@ public sealed partial class GameAssets
             Cultivation = cultivation,
             MapRecords = mapRecords,
             UiSwitchIds = uiSwitches,
+            ForceGuideIds = forceGuides,
             CurveTables = curves,
         };
     }
@@ -251,6 +254,25 @@ public sealed partial class GameAssets
                 if (id != 0 && seen.Add(id)) ids.Add(id);
             }
         }
+        return ids.AsReadOnly();
+    }
+
+    private static IReadOnlyList<string> ReadForceGuideIds(JsonObject rows, string file)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var ids = new List<string>();
+        foreach (var (name, row) in rows)
+        {
+            if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "None", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("//", StringComparison.Ordinal) || name.StartsWith("---", StringComparison.Ordinal))
+                continue;
+            if (row is not JsonObject values) continue;
+            var isForce = values["bForceGuide"] is JsonValue force && force.TryGetValue<bool>(out var f) && f;
+            var canRepeat = values["bCanRepeat"] is JsonValue repeat && repeat.TryGetValue<bool>(out var r) && r;
+            if (isForce && !canRepeat && seen.Add(name)) ids.Add(name);
+        }
+        if (ids.Count >= ushort.MaxValue)
+            throw Error(file, $"Guide table has {ids.Count} one-time force guides, exceeding the {ushort.MaxValue} entry count limit");
         return ids.AsReadOnly();
     }
 

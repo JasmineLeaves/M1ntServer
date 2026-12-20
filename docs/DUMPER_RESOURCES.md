@@ -44,7 +44,7 @@ python tools/import_dumper_resources.py --capture G:/EbonCore-Dumper/out/reflect
 - `Resources/CharacterAppearances.json`（30 个默认时装、122 套时装、21 项其他外观）
 - `Resources/CharacterCultivationResources.json`（5 张 1.6.5 养成/物品表）
 - `Resources/InventoryCatalog.json`（2,318 个物品、28 个容器、45 条合成与 45 条分解配方）
-- `Resources/WorldEntities.json`（193 个地图包、107 个已加载世界实体；`ObservedBuildSha256` 标记为 1.6.5，pak 来源仍保留原始指纹）
+- `Resources/WorldEntities.json`（193 个地图包、235 个已验证的已加载 Actor；`ObservedBuildSha256` 标记为 1.6.5，pak 来源仍保留原始指纹）
 
 其余离线解包补充目录（`CurveTables.json`、`GachaCatalog.json`、`LocalizationCatalog.json`、`OfflineCombatSupplement.json`、`CharacterExperienceRules.json`）仍沿用经校验的 1.5.14 离线 pak 产物（保留其原始 `8cc26492...` 指纹，不篡改来源哈希）。
 
@@ -68,7 +68,7 @@ python tools/import_dumper_resources.py --base-resources Resources --capture G:\
 
 本机已安装的并集包含 32,657 个对象。新采集有 30,374 个对象，其中 21,068 个为新增，含 80 张新增曲线表。旧清单独有的 2,283 个对象按原始哈希保留，其中 1,401 个来自旧构建。清单保留 `unresolved`，已有 `data/_offline_pak`、独立目录、补充表和配置文件继续使用。历史 `dumper_import.json` 的 `build_sha256` 指首轮来源，`latest_build_sha256` 与 `resource_state.json` 标识当前导入版本。单个对象的来源以清单为准。遇到 Windows 导出文件名编码不一致时，导入器只在清单指定路径缺失时检查 UTF-8 误按 GBK 解码的候选，核对对象与种类后使用原清单名称写出。
 
-`python tools/import_world_entities.py` 从当前明文清单同步地图中已有放置标识的出生点和 AI 刷新管理器，要求根组件与角色来自同一快照且没有挂接父对象。`python tools/import_world_entities.py --check` 可只读复核。`WorldEntities.json` 保留 193 个地图包，当前有 107 个 `HTPlayerStart` 和 3 个 `HTAISpawnManager`。其中 106 个属于常驻关卡，4 个属于分区单元。仅覆盖已加载的数据。完整静态地图分区、宝箱、谜题和传送机关未全量核对。
+`python tools/import_world_entities.py` 从当前成功导入的 Dumper 清单同步非默认地图 `PersistentLevel` Actor。Actor 名称含 `_UAID_`，或正文含稳定语义标识（如 `ID`、`ConfigID`、`RandomKeyID`）时才纳入；根组件必须来自同一构建和采集、属于该 Actor 且未挂接父对象。目录保留稳定标识、Actor/root 哈希，并在存在时保留 `SpawnWaveEntries`。`python tools/import_world_entities.py --check` 可只读复核。当前 1.6.5 快照生成 193 个地图包、235 个已验证且已加载 Actor，其中包括 `HTPlayerStart`、柜钥、道具箱和交互盒。旧 1.5.14 快照中的 3 个 `HTAISpawnManager` 不会混入 1.6.5 目录；当前 1.6.5 快照没有对应的放置实例。数据只覆盖实际采集到的地图和分区，完整静态地图未全量核对。`WorldEntityCatalog` 当前只加载目录数据，服务端尚未据此生成世界 Actor，也未接通这些 Actor 的交互和状态同步。
 
 ## 初始角色
 

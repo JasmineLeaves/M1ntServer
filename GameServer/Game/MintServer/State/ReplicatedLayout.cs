@@ -17,6 +17,7 @@ public sealed class ReplicatedField(string name, string kind, uint handle, uint 
         Value = value;
         Changed |= changed;
     }
+    public void MarkChanged() => Changed = true;
     public void Acknowledge()
     {
         Changed = false;
@@ -37,6 +38,7 @@ public sealed class ReplicatedField(string name, string kind, uint handle, uint 
         "PlayerUniqueID" => "",
         "PropertyArray<PropertyObject>" => Array.Empty<NetworkGuid>(),
         "PropertyArray<PropertyName>" => Array.Empty<UnrealName>(),
+        "PropertyArray<CampPlanNameData>" => Array.Empty<CampPlanNameValue>(),
         "FastArraySerializer<GameplayAbilitySpec>" or "FastArraySerializerClassic<GameplayAbilitySpec>" => new AbilityArray(),
         "GameplayTagContainer" => true,
         _ => 0UL
@@ -85,3 +87,5 @@ public sealed class WorldActor(NetworkGuid guid, NetworkGuid archetype, UnrealVe
     public bool ControlsPlayer { get; set; }
     public bool? PlayerStateChannelOpenFlag { get; set; }
 }
+
+public readonly record struct CampPlanNameValue(UnrealName RoomId, int PlanIndex, string PlanName);

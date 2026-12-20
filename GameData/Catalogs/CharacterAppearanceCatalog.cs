@@ -90,6 +90,9 @@ internal sealed class CharacterAppearanceCatalog
 
     internal string DefaultId(string characterId) => _defaults.GetValueOrDefault(characterId) ?? LegacyDefaultFashionId;
     internal bool HasDefault(string characterId) => _defaults.ContainsKey(characterId);
+    internal string? FindCanonicalId(string id) => _appearances.TryGetValue(id, out var appearance) ? appearance.Id : null;
+    internal IReadOnlyList<string> AllAppearanceIds =>
+        _appearances.Values.Select(a => a.Id).Order(StringComparer.Ordinal).ToArray();
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 254
         && !NameComparer.Equals(id, "None");

@@ -10,11 +10,14 @@ namespace MintServer.GameServer.Game.MintServer.Player;
 
 public sealed record CharacterCultivationResult(bool Changed, MintServerRpc Operation,
     CharacterData Before, CharacterData After, CharacterAttributes Attributes,
-    IReadOnlyList<CharacterExperienceMaterial>? ReturnedCards = null);
+    IReadOnlyList<CharacterExperienceMaterial>? ReturnedCards = null,
+    IReadOnlyList<CultivationCost>? AwardedRewards = null);
 
 /// <summary>Costs, progression and reward receipts commit together on the owning world thread.</summary>
 public sealed class CharacterCultivationService(PlayerPersistence persistence, GameAssets assets)
 {
+    private readonly Dictionary<string, long> _recentRequests = new(StringComparer.Ordinal);
+
     public CharacterCultivationResult Execute(MintServerRpc operation, CharacterCultivationRequest request)
     {
         var saved = persistence.Snapshot;
@@ -31,9 +34,14 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
             && request.TargetLevel == CharacterCultivationState.SavedLevel(skill, before))
             return new(false, operation, before, before, Attributes(before));
 
+        var requestKey = RequestKey(operation, request);
+        if (IsRecentRequest(requestKey))
+            return new(false, operation, before, before, Attributes(before));
+
         CharacterData? after = null;
         CharacterAttributes? attributes = null;
         IReadOnlyList<CharacterExperienceMaterial> returnedCards = [];
+        IReadOnlyList<CultivationCost> awardedRewards = [];
         persistence.Update(data =>
         {
             var character = data.Characters.Single(row => row.Key == before.Key);
@@ -50,7 +58,7 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
                 case MintServerRpc.ServerCharacterBreakthrough:
                     Breakthrough(data, character, definition); break;
                 case MintServerRpc.ServerCharacterAwaken:
-                    Awaken(data, character, definition, request.AbilityOrEffect); break;
+                    awardedRewards = Awaken(data, character, definition, request.AbilityOrEffect); break;
                 case MintServerRpc.ServerUpgradeCharacterAbility:
                 case MintServerRpc.ServerUpgradeCharacterAbilityToLevel:
                     UpgradeSkill(data, character, definition, request.AbilityOrEffect, request.TargetLevel); break;
@@ -61,8 +69,9 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
             attributes = Attributes(character);
             after = character;
         });
+        _recentRequests[requestKey] = System.Diagnostics.Stopwatch.GetTimestamp();
         return new(true, operation, before, after ?? throw new InvalidOperationException("Missing committed cultivation result."),
-            attributes ?? throw new InvalidOperationException("Missing committed attributes."), returnedCards);
+            attributes ?? throw new InvalidOperationException("Missing committed attributes."), returnedCards, awardedRewards);
     }
 
     private CharacterAttributes Attributes(CharacterData character) => assets.CharacterAttributes.Calculate(
@@ -183,18 +192,61 @@ public sealed class CharacterCultivationService(PlayerPersistence persistence, G
         character.BreakthroughLevel++;
     }
 
-    private static void Awaken(PlayerData data, CharacterData character, CharacterCultivationDefinition definition, string? id)
+    private static IReadOnlyList<CultivationCost> Awaken(PlayerData data, CharacterData character,
+        CharacterCultivationDefinition definition, string? id)
     {
         if (id == null || !definition.AwakenEffects.TryGetValue(id, out var effect) || character.AwakenEffects.Contains(id, StringComparer.OrdinalIgnoreCase)
             || character.AwakenLevel >= definition.MaximumAwakenLevel || effect.MissingEvidence != null)
             throw new InvalidDataException("Awaken effect is unavailable, already unlocked or lacks native effect evidence.");
-        if (definition.AwakenAwardGap != null && (definition.UnknownAwakenAwardSchedule
-            || definition.AwakenAwardStages.Contains(character.AwakenLevel + 1)))
+        var nextStage = checked(character.AwakenLevel + 1);
+        if (definition.AwakenEffects.Values.Any(candidate => candidate.SelectionStage == effect.SelectionStage
+            && candidate.Id != effect.Id && character.AwakenEffects.Contains(candidate.Id, StringComparer.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Only one awakening choice may be selected for this stage.");
+        if (effect.RequiredQuest is { } quest && !QuestCompleted(data, quest))
+            throw new InvalidDataException("Awaken effect quest prerequisite is not complete.");
+        if (definition.AwakenAwardGap != null && definition.AwakenAwardStages.Contains(nextStage))
             throw new InvalidDataException(definition.AwakenAwardGap);
         if (definition.AwakenCost.Count == 0) throw new InvalidDataException("Missing awaken cost.");
         SpendTemplates(data, definition.AwakenCost);
         character.AwakenEffects.Add(effect.Id);
         character.AwakenLevel++;
+        if (!definition.AwakenRewards.TryGetValue(character.AwakenLevel, out var rewards)) return [];
+        foreach (var reward in rewards)
+        {
+            // Current awaken drop evidence resolves to non-stackable business-card
+            // templates. Credit keeps the durable item identity without inventing a
+            // container-capacity rule for an item class absent from InventoryCatalog.
+            BackpackStacks.Credit(data, reward.ItemId, reward.Quantity, long.MaxValue);
+        }
+        return rewards;
+    }
+
+    private bool IsRecentRequest(string key)
+    {
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var old in _recentRequests.Where(pair =>
+            System.Diagnostics.Stopwatch.GetElapsedTime(pair.Value, now).TotalSeconds > 10).Select(pair => pair.Key).ToArray())
+            _recentRequests.Remove(old);
+        return _recentRequests.ContainsKey(key);
+    }
+
+    private static string RequestKey(MintServerRpc operation, CharacterCultivationRequest request)
+    {
+        var materials = request.Materials.OrderBy(material => material.Id.Slot).ThenBy(material => material.Id.Serial)
+            .Select(material => $"{material.Id.Slot}:{material.Id.Serial}:{material.Quantity}");
+        return $"{operation}|{request.Character.Slot}:{request.Character.Serial}|{string.Join(',', materials)}|{request.AbilityOrEffect}|{request.TargetLevel}";
+    }
+
+    private static bool QuestCompleted(PlayerData data, string quest)
+    {
+        foreach (var key in new[] { "quests.completed", "CompletedQuests", "finishedQuests" })
+        {
+            if (data.Features.TryGetValue(key, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.Array
+                && value.EnumerateArray().Any(item => item.ValueKind == System.Text.Json.JsonValueKind.String
+                    && string.Equals(item.GetString(), quest, StringComparison.OrdinalIgnoreCase))) return true;
+        }
+        return data.Features.TryGetValue("quest:" + quest, out var flag)
+            && flag.ValueKind == System.Text.Json.JsonValueKind.True;
     }
 
     private static void UpgradeSkill(PlayerData data, CharacterData character, CharacterCultivationDefinition definition, string? id, int? targetLevel)

@@ -3,6 +3,7 @@ using MintServer.GameServer.Server.Packet.Recv.Movement;
 using MintServer.GameServer.Server.Packet.Recv.Player;
 using MintServer.NteProtocol;
 using MintServer.NteProtocol.Wire;
+using MintServer.Util;
 
 namespace MintServer.GameServer.Server.Packet.Recv;
 
@@ -60,8 +61,9 @@ internal static class RpcRoutes
     private static void Gacha(MintServerSession session, NetworkGuid actor, NetworkGuid target,
         MintServerRpc rpc, BitReader reader) => GachaRpcHandler.Handle(session, actor, target, rpc, reader);
 
-    [RpcHandler(MintServerRpc.Server_Friend_RPC, MintServerRpc.ServerSendChatEmojiMessage,
-        MintServerRpc.ServerReCreateChatChannel, MintServerRpc.ServerUpdateSaveChatEmojis)]
+    [RpcHandler(MintServerRpc.Server_Friend_RPC, MintServerRpc.Server_UserCache_RPC,
+        MintServerRpc.ServerSendChatEmojiMessage, MintServerRpc.ServerReCreateChatChannel,
+        MintServerRpc.ServerUpdateSaveChatEmojis)]
     private static void Social(MintServerSession session, NetworkGuid actor, NetworkGuid target,
         MintServerRpc rpc, BitReader reader) => SocialRpcHandler.Handle(session, actor, target, rpc, reader);
 
@@ -71,6 +73,10 @@ internal static class RpcRoutes
         MintServerRpc.ServerUpgradeCharacterAbilityToLevel)]
     private static void CharacterCultivation(MintServerSession session, NetworkGuid actor, NetworkGuid target,
         MintServerRpc rpc, BitReader reader) => CharacterCultivationRpcHandler.Handle(session, actor, target, rpc, reader);
+
+    [RpcHandler(MintServerRpc.ServerWorldLevelRPC)]
+    private static void WorldLevel(MintServerSession session, NetworkGuid actor, NetworkGuid target,
+        MintServerRpc rpc, BitReader reader) => WorldLevelRpcHandler.Handle(session, actor, target, reader);
 
     [RpcHandler(MintServerRpc.ServerMovePacked)]
     private static void Move(MintServerSession session, NetworkGuid actor, NetworkGuid target,
@@ -91,9 +97,44 @@ internal static class RpcRoutes
     [RpcHandler(MintServerRpc.ServerActiveCharacterFormation, MintServerRpc.ServerSetFormationName,
         MintServerRpc.ServerCharacterEquipFormation, MintServerRpc.ServerCharacterChangeFormation,
         MintServerRpc.ServerCharacterUnEquipFormation, MintServerRpc.ServerFormationExchangeCharacter,
-        MintServerRpc.ServerChangeFormationAll)]
+        MintServerRpc.ServerChangeFormationAll, MintServerRpc.ServerSetFormationPersistent)]
     private static void CharacterFormation(MintServerSession session, NetworkGuid actor, NetworkGuid target,
         MintServerRpc rpc, BitReader reader) => CharacterFormationRpcHandler.Handle(session, actor, target, rpc, reader);
+
+    [RpcHandler(MintServerRpc.ServerRequestTPSVehicleLean)]
+    private static void PlayerGameplay(MintServerSession session, NetworkGuid actor, NetworkGuid target,
+        MintServerRpc rpc, BitReader reader) => PlayerGameplayRpcHandler.Handle(session, actor, target, rpc, reader);
+
+    [RpcHandler(MintServerRpc.ServerSetGaitRPC)]
+    private static void SetGait(MintServerSession session, NetworkGuid actor, NetworkGuid target,
+        MintServerRpc rpc, BitReader reader) => PlayerGameplayRpcHandler.HandleSetGait(session, actor, target, rpc, reader);
+
+    [RpcHandler(MintServerRpc.ServerSetCampPlanName)]
+    private static void SetCampPlanName(MintServerSession session, NetworkGuid actor, NetworkGuid target,
+        MintServerRpc rpc, BitReader reader) => CampPlanNameRpcHandler.Handle(session, actor, target, reader);
+
+    private static int _unsupportedGameplayLogs;
+    private static readonly Logger Logger = new("MintServerRPC");
+
+    [RpcHandler(
+        MintServerRpc.ServerCancelCover, MintServerRpc.ServerCommand, MintServerRpc.ServerConfirmGameplayTrialExit,
+        MintServerRpc.ServerConsumeBackgroundStage, MintServerRpc.ServerEnterElectricRoad, MintServerRpc.ServerEquipItem,
+        MintServerRpc.ServerEquipmentRpc, MintServerRpc.ServerExitGameplay, MintServerRpc.ServerFinishCoverEntry,
+        MintServerRpc.ServerRegisterGameplayEntranceVisit, MintServerRpc.ServerReleaseGangChaseNpc, MintServerRpc.ServerRequestCoverAim,
+        MintServerRpc.ServerRequestCoverEntryPreview, MintServerRpc.ServerRequestExitTPSHipFire, MintServerRpc.ServerRequestGameplayExitSync,
+        MintServerRpc.ServerRequestGangChaseSpawnManager, MintServerRpc.ServerRoomNpcCommonBehaviorFun,
+        MintServerRpc.ServerSetCoverMovement, MintServerRpc.ServerSetStateSnapshot, MintServerRpc.ServerStart,
+        MintServerRpc.ServerSubmitPaintingCompletion, MintServerRpc.ServerSwingEventReliable, MintServerRpc.ServerSwingEventUnreliable,
+        MintServerRpc.ServerTeleportPlayerToStageStart, MintServerRpc.ServerToggleCover,
+        MintServerRpc.ServerUpdateTPSVehicleAim,
+        MintServerRpc.TryGrantExecutionExtraDrop)]
+    private static void UnsupportedGameplay(MintServerSession session, NetworkGuid actor, NetworkGuid target,
+        MintServerRpc rpc, BitReader reader)
+    {
+        // The reflected API and parameters are recorded; generic routing is not a substitute for server rules.
+        if (System.Threading.Interlocked.Increment(ref _unsupportedGameplayLogs) <= 32)
+            Logger.Warn($"Ignored gameplay RPC {rpc}: its server behavior is not implemented.");
+    }
 
     [RpcHandler(MintServerRpc.SendEnterStateRequestToServer, MintServerRpc.SendBreakStateRequestToServer,
         MintServerRpc.ServerTryActivateAbility, MintServerRpc.ServerTryActivateAbilityWithEventData,

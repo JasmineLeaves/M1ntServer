@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using MintServer.Authentication;
 using MintServer.Configuration;
@@ -10,6 +11,7 @@ using MintServer.GameServer.Game.MintServer.Player;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Recv;
+using MintServer.GameServer.Server.Packet.Send;
 using MintServer.GameServer.Server.Packet.Send.Inventory;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
@@ -53,7 +55,7 @@ internal static class CharacterFormationTests
 
             var inventory = world.Objects[world.Player.GetActorItemsSnapshot().Inventory];
             var formationRpc = inventory.Rpcs.Last(rpc => rpc.Index == 5);
-            DecodeFormations(formationRpc.Data, items);
+            DecodeFormations(formationRpc.Data, items, formations.Formations);
             Require(MintServerProtocolProfiles.CurrentClient.Rpc(MintServerRpc.ClientSetCharacterFormations) == 5
                 && MintServerProtocolProfiles.CurrentClient.Rpc(MintServerRpc.ClientSetCurrCharacterFormationIndex) == 8,
                 "Formation RPCs should use the client build's observed inventory indices.");
@@ -88,6 +90,61 @@ internal static class CharacterFormationTests
             Require(inventory.Rpcs.Count(rpc => rpc.Index == 5) >= 4
                 && inventory.Rpcs.Any(rpc => rpc.Index == 8),
                 "Accepted formation changes should queue the updated formation array and selection.");
+            Dispatch(MintServerRpc.ServerSetCampPlanName, writer =>
+            {
+                writer.Bit(true); writer.U32(1);
+                writer.Bit(true); writer.String("bigword_L_2");
+                writer.Bit(true); writer.String("Plan B");
+            });
+            var campNames = world.ActorObject(state).Layout.Get<CampPlanNameValue[]>("camp_plan_names");
+            Require(campNames.SequenceEqual([new CampPlanNameValue(UnrealName.Custom("bigword_L_2"), 1, "Plan B")]),
+                "The accepted camp preset label should update the captured nested replicated array.");
+            Require(database.LoadPlayer(accountId)!.Features[CampPlanNameService.FeatureKey]
+                    .Deserialize<List<CampPlanNameRecord>>()?.Single()
+                    == new CampPlanNameRecord("bigword_L_2", 1, "Plan B"),
+                "Camp preset labels should commit to the player save before replication.");
+            var campWriter = new BitWriter();
+            ReplicationPackets.WriteProperty(campWriter, world.ActorObject(state).Layout["camp_plan_names"]);
+            var campReader = campWriter.Buffer.Reader();
+            Require(campReader.Read(16) == 1 && campReader.Packed() == 1
+                && campReader.Packed() == 1 && campReader.Name().Text == "bigword_L_2"
+                && campReader.Packed() == 2 && unchecked((int)campReader.U32()) == 1
+                && campReader.Packed() == 3 && campReader.String() == "Plan B"
+                && campReader.Packed() == 0 && campReader.Packed() == 0 && campReader.Remaining == 0,
+                "CampPlanNames should serialize using the exact nested RoomId/PlanIndex/PlanName handles.");
+            var campRevision = database.LoadPlayer(accountId)!.Revision;
+            Dispatch(MintServerRpc.ServerSetCampPlanName, writer =>
+            {
+                writer.Bit(true); writer.U32(3);
+                writer.Bit(true); writer.String("unknown_room");
+                writer.Bit(true); writer.String("Invalid");
+            });
+            Require(database.LoadPlayer(accountId)!.Revision == campRevision
+                && world.ActorObject(state).Layout.Get<CampPlanNameValue[]>("camp_plan_names").SequenceEqual(campNames),
+                "An unknown room must not commit or publish a camp preset label.");
+            Dispatch(MintServerRpc.ServerSetFormationPersistent, writer =>
+            {
+                writer.Bit(true); writer.U32(1);
+                writer.Bit(true); writer.Bit(true);
+            });
+            var persistentFormations = world.Player.GetFormationsSnapshot().Formations;
+            var persistentSaved = database.LoadPlayer(accountId) ?? throw new InvalidOperationException("Player save missing.");
+            Require(persistentFormations[1].Persistent && persistentFormations[1].PersistentOrder == 1
+                && persistentSaved.Formations[1].Persistent && persistentSaved.Formations[1].PersistentOrder == 1,
+                "The 1.6.5 persistence RPC must commit its ordered preset flag in the same player-save transaction.");
+            var persistedRpc = inventory.Rpcs.Last(rpc => rpc.Index == 5);
+            DecodeFormations(persistedRpc.Data, items, persistentFormations);
+            Dispatch(MintServerRpc.ServerSetFormationPersistent, writer =>
+            {
+                writer.Bit(true); writer.U32(1);
+                writer.Bit(true); writer.Bit(false);
+            });
+            var clearedFormations = world.Player.GetFormationsSnapshot().Formations;
+            Require(!clearedFormations[1].Persistent && clearedFormations[1].PersistentOrder == 0
+                && !(database.LoadPlayer(accountId) ?? throw new InvalidOperationException("Player save missing."))
+                    .Formations[1].Persistent,
+                "Disabling a persistent preset must clear the rank and persist false atomically.");
+            DecodeFormations(inventory.Rpcs.Last(rpc => rpc.Index == 5).Data, items, clearedFormations);
 
             Dispatch(MintServerRpc.ServerCharacterEquipFormation, writer =>
             {
@@ -131,8 +188,9 @@ internal static class CharacterFormationTests
                 "Existing saves without formation data should receive a one-time six-team migration.");
 
             CheckSparseFormation(assets, database, admission, Path.Combine(directory.FullName, "players.sqlite3"));
+            CheckTpsVehicleLease(world, session);
 
-            Console.WriteLine("[PASS] Formation initialization, current-build RPC edits, save migration and invalid-item rejection");
+            Console.WriteLine("[PASS] Formation persistence, camp preset replication, verified TPS lease rejection, and current-build RPC edits");
 
             void Dispatch(MintServerRpc rpc, Action<BitWriter> write)
             {
@@ -146,6 +204,37 @@ internal static class CharacterFormationTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static void CheckTpsVehicleLease(MintServerWorld world, MintServerSession session)
+    {
+        var pawn = world.Player.PawnGuid;
+        var layout = world.ActorObject(pawn).Layout;
+        Require(layout["current_interact_vehicle"].Handle == 107
+            && layout["tps_vehicle_lean_requested"].Handle == 113
+            && !layout.Get<bool>("tps_vehicle_lean_requested"),
+            "The TPS lease must use same-build vehicle and lean-state bindings.");
+        var drive = new CharacterStateRequest(CharacterState.Driving, CharacterState.Invalid, 0,
+            StateExecutionPolicy.Server, default, new([], 0));
+        Require(world.Actions.ChangeState(drive, enter: true, alreadyApplied: false),
+            "The isolated test pawn should enter the locally-controlled driving state.");
+
+        var request = new BitWriter();
+        request.Bit(true); request.Bit(true); // bPressed is present and true.
+        request.Bit(true); request.Write(16, 0x2345); // RequestID is present.
+        var profile = MintServerProtocolProfiles.CurrentClient;
+        var target = world.Actors[pawn].Archetype;
+        RpcDispatcher.Dispatch(session, pawn, target, profile.Rpc(MintServerRpc.ServerRequestTPSVehicleLean),
+            request.Buffer.Reader());
+        var confirm = world.ActorObject(pawn).Rpcs.Last(rpc =>
+            rpc.Index == profile.Rpc(MintServerRpc.ClientConfirmTPSVehicleLean)).Data.Reader();
+        Require(confirm.Bit() && confirm.Bit() && confirm.Read(16) == 0x2345
+            && confirm.Bit() && !confirm.Bit() && confirm.Remaining == 0
+            && !layout.Get<bool>("tps_vehicle_lean_requested"),
+            "A spoofed driving state without a server-owned live vehicle must receive a negative confirmation.");
+        Require(world.Actions.ChangeState(drive, enter: false, alreadyApplied: false),
+            "The isolated test should leave the locally-controlled driving state.");
+        Console.WriteLine("[PASS] TPS vehicle lease fails closed without a server-owned vehicle reference");
     }
 
     private static void CheckSparseFormation(GameAssets assets, MintServerDatabase database, GameAdmission admission, string databasePath)
@@ -328,23 +417,30 @@ internal static class CharacterFormationTests
         Console.WriteLine("[PASS] Formation activation rolls back before creating a pawn and retries after the database recovers");
     }
 
-    private static void DecodeFormations(BitBuffer payload, IReadOnlyList<ActorInventoryItem> items)
+    private static void DecodeFormations(BitBuffer payload, IReadOnlyList<ActorInventoryItem> items,
+        IReadOnlyList<CharacterFormationSnapshot> expectedFormations)
     {
         var reader = payload.Reader();
         Require(reader.Bit() && reader.Read(16) == 6, "Formation RPC should carry all six saved entries.");
         for (var formationIndex = 0; formationIndex < 6; formationIndex++)
         {
-            Require(reader.String() == "" && reader.String() == "", "Default formation text fields should be empty.");
-            Require(!reader.Bit() && reader.Read(64) == 0, "1.6.5 formation persistent fields should default to false and zero.");
+            Require(reader.String() == expectedFormations[formationIndex].Name
+                && reader.String() == expectedFormations[formationIndex].UgcId,
+                "Formation text should match the saved snapshot.");
+            var persistent = reader.Bit();
+            var persistentOrder = unchecked((long)reader.Read(64));
+            Require(persistent == expectedFormations[formationIndex].Persistent
+                && persistentOrder == expectedFormations[formationIndex].PersistentOrder,
+                "1.6.5 formation persistence fields should match committed state.");
             Require(reader.Read(16) == 4, "Every formation should carry its four fixed member slots.");
             for (var memberIndex = 0; memberIndex < 4; memberIndex++)
             {
                 var characterId = reader.Name().Text;
                 var slot = reader.U32();
                 var serial = reader.U32();
-                if (formationIndex == 0 && memberIndex < Math.Min(items.Count, 4))
+                var expected = expectedFormations[formationIndex].Slots[memberIndex];
+                if (expected != null)
                 {
-                    var expected = items[memberIndex];
                     Require(characterId == expected.CharacterId && slot == expected.Slot && serial == expected.Serial,
                         "Formation member identity must match the owned inventory item.");
                 }

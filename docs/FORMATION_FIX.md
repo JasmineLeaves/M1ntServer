@@ -1,47 +1,47 @@
-# 编队角色显示与操作修复
+# ��ӽ�ɫ��ʾ������޸�
 
-## 2026-12-19：1.6.5 `FCharacterFormationData` 新增字段
+## 2026-12-19��1.6.5 `FCharacterFormationData` �����ֶ�
 
-对比 1.5.14 与 1.6.5 的 `CppSDK/Types.hpp`（`FCharacterFormationData` 从 `0x30` 增至 `0x40`），确认 `UgcId` 与 `FormationItems` 之间新增了两个字段：
-- `bool Persistent`（偏移 `0x20`，原生网络布尔 1 bit，当前固定发送 `false`）
-- `int64 PersistentOrder`（偏移 `0x28`，8 字节，当前固定发送 `0`）
+�Ա� 1.5.14 �� 1.6.5 �� `CppSDK/Types.hpp`��`FCharacterFormationData` �� `0x30` ���� `0x40`����ȷ�� `UgcId` �� `FormationItems` ֮�������������ֶΣ�
+- `bool Persistent`��ƫ�� `0x20`��ԭ�����粼�� 1 bit��Ĭ�� false�����ѱ���ֵͶӰ��
+- `int64 PersistentOrder`��ƫ�� `0x28`��8 �ֽڣ����ѱ�������˳����䣻native ����ʽ��δ�ɴ���֤��ȷ�ϣ�
 
-旧版 `InventoryRpcPackets.CharacterFormations` 缺少这两个字段，导致 1.6.5 实机快照（`injected_20261219_174303_9872`）中 `BP_PlayerStateBase_C_2147480928.InventoryComponent.CharacterFormations` 全部 6 队被解码为空（`FormationName=""`、`UgcId=""`、`FormationItems=[None,None,None,None]`），而 `Client_SetCharacterItems` 正常（`FFormationItemInfo` 未变）。
+�ɰ� `InventoryRpcPackets.CharacterFormations` ȱ���������ֶΣ����� 1.6.5 ʵ�����գ�`injected_20261219_174303_9872`���� `BP_PlayerStateBase_C_2147480928.InventoryComponent.CharacterFormations` ȫ�� 6 �ӱ�����Ϊ�գ�`FormationName=""`��`UgcId=""`��`FormationItems=[None,None,None,None]`������ `Client_SetCharacterItems` ������`FFormationItemInfo` δ�䣩��
 
-已更新 [InventoryRpcPackets.cs](../GameServer/Server/Packet/Send/Inventory/InventoryRpcPackets.cs)（在 `1.6.5` 分支补写 `Persistent=false` 和 `PersistentOrder=0`）、[CharacterFormationTests.cs](../tests/MintServer.Tests/CharacterFormationTests.cs) 与 [verify_current_client.py](../tools/verify_current_client.py)。1.6.5 新增的 `HTPlayerState.ServerSetFormationPersistent`（RPC `825`）尚未绑定和持久化。
+�Ѹ��� [InventoryRpcPackets.cs](../GameServer/Server/Packet/Send/Inventory/InventoryRpcPackets.cs) ���ӻع飺ÿ����λͶӰ�ѱ���� `Persistent` �� `PersistentOrder`������ `HTPlayerState.ServerSetFormationPersistent`��profile RPC `825`��������Ҵ浵��ѡ���񱣴��־��˳��д��ɹ����ˢ�¡��ɴ浵ȱ���ֶζ�ȡΪ `false/0`��Ŀǰ˳����÷���˱��� max+1 ���ԣ����ܵ�������֤�Ĺٷ������㷨��ʵ�ֺ� RPC Wire ���Լ� [���淨 RPC ��¼](NEW_GAMEPLAY_RPC_165.md)��
 
-## 2026-11-22 本轮定位
+## 2026-11-22 ���ֶ�λ
 
-用户反馈编队界面仍不显示角色。上一轮只补齐 Client_SetCharacterFormations 和编辑请求；本轮参考 Lacrimosa 的 InventoryManager、FormationManager 及 PlayerInstance，核对了以下服务端差异。结论来自静态源码与已保存的协议证据，不能单独证明游戏界面问题已消失。
+�û�������ӽ����Բ���ʾ��ɫ����һ��ֻ���� Client_SetCharacterFormations �ͱ༭���󣻱��ֲο� Lacrimosa �� InventoryManager��FormationManager �� PlayerInstance���˶������·���˲��졣�������Ծ�̬Դ�����ѱ����Э��֤�ݣ����ܵ���֤����Ϸ������������ʧ��
 
-- Client_SetCharacterItems 是当前队伍四槽，此前却发送全部拥有角色，编队编辑后也不刷新。
-- 缺少 Client_SetCharacterEquipedFormation；索引为零时不发送 Client_SetCurrCharacterFormationIndex，初始队伍选择事件缺失。
-- 初始 EquippedPlayers 只有操控 Pawn；换角色后又包含其他队伍缓存的 Pawn，与当前队伍槽位不一致。
-- 空队可以被激活；单槽替换从其他队伍搬走角色，整队替换压缩掉空槽。
-- Recv 把省略的零队伍/槽位参数当成缺字段，拒绝原生 NAME_None；队伍索引回包重复首参数标记，多写一位。
+- Client_SetCharacterItems �ǵ�ǰ�����Ĳۣ���ǰȴ����ȫ��ӵ�н�ɫ����ӱ༭��Ҳ��ˢ�¡�
+- ȱ�� Client_SetCharacterEquipedFormation������Ϊ��ʱ������ Client_SetCurrCharacterFormationIndex����ʼ����ѡ���¼�ȱʧ��
+- ��ʼ EquippedPlayers ֻ�вٿ� Pawn������ɫ���ְ����������黺��� Pawn���뵱ǰ�����λ��һ�¡�
+- �նӿ��Ա���������滻������������߽�ɫ�������滻ѹ�����ղۡ�
+- Recv ��ʡ�Ե������/��λ��������ȱ�ֶΣ��ܾ�ԭ�� NAME_None�����������ذ��ظ��ײ�����ǣ���дһλ��
 
-## 当前实现
+## ��ǰʵ��
 
-全量拥有角色仍通过 Controller 的 ClientInventoryNotifyMessage 初始化。InventoryComponent 随后按顺序发送编队表、当前四槽角色列表、各拥有角色的队伍归属事件和当前索引通知，包括初始 0→0。空槽使用 None/0/0，角色身份与库存一致。默认零索引按参数省略位解码，整队替换接受原生 NAME_None；当前索引通知只有两个参数标记，显式值共 66 bits。
+ȫ��ӵ�н�ɫ��ͨ�� Controller �� ClientInventoryNotifyMessage ��ʼ����InventoryComponent ���˳���ͱ�ӱ�����ǰ�Ĳ۽�ɫ�б�����ӵ�н�ɫ�Ķ�������¼��͵�ǰ����֪ͨ��������ʼ 0��0���ղ�ʹ�� None/0/0����ɫ��������һ�¡�Ĭ��������������ʡ��λ���룬�����滻����ԭ�� NAME_None����ǰ����ֻ֪ͨ������������ǣ���ʽֵ�� 66 bits��
 
-当前队伍每个非空成员都有独立 Pawn 与 ActorChannel。EquippedPlayers 只包含当前队伍成员，保持槽位相对顺序；备用 Pawn 隐藏、使用 SimulatedProxy 并清除控制关系。bIsControlledCharacter 来自同一客户端构建的四个已保存复制命令，未复用 RPC field index 充当 handle，未访问正在运行的客户端。新字段由 tools/generate_nte_profile.py 生成，运行与常规回归不依赖 Dumper 输出目录。
+��ǰ����ÿ���ǿճ�Ա���ж��� Pawn �� ActorChannel��EquippedPlayers ֻ������ǰ�����Ա�����ֲ�λ���˳�򣻱��� Pawn ���ء�ʹ�� SimulatedProxy ��������ƹ�ϵ��bIsControlledCharacter ����ͬһ�ͻ��˹������ĸ��ѱ��渴�����δ���� RPC field index �䵱 handle��δ�����������еĿͻ��ˡ����ֶ��� tools/generate_nte_profile.py ���ɣ������볣��ع鲻���� Dumper ���Ŀ¼��
 
-切队时保留仍在队伍内的当前角色，否则选择第一名非空成员。提交队伍、角色选择与待存位置后才生成新 Actor 或改变接管。网络顺序先发布新增 Actor，再发布 PlayerState 队伍数据，最后发布 Controller 的角色切换与 ClientRestart；新操控角色继续等待所属角色确认后就绪。存储失败不发布候选状态，允许恢复后重试。
+�ж�ʱ�������ڶ����ڵĵ�ǰ��ɫ������ѡ���һ���ǿճ�Ա���ύ���顢��ɫѡ�������λ�ú�������� Actor ��ı�ӹܡ�����˳���ȷ������� Actor���ٷ��� PlayerState �������ݣ���󷢲� Controller �Ľ�ɫ�л��� ClientRestart���²ٿؽ�ɫ�����ȴ�������ɫȷ�Ϻ�������洢ʧ�ܲ�������ѡ״̬�������ָ������ԡ�
 
-拒绝激活空队和移出最后一名当前成员。同一角色可用于多个队伍；单槽替换只在本队交换已有成员，整队替换保留空槽。只有表数据而缺完整 Actor 能力证据的角色仍保留库存，但不放入初始队伍，尝试激活含这些角色的队伍会被拒绝。加载旧存档时修复无效当前队伍与角色选择，不更改拥有角色、装备或玩家位置。
+�ܾ�����նӺ��Ƴ����һ����ǰ��Ա��ͬһ��ɫ�����ڶ�����飻�����滻ֻ�ڱ��ӽ������г�Ա�������滻�����ղۡ�ֻ�б����ݶ�ȱ���� Actor ����֤�ݵĽ�ɫ�Ա�����棬���������ʼ���飬���Լ����Щ��ɫ�Ķ���ᱻ�ܾ������ؾɴ浵ʱ�޸���Ч��ǰ�������ɫѡ�񣬲�����ӵ�н�ɫ��װ�������λ�á�
 
-依据见 [规格](protocol-update/2026-11-22/formation-display/protocol.spec.json)、[来源清单](protocol-update/2026-11-22/formation-display/evidence-inventory.md)及[验收状态](protocol-update/2026-11-22/formation-display/TRACKER.md)。Lacrimosa 仅为源码参考，没有把它的历史客户端表现计入本项目验收。
+���ݼ� [���](protocol-update/2026-11-22/formation-display/protocol.spec.json)��[��Դ�嵥](protocol-update/2026-11-22/formation-display/evidence-inventory.md)��[����״̬](protocol-update/2026-11-22/formation-display/TRACKER.md)��Lacrimosa ��ΪԴ��ο���û�а�������ʷ�ͻ��˱��ּ��뱾��Ŀ���ա�
 
-## 本轮验证
+## ������֤
 
-- 完整 Debug 构建通过，0 警告、0 错误。
-- 完整 C# 回归通过；编队专项覆盖四槽空位、初始通知字节与顺序、成员 Actor 身份、备用角色、整队空槽、切队接管、空队恢复及数据库失败回滚/重试。
-- Python 69 项单测通过；新 profile 测试拒绝错误来源、缺失/重复 Actor owner 和不一致复制命令。
-- 22 个固定 Rust/C# 对象快照逐字节差分及 Rust 参考源码指纹检查通过，未重新生成夹具。
-- 当前协议 TCP/UDP 回环 13 项、通用 TCP/UDP 回环 18 项通过。测试使用临时配置、独立端口与临时数据，自己启动的服务均通过 stop 正常退出。
-- 布局、协议编号及当前 profile 来源检查通过。
-- 真实客户端编队列表、模型与点击操作未执行验收；用户本轮报告的空白问题仍需复测。
+- ���� Debug ����ͨ����0 ���桢0 ����
+- ���� C# �ع�ͨ�������ר����Ĳۿ�λ����ʼ֪ͨ�ֽ���˳�򡢳�Ա Actor ���ݡ����ý�ɫ�����ӿղۡ��жӽӹܡ��նӻָ������ݿ�ʧ�ܻع�/���ԡ�
+- Python 69 ���ͨ������ profile ���Ծܾ�������Դ��ȱʧ/�ظ� Actor owner �Ͳ�һ�¸������
+- 22 ���̶� Rust/C# ����������ֽڲ�ּ� Rust �ο�Դ��ָ�Ƽ��ͨ����δ�������ɼоߡ�
+- ��ǰЭ�� TCP/UDP �ػ� 13 �ͨ�� TCP/UDP �ػ� 18 ��ͨ��������ʹ����ʱ���á������˿�����ʱ���ݣ��Լ������ķ����ͨ�� stop �����˳���
+- ���֡�Э���ż���ǰ profile ��Դ���ͨ����
+- ��ʵ�ͻ��˱���б���ģ����������δִ�����գ��û����ֱ���Ŀհ��������踴�⡣
 
-修复版默认入口是 `Program/bin/Debug/net10.0/MintServer.exe`，可在原工作目录按原方式启动。开始工作时运行的 PID 2860 随后已退出；本轮未停止它，只在确认默认输出不再被占用后完成默认目录构建。构建前后现有配置文件哈希不变，默认输出也完成完整 C# 回归与两套网络回环。未替用户启动正式服务。隔离构建与日志另存于 `.local/formation-display-20261122/`。
+�޸���Ĭ������� `Program/bin/Debug/net10.0/MintServer.exe`������ԭ����Ŀ¼��ԭ��ʽ��������ʼ����ʱ���е� PID 2860 ������˳�������δֹͣ����ֻ��ȷ��Ĭ��������ٱ�ռ�ú����Ĭ��Ŀ¼����������ǰ�����������ļ���ϣ���䣬Ĭ�����Ҳ������� C# �ع�����������ػ���δ���û�������ʽ���񡣸��빹������־������ `.local/formation-display-20261122/`��
 
-本轮初始文件快照与 SHA-256 在 `.local/formation-display-20261122/baseline/` 和 `baseline-sha256.json`；回退时只应用本轮文件差异，保留其他既有改动。未创建提交、推送或修改 Lacrimosa 副本。
+���ֳ�ʼ�ļ������� SHA-256 �� `.local/formation-display-20261122/baseline/` �� `baseline-sha256.json`������ʱֻӦ�ñ����ļ����죬�����������иĶ���δ�����ύ�����ͻ��޸� Lacrimosa ������

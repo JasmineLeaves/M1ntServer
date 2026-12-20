@@ -1,7 +1,7 @@
 using System.Text.Json;
+using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
 using MintServer.GameServer.Game.MintServer.Social;
-using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
@@ -27,6 +27,10 @@ public static class SocialRpcHandler
             {
                 case MintServerRpc.Server_Friend_RPC:
                     HandleFriendRpc(session, SocialAndGachaWire.ReadHottaRpcMessage(reader));
+                    break;
+
+                case MintServerRpc.Server_UserCache_RPC:
+                    HandleUserCacheRpc(session, SocialAndGachaWire.ReadHottaRpcMessage(reader));
                     break;
 
                 case MintServerRpc.ServerSendChatEmojiMessage:
@@ -87,91 +91,108 @@ public static class SocialRpcHandler
         var social = new SocialService(world.SocialStore);
         switch (msg.MessageType)
         {
-            case FriendRpcType.SyncList:
-            case FriendRpcType.RefreshList:
+            case ServerFriendRpcType.RefreshList:
             {
-                if (args.Count != 0) throw new InvalidDataException("Unexpected friend list arguments.");
-                var friendCount = social.Snapshot(accountId).Friends.Count;
-                QueueFriendReply(world, FriendRpcType.SyncList, [SocialAndGachaWire.WrapInt32(friendCount)]);
+                if (args.Count > 1) throw new InvalidDataException("Unexpected friend list arguments.");
+                if (args.Count == 1) _ = SocialAndGachaWire.UnwrapInt32(args[0]);
+                SocialInitializationSender.PublishFriendList(session, accountId);
+                SocialInitializationSender.QueueFriendRpc(world, ClientFriendRpcType.RefreshDelegate,
+                    [SocialAndGachaWire.WrapInt32(0)]);
                 break;
             }
 
-            case FriendRpcType.RequestResult:
+            case ServerFriendRpcType.SendRequest:
             {
-                if (args.Count is < 2 or > 3) throw new InvalidDataException("Friend accept/reject requires target ID and flag.");
-                var targetId = SocialAndGachaWire.UnwrapInt64(args[0]);
+                if (args.Count != 1) throw new InvalidDataException("Friend request requires target ID.");
+                var targetId = SocialDefaults.FromWireUid(SocialAndGachaWire.UnwrapInt64(args[0]));
+                social.ChangeRelationship(accountId, targetId, "request");
+                SocialInitializationSender.PublishFriendList(session, accountId);
+                if (targetId != SocialService.Gm.Id && session.FindOnlinePeer(targetId) is { } peer)
+                {
+                    SocialInitializationSender.PublishUserCacheSingle(
+                        peer, targetId, accountId, ServerUserCacheRpcType.ReadTypeIncomingRequest, result: 1);
+                    SocialInitializationSender.PublishFriendList(peer, targetId);
+                    SocialInitializationSender.QueueFriendRpc(peer.World, ClientFriendRpcType.RefreshDelegate,
+                        [SocialAndGachaWire.WrapInt32(1)]);
+                }
+                break;
+            }
+
+            case ServerFriendRpcType.ReplyRequest:
+            {
+                if (args.Count != 2) throw new InvalidDataException("Friend accept/reject requires target ID and flag.");
+                var targetId = SocialDefaults.FromWireUid(SocialAndGachaWire.UnwrapInt64(args[0]));
                 var accept = SocialAndGachaWire.UnwrapBool(args[1]);
-                var tips = args.Count >= 3 && SocialAndGachaWire.UnwrapBool(args[2]);
                 social.ChangeRelationship(accountId, targetId, accept ? "accept" : "reject", requireMatch: true);
-                QueueFriendReply(world, FriendRpcType.RequestResult, [
-                    SocialAndGachaWire.WrapInt64(targetId),
+                SocialInitializationSender.QueueFriendRpc(world, ClientFriendRpcType.RequestReply, [
+                    SocialAndGachaWire.WrapUInt64(checked((ulong)SocialDefaults.ToWireUid(targetId))),
                     SocialAndGachaWire.WrapBool(accept),
-                    SocialAndGachaWire.WrapBool(tips),
+                    SocialAndGachaWire.WrapBool(true),
                 ]);
+                SocialInitializationSender.PublishFriendList(session, accountId);
+                if (accept && session.FindOnlinePeer(targetId) is { } peer)
+                {
+                    SocialInitializationSender.QueueFriendRpc(peer.World, ClientFriendRpcType.RequestReply, [
+                        SocialAndGachaWire.WrapUInt64(checked((ulong)accountId)),
+                        SocialAndGachaWire.WrapBool(true),
+                        SocialAndGachaWire.WrapBool(false),
+                    ]);
+                    SocialInitializationSender.PublishFriendList(peer, targetId);
+                }
                 break;
             }
 
-            case FriendRpcType.BlockResult:
+            case ServerFriendRpcType.RemoveFriend:
             {
-                if (args.Count != 2) throw new InvalidDataException("Friend block update requires target ID and flag.");
-                var targetId = SocialAndGachaWire.UnwrapInt64(args[0]);
-                var block = SocialAndGachaWire.UnwrapBool(args[1]);
-                social.ChangeRelationship(accountId, targetId, block ? "block" : "unblock", requireMatch: true);
-                QueueFriendReply(world, FriendRpcType.BlockResult, [
-                    SocialAndGachaWire.WrapInt64(targetId),
-                    SocialAndGachaWire.WrapBool(block),
+                if (args.Count != 2) throw new InvalidDataException("Friend removal requires target ID and addBlack flag.");
+                var targetId = SocialDefaults.FromWireUid(SocialAndGachaWire.UnwrapInt64(args[0]));
+                var addBlack = SocialAndGachaWire.UnwrapBool(args[1]);
+                social.ChangeRelationship(accountId, targetId, addBlack ? "block" : "remove", requireMatch: true);
+                SocialInitializationSender.QueueFriendRpc(world, ClientFriendRpcType.RemoveResult, [
+                    SocialAndGachaWire.WrapUInt64(checked((ulong)SocialDefaults.ToWireUid(targetId))),
+                    SocialAndGachaWire.WrapBool(addBlack),
                 ]);
+                SocialInitializationSender.PublishFriendList(session, accountId);
+                if (targetId != SocialService.Gm.Id && session.FindOnlinePeer(targetId) is { } peer)
+                {
+                    SocialInitializationSender.QueueFriendRpc(peer.World, ClientFriendRpcType.RemoveResult, [
+                        SocialAndGachaWire.WrapUInt64(checked((ulong)accountId)),
+                        SocialAndGachaWire.WrapBool(false),
+                    ]);
+                    SocialInitializationSender.PublishFriendList(peer, targetId);
+                }
                 break;
             }
 
-            case FriendRpcType.RemarkUpdate:
+            case ServerFriendRpcType.RecommendList:
             {
-                if (args.Count != 2) throw new InvalidDataException("Friend remark update requires target ID and string.");
-                var targetId = SocialAndGachaWire.UnwrapInt64(args[0]);
-                var remark = SocialAndGachaWire.UnwrapNameOrString(args[1]);
-                social.SetRemark(persistence, targetId, remark);
-                QueueFriendReply(world, FriendRpcType.RemarkUpdate, [
-                    SocialAndGachaWire.WrapInt64(targetId),
-                    SocialAndGachaWire.WrapString(remark),
-                ]);
-                break;
-            }
-
-            case FriendRpcType.OnlineState:
-            {
-                if (args.Count != 1) throw new InvalidDataException("Online state requires one friend ID.");
-                var targetId = SocialAndGachaWire.UnwrapInt64(args[0]);
-                if (targetId != accountId && !social.IsFriend(accountId, targetId)) return;
-                var isOnline = targetId == SocialService.Gm.Id || session.IsAccountOnline(targetId);
-                QueueFriendReply(world, FriendRpcType.OnlineState, [
-                    SocialAndGachaWire.WrapInt64(targetId), SocialAndGachaWire.WrapBool(isOnline)
-                ]);
-                break;
-            }
-
-            case FriendRpcType.RemoveOrReject:
-            {
-                if (args.Count != 1) throw new InvalidDataException("Friend removal requires target ID.");
-                var targetId = SocialAndGachaWire.UnwrapInt64(args[0]);
-                social.ChangeRelationship(accountId, targetId, "remove", requireMatch: true);
-                QueueFriendReply(world, FriendRpcType.RemoveOrReject, [SocialAndGachaWire.WrapInt64(targetId)]);
+                if (args.Count != 0) throw new InvalidDataException("Recommend list takes no arguments.");
+                SocialInitializationSender.PublishRecommendList(session, accountId);
+                SocialInitializationSender.QueueFriendRpc(world, ClientFriendRpcType.RecommendRefresh, []);
                 break;
             }
 
             default:
-                Logger.Debug($"Ignoring unverified friend message type {msg.MessageType}.");
+                Logger.Debug($"Ignoring unverified Server_Friend_RPC message type {msg.MessageType}.");
                 break;
         }
     }
 
-    private static void QueueFriendReply(MintServerWorld world, int type, IReadOnlyList<ParameterWrapperEntry> args)
+    private static void HandleUserCacheRpc(MintServerSession session, HottaRpcEnvelope msg)
     {
-        if (world.Profile.TryRpc(MintServerRpc.Client_Friend_RPC, out var idx))
+        var world = session.World;
+        var args = msg.Parameters;
+        Logger.Debug($"Server_UserCache_RPC received: type={msg.MessageType}, params={args.Count} [{string.Join(",", args.Select(a => a.Type))}].");
+        if (world.SocialStore == null || world.AccountId is not { } accountId) return;
+        if (msg.MessageType != ServerUserCacheRpcType.ReadData)
         {
-            var writer = new BitWriter();
-            SocialAndGachaWire.WriteHottaRpcMessage(writer, new(args, type));
-            world.ActorObject(world.Player.StateGuid).Rpcs.Add((idx, writer.Buffer));
+            Logger.Debug($"Ignoring unverified Server_UserCache_RPC message type {msg.MessageType}.");
+            return;
         }
+        if (args.Count != 2) throw new InvalidDataException("UserCache ReadData requires target ID and read type.");
+        var targetId = SocialDefaults.FromWireUid(SocialAndGachaWire.UnwrapInt64(args[0]));
+        var readType = SocialAndGachaWire.UnwrapInt32(args[1]);
+        var result = readType == ServerUserCacheRpcType.ReadTypeDetail ? 2 : 1;
+        SocialInitializationSender.PublishUserCacheSingle(session, accountId, targetId, readType, result);
     }
-
 }

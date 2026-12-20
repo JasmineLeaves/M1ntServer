@@ -27,6 +27,13 @@ internal static class CharacterAttributeTests
         void Check(string name, Action test) { test(); count++; Console.WriteLine("[PASS] Character attributes " + name); }
         using var fixture = new Fixture();
         var assets = GameAssets.Load(fixture.Root);
+        Check("native attribute leaf paths preserve names and missing source rows default to zero", () =>
+        {
+            Near(CharacterAttributes.ServerDefaults.ReplicatedValue("HPMaxBase.BaseValue"), 1000);
+            Near(CharacterAttributes.ServerDefaults.ReplicatedValue("SuperCritBase.BaseValue"), 0);
+            Near(CharacterAttributes.ServerDefaults.ReplicatedValue("ReactionGuangAnDamageUp.CurrentValue"), 0);
+            Reject(() => CharacterAttributes.ServerDefaults.ReplicatedValue("SuperCritBase.Base"));
+        });
         Check("cumulative level and stage packs apply once without modifying shared inputs", () =>
         {
             var values = assets.CharacterAttributes.Calculate(assets.Characters[Mint], 20, 0);
@@ -98,7 +105,11 @@ internal static class CharacterAttributeTests
             var before = JsonSerializer.Serialize(saved);
             Reject(() => persistence.Update(data => data.Characters.Single(row => row.Key == Mint).Level = 21));
             Require(JsonSerializer.Serialize(database.LoadPlayer(id)) == before);
-            using var world = new MintServerWorld(assets, new MintServerConfiguration(), packetProjection: new PlayerPacketProjection());
+            using var world = new MintServerWorld(assets, new MintServerConfiguration
+            {
+                ZeroSkillCooldowns = false,
+                InfiniteUltimateCharge = false
+            }, packetProjection: new PlayerPacketProjection());
             world.Player.LoadAccount(database, id);
             var connection = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12345)), 100, 200, _ => { });
             var session = new MintServerSession(connection, world);
@@ -114,10 +125,12 @@ internal static class CharacterAttributeTests
             var ability = components.Single(layout => layout.Name == "AbilitySystemComponent");
             var attributes = components.Single(layout => layout.Name == "HTAttributeSet");
             Require(ability.Get<float>("max_hp") == mint.Attributes.MaxHealth
-                && attributes.Get<float>("hp_max_cur") == mint.Attributes.MaxHealth
+                && attributes.Get<float>("HPMaxBase.CurrentValue") == mint.Attributes.Values["HPMaxBase"]
                 && ability.Get<float>("atk") == mint.Attributes.Attack
-                && attributes.Get<float>("atk_cur") == mint.Attributes.Attack
-                && ability.Get<float>("charge_current") == attributes.Get<float>("charge_max_cur"));
+                && attributes.Get<float>("AtkBase.CurrentValue") == mint.Attributes.Values["AtkBase"]
+                && attributes.Get<float>("SuperCritBase.BaseValue") == 0
+                && attributes.Get<float>("SuperCritBase.CurrentValue") == 0
+                && ability.Get<float>("charge_current") == attributes.Get<float>("ChargeMax.CurrentValue"));
             Near((float)world.Combat.Attribute(pawn, "HealthMax"), mint.Attributes.MaxHealth);
             Near((float)world.Combat.Attribute(pawn, "Attack"), mint.Attributes.Attack);
             VerifyInventory(snapshot.Inventory, snapshot.Details);

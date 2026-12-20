@@ -201,7 +201,7 @@ internal static class MailTests
             Require(ReadStack(rpcs[^1].Data.Reader(), 6, true, Ingredient) == second);
             Require(f.Quantity() == 31);
         });
-        Check("reconnect batches known ordinary stacks and preserves legacy rows without a native projection", f =>
+        Check("reconnect batches ordinary stacks and gold while preserving unsupported legacy rows", f =>
         {
             var assetPath = Path.Combine(f.AssetsPath, "InventoryCatalog.json");
             using var catalog = JsonDocument.Parse(File.ReadAllText(assetPath));
@@ -225,9 +225,10 @@ internal static class MailTests
             for (var index = 0; index < firstBatch; index++)
                 ReadStack(rpcs[index].Data.Reader(), 1, false, itemIds[index]);
             rpcs.Clear();
-            Require(f.World.Mail.Tick() && rpcs.Count == itemIds.Length - firstBatch);
-            for (var index = 0; index < rpcs.Count; index++)
+            Require(f.World.Mail.Tick() && rpcs.Count == itemIds.Length - firstBatch + 1);
+            for (var index = 0; index < rpcs.Count - 1; index++)
                 ReadStack(rpcs[index].Data.Reader(), 1, false, itemIds[firstBatch + index]);
+            ReadStack(rpcs[^1].Data.Reader(), 100, false, InventoryCatalog.RecipeGold);
             Require(!f.World.Mail.Refresh() && f.Saved() == saved);
         });
         Check("live mailbox capacity rejects delivery without dropping rows or delivery IDs", f =>

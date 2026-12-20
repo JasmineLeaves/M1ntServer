@@ -18,7 +18,7 @@ public sealed class MintServerConfiguration
     public string UdpAddress { get; set; } = "127.0.0.1:30150";
     public string GameSdkAddress { get; set; } = "127.0.0.1:30031";
     public string PatcherAddress { get; set; } = "127.0.0.1:10001";
-    public bool ChatSdkEnabled { get; set; }
+    public bool ChatSdkEnabled { get; set; } = true;
     public string ChatSdkAddress { get; set; } = "127.0.0.1:30032";
     public string ChatSdkHttpAddress { get; set; } = "127.0.0.1:30033";
     public string AssetsPath { get; set; } = "Resources";
@@ -31,6 +31,9 @@ public sealed class MintServerConfiguration
     public bool ShowAllGameUi { get; set; } = true;
     public bool UnlockAllMapRecords { get; set; } = true;
     public bool CombatPracticeEnabled { get; set; }
+    public bool ZeroSkillCooldowns { get; set; } = true;
+    public bool InfiniteUltimateCharge { get; set; } = true;
+    public bool InfiniteStamina { get; set; } = true;
     public string AdvertisedGameAddress { get; set; } = "127.0.0.1:30150";
     public int SessionIdleSeconds { get; set; } = 120;
     public bool NativeLoginEnabled { get; set; }

@@ -25,6 +25,10 @@ public sealed class AbilityExecution(uint handle, CurrentPredictionKey predictio
 /// <summary>Session action state; only the world's receive thread may mutate it.</summary>
 public sealed class CharacterActionService(MintServerWorld world)
 {
+    public const uint GaitNone = 0U;
+    public const uint GaitWalking = 1U;
+    public const uint GaitRunning = 2U;
+    public const uint GaitSpriting = 3U;
     private static readonly Logger Logger = new("MintServerActions");
     private readonly Dictionary<uint, AbilityDefinition> _abilities = [];
     private readonly Dictionary<uint, AbilityExecution> _active = [];
@@ -33,6 +37,10 @@ public sealed class CharacterActionService(MintServerWorld world)
     private readonly HashSet<CharacterState> _states = [];
     private readonly HashSet<(uint Handle, short Key)> _completed = [];
     private readonly Queue<(uint Handle, short Key)> _completionOrder = [];
+    private readonly Dictionary<string, (uint Gait, int Priority, int Order)> _gaitHoldRequests = new(StringComparer.Ordinal);
+    private uint _gait = GaitRunning;
+    private uint _desiredGait = GaitRunning;
+    private int _gaitHoldOrder;
     private NetworkGuid _abilitySystem;
     private NetworkGuid _stateManager;
     private short _latestPredictionKey;
@@ -44,6 +52,8 @@ public sealed class CharacterActionService(MintServerWorld world)
     public NetworkGuid AbilitySystemGuid => _abilitySystem;
     public NetworkGuid StateManagerGuid => _stateManager;
     public long ExecutionsStarted { get; private set; }
+    public uint Gait => _gait;
+    public uint DesiredGait => _desiredGait;
     public bool IsInState(CharacterState state) => _states.Contains(state)
         || state == CharacterState.UseAbilities && _active.Count != 0;
 
@@ -73,25 +83,63 @@ public sealed class CharacterActionService(MintServerWorld world)
             var layout = world.Objects[abilitySystem].Layout;
             var stats = world.Objects[world.Objects[pawn].Children.First(guid =>
                 world.Objects[guid].Layout.Name == "HTAttributeSet")].Layout;
-            world.Combat.Register(pawn, new Dictionary<string, double>
+            if (!world.Profile.UsesReferenceLayouts && world.Player.CharacterKey is { Length: > 0 } characterKey
+                && world.Assets.Characters.ContainsKey(characterKey))
             {
-                ["Health"] = layout.Get<float>("hp_current"), ["HealthMax"] = layout.Get<float>("max_hp"),
-                ["Attack"] = layout.Get<float>("atk"), ["Charge"] = layout.Get<float>("charge_current"),
-                ["Strength"] = strength,
-                ["Defense"] = ReadStat(stats, "def_cur"), ["CritChance"] = ReadStat(stats, "crit_cur"),
-                ["CritDamage"] = ReadStat(stats, "crit_damage_cur"),
-                ["ChargeMax"] = ReadStat(stats, "charge_max_cur"),
-                ["Shield"] = 0
-            }, layout, stats, playerState);
+                var charAttributes = world.Player.GetCharacterAttributes(characterKey);
+                var charLevel = world.Player.Data?.Characters.SingleOrDefault(row => row.Key == characterKey)?.Level ?? 1U;
+                world.Combat.Register(pawn, charAttributes, charLevel,
+                    layout.Get<float>("hp_current"), layout.Get<float>("charge_current"), strength,
+                    layout, stats, playerState);
+            }
+            else
+            {
+                world.Combat.Register(pawn, new Dictionary<string, double>
+                {
+                    ["Health"] = layout.Get<float>("hp_current"), ["HealthMax"] = layout.Get<float>("max_hp"),
+                    ["Attack"] = layout.Get<float>("atk"), ["Charge"] = layout.Get<float>("charge_current"),
+                    ["Strength"] = strength,
+                    ["Defense"] = ReadStat(stats, "DefBase.CurrentValue", "def_cur"),
+                    ["CritChance"] = ReadStat(stats, "CritBase.CurrentValue", "crit_cur"),
+                    ["CritDamage"] = ReadStat(stats, "CritDamageBase.CurrentValue", "crit_damage_cur"),
+                    ["ChargeMax"] = ReadStat(stats, "ChargeMax.CurrentValue", "charge_max_cur"),
+                    ["Shield"] = 0
+                }, layout, stats, playerState);
+            }
         }
         else if (pawn.Valid)
         {
             world.Combat.SyncPlayerState(pawn, playerState, strength);
         }
+        ApplySavedAwakeningEffects(world.Player.CharacterKey);
     }
 
-    private static float ReadStat(ReplicatedLayout layout, string name) =>
-        layout.Fields.Any(field => field.Name == name) ? layout.Get<float>(name) : 0;
+    internal void RefreshAwakeningEffects(string characterKey) => ApplySavedAwakeningEffects(characterKey);
+
+    private void ApplySavedAwakeningEffects(string characterKey)
+    {
+        if (!world.Combat.Contains(world.Player.PawnGuid) || world.Player.Data?.Characters.SingleOrDefault(row => row.Key == characterKey) is not { } saved
+            || !world.Assets.Characters.TryGetValue(characterKey, out var character)
+            || !world.Assets.Cultivation.Characters.TryGetValue(character.CharacterId, out var definition)) return;
+
+        foreach (var selected in saved.AwakenEffects)
+        {
+            if (!definition.AwakenEffects.TryGetValue(selected, out var awaken)) continue;
+            foreach (var effectId in awaken.BuffEffects)
+            {
+                if (world.Combat.Effects(world.Player.PawnGuid).Any(effect =>
+                    string.Equals(effect.Definition, effectId, StringComparison.OrdinalIgnoreCase))) continue;
+                // Unsupported/conditional effects remain fail-closed at the loader;
+                // a runtime application failure therefore leaves the saved choice intact
+                // while avoiding a duplicate stack on reconnect or cultivation refresh.
+                world.Combat.TryApplyEffect(world.Player.PawnGuid, world.Player.PawnGuid, effectId, out _);
+            }
+        }
+    }
+
+    private static float ReadStat(ReplicatedLayout layout, string nativeName, string referenceName) =>
+        layout.Fields.Any(field => field.Name == nativeName) ? layout.Get<float>(nativeName)
+        : layout.Fields.Any(field => field.Name == referenceName) ? layout.Get<float>(referenceName) : 0;
 
     public bool Owns(NetworkGuid controller, NetworkGuid actor, NetworkGuid target, bool ability)
     {
@@ -308,6 +356,11 @@ public sealed class CharacterActionService(MintServerWorld world)
         EndAll();
         _states.Clear();
         _states.Add(CharacterState.Dead);
+        var gaitChanged = _gait != GaitRunning || _desiredGait != GaitRunning || _gaitHoldRequests.Count > 0;
+        _gaitHoldRequests.Clear();
+        _desiredGait = GaitRunning;
+        _gait = GaitRunning;
+        if (gaitChanged) PublishGait(sendRpc: true);
     }
 
     internal void ActorRevived(NetworkGuid actor)
@@ -361,6 +414,49 @@ public sealed class CharacterActionService(MintServerWorld world)
         if (!layout.Fields.Any(field => field.Name == "weapon_hold_state")) return false;
         layout.Set("weapon_hold_state", holdState);
         return true;
+    }
+
+    public bool SetGait(uint newGait, uint requestMode, UnrealName source, int priority)
+    {
+        if (newGait > GaitSpriting || requestMode >= MintServerProtocolProfiles.GaitRequestModeMax)
+            return false;
+        if (!CanAct && requestMode != 2U)
+            return false;
+        var sourceKey = source.Text ?? $"#{source.Index}";
+        switch (requestMode)
+        {
+            case 0U: // EHTGaitRequestMode::Desired
+                if (newGait != GaitNone) _desiredGait = newGait;
+                break;
+            case 1U: // EHTGaitRequestMode::Hold
+                if (newGait == GaitNone) _gaitHoldRequests.Remove(sourceKey);
+                else _gaitHoldRequests[sourceKey] = (newGait, priority, ++_gaitHoldOrder);
+                break;
+            case 2U: // EHTGaitRequestMode::ReleaseHold
+                _gaitHoldRequests.Remove(sourceKey);
+                break;
+        }
+        _gait = _gaitHoldRequests.Count > 0
+            ? _gaitHoldRequests.Values
+                .OrderByDescending(entry => entry.Priority)
+                .ThenByDescending(entry => entry.Order)
+                .First().Gait
+            : _desiredGait;
+        PublishGait(sendRpc: true);
+        return true;
+    }
+
+    private void PublishGait(bool sendRpc)
+    {
+        var stateGuid = world.Player.StateGuid;
+        if (!stateGuid.Valid || !world.Actors.ContainsKey(stateGuid)) return;
+        var stateObj = world.ActorObject(stateGuid);
+        if (stateObj.Layout.Fields.Any(field => field.Name == "gait"))
+            stateObj.Layout.Set("gait", _gait);
+        if (stateObj.Layout.Fields.Any(field => field.Name == "desired_gait"))
+            stateObj.Layout.Set("desired_gait", _desiredGait);
+        if (sendRpc && world.PacketProjection.GaitChanged(world.Profile, _gait, _desiredGait) is { } rpc)
+            stateObj.Rpcs.Add(rpc);
     }
 
     private void QueueActivation(uint handle, CurrentPredictionKey key, bool accepted, BitBuffer? eventData = null) =>

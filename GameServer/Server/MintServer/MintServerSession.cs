@@ -34,7 +34,10 @@ public sealed class MintServerSession : IDisposable
     public MintServerWorld World { get; }
 
     // The live view is owned and enumerated only by the UDP receive thread.
-    internal bool IsAccountOnline(long id) => IsPresent(id) || peers?.Any(peer => peer.IsPresent(id)) == true;
+    internal bool IsAccountOnline(long id) => id == global::MintServer.Database.SocialDefaults.GmAccountId || FindOnlinePeer(id) != null;
+
+    internal MintServerSession? FindOnlinePeer(long id) =>
+        IsPresent(id) ? this : peers?.FirstOrDefault(peer => peer.IsPresent(id));
 
     private bool IsPresent(long id) => !_disposed && !CloseRequested && World.Player.StateGuid.Valid && World.AccountId == id;
 
@@ -56,6 +59,7 @@ public sealed class MintServerSession : IDisposable
             Logger.Info($"{World.Profile.ClientVersion} 已收到角色物品请求，库存和 PlayerState 首次初始化已入队。");
         _queuedActorItems = true;
         World.Maps.QueueSync();
+        SocialInitializationSender.PublishInitialFriendList(this);
         if (notifications.Count == 0) return;
 
         _sentUiUnlocks = true;

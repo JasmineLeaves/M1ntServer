@@ -35,7 +35,8 @@ internal static class MintServerTests
                 var name = rpc.ToString();
                 return name.StartsWith("Server", StringComparison.Ordinal)
                     || name.StartsWith("HTServer", StringComparison.Ordinal)
-                    || name.EndsWith("ToServer", StringComparison.Ordinal);
+                    || name.EndsWith("ToServer", StringComparison.Ordinal)
+                    || name == "TryGrantExecutionExtraDrop";
             }).Distinct().ToArray();
             Require(incoming.Length == RpcDispatcher.RegisteredRpcCount);
             Require(incoming.All(RpcDispatcher.HasRoute));

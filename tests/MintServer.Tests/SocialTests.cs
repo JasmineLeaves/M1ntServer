@@ -12,8 +12,12 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
+using MintServer.Authentication;
 using MintServer.Configuration;
+using MintServer.NteProtocol;
 using MintServer.NteProtocol.ChatSdk;
+using MintServer.NteProtocol.GameSdk;
+using MintServer.NteProtocol.Wire;
 using MintServer.WebServer.MintServer;
 
 namespace MintServer.Tests;
@@ -32,6 +36,10 @@ internal static class SocialTests
         string ExecuteCommand(string command, MintServerDatabase? db) => manager.Execute(manager.Parse(command, sender), new(new(), assets, db, []));
         try
         {
+            var configWithoutChatSdkFlag = JsonSerializer.Deserialize<MintServerConfiguration>("{}", MintServerConfiguration.JsonOptions);
+            Require(configWithoutChatSdkFlag?.ChatSdkEnabled == true,
+                "Existing configurations without ChatSdkEnabled start the local ChatSDK by default");
+
             using (var database = new MintServerDatabase(path))
             {
                 var social = new SocialService(database.Social);
@@ -61,8 +69,10 @@ internal static class SocialTests
 
                 Require(social.Snapshot(10001).Friends.Single() == SocialService.Gm
                     && social.Snapshot(bob).Friends.Single() == SocialService.Gm, "Every account has the virtual GM friend");
-                Require(SocialService.Gm.AvatarId == PlayerData.DefaultAvatarId && PlayerData.DefaultAvatarId == "1019",
-                    "New accounts and the virtual GM use Mint's avatar");
+                Require(SocialService.Gm.Name == "MintServer-GMBot"
+                    && SocialService.Gm.AvatarId == PlayerData.DefaultAvatarId
+                    && PlayerData.DefaultAvatarId == "1019",
+                    "Virtual GM is named MintServer-GMBot and uses Mint's avatar");
                 Require(database.Social.Profile(10001).AvatarId == PlayerData.DefaultAvatarId,
                     "An account without a saved player profile uses Mint's avatar in social profiles");
                 Reject<ArgumentException>(() => social.ChangeRelationship(10001, 0, "remove"));
@@ -124,7 +134,7 @@ internal static class SocialTests
                     && manager.Parse("/chat send gm '中文 空格' @10001", sender).Arguments[1] == "中文 空格", "Sensitive commands bypass history and quoted Unicode arguments survive parsing");
                 Reject<ArgumentException>(() => manager.Parse("account create 'unfinished", sender));
                 Reject<InvalidOperationException>(() => ExecuteCommand("/friend list @10001", null));
-                Require(ExecuteCommand("/friend list @10001", database).Contains("GM", StringComparison.Ordinal), "Administrator friend list exposes the default bot");
+                Require(ExecuteCommand("/friend list @10001", database).Contains("MintServer-GMBot", StringComparison.Ordinal), "Administrator friend list exposes MintServer-GMBot");
             }
 
             using (var reopened = new MintServerDatabase(path))
@@ -146,8 +156,9 @@ internal static class SocialTests
                 command.CommandText = "PRAGMA user_version";
                 Require(Convert.ToInt32(command.ExecuteScalar()) == 2, "Schema migration reaches version 2");
             }
+            VerifyCustomDataArchive();
             VerifyChatSdkServer(directory.FullName);
-            Console.WriteLine("PASS: social persistence, GM commands, account login, ChatSDK server and schema migration");
+            Console.WriteLine("PASS: social persistence, MintServer-GMBot, CustomData archive, account login, ChatSDK server and schema migration");
         }
         finally { directory.Delete(true); }
     }
@@ -186,6 +197,133 @@ internal static class SocialTests
             "Removing a friendship clears both links and preserves the private conversation");
     }
 
+    private static void VerifyCustomDataArchive()
+    {
+        static int FbRoot(byte[] buf) => BinaryPrimitives.ReadInt32LittleEndian(buf);
+        static ushort[] FbVtable(byte[] buf, int tableOff)
+        {
+            var vtOff = tableOff - BinaryPrimitives.ReadInt32LittleEndian(buf.AsSpan(tableOff));
+            var vlen = BinaryPrimitives.ReadUInt16LittleEndian(buf.AsSpan(vtOff));
+            var count = (vlen - 4) / 2;
+            var fields = new ushort[count];
+            for (var i = 0; i < count; i++)
+                fields[i] = BinaryPrimitives.ReadUInt16LittleEndian(buf.AsSpan(vtOff + 4 + i * 2));
+            return fields;
+        }
+        static byte[] FbVec(byte[] buf, int fieldPos)
+        {
+            var vec = fieldPos + BinaryPrimitives.ReadInt32LittleEndian(buf.AsSpan(fieldPos));
+            var len = BinaryPrimitives.ReadInt32LittleEndian(buf.AsSpan(vec));
+            return buf.AsSpan(vec + 4, len).ToArray();
+        }
+
+        Require(SocialDefaults.GmWireUid > 0
+            && SocialDefaults.ToWireUid(SocialDefaults.GmAccountId) == SocialDefaults.GmWireUid
+            && SocialDefaults.FromWireUid(SocialDefaults.GmWireUid) == SocialDefaults.GmAccountId
+            && SocialDefaults.ToWireUid(10001) == 10001
+            && SocialDefaults.FromWireUid(10001) == 10001,
+            "GM wire UID maps symmetrically to a positive UID while leaving real account IDs unchanged");
+
+        var gmSummary = new SocialUserSummary(
+            SocialDefaults.GmWireUid, SocialDefaults.GmName, SocialDefaults.GmAvatarId,
+            Signature: SocialDefaults.GmSignature, Level: 1, WorldLevel: 1,
+            LastTimeTicks: 639332880000000000L, IsOnline: true, AccountLabel: "gm_0");
+        var rawSummary = SocialCustomDataArchive.SerializeUserSummary(gmSummary);
+        Require(BinaryPrimitives.ReadUInt32LittleEndian(rawSummary) == SocialCustomDataArchive.UserSummaryVersion
+            && BinaryPrimitives.ReadInt32LittleEndian(rawSummary.AsSpan(rawSummary.Length - 4)) == 0,
+            "UserSummary starts with 0x01352894 and ends cleanly with UnlockMedalRecords count 0");
+
+        var friendPayload = SocialCustomDataArchive.BuildFriendList(10001, [
+            new(EFriendState.Friend, SocialDefaults.GmWireUid, "", SocialCustomDataArchive.DefaultFriendTimestampSeconds, gmSummary),
+            new(EFriendState.Friend, 10002, "助手", SocialCustomDataArchive.DefaultFriendTimestampSeconds, gmSummary with { Uid = 10002, AccountLabel = "1_10002" }),
+        ]);
+        var outerRoot = FbRoot(friendPayload);
+        var outerFields = FbVtable(friendPayload, outerRoot);
+        var inner = FbVec(friendPayload, outerRoot + outerFields[0]);
+        var innerRoot = FbRoot(inner);
+        var innerFields = FbVtable(inner, innerRoot);
+        Require(BinaryPrimitives.ReadInt64LittleEndian(inner.AsSpan(innerRoot + innerFields[0])) == 10001,
+            "FriendList inner table encodes owner roleId");
+        var entryVecPos = innerRoot + innerFields[2] + BinaryPrimitives.ReadInt32LittleEndian(inner.AsSpan(innerRoot + innerFields[2]));
+        Require(BinaryPrimitives.ReadInt32LittleEndian(inner.AsSpan(entryVecPos)) == 2, "FriendList contains two entries");
+        for (var i = 0; i < 2; i++)
+        {
+            var eSlotPos = entryVecPos + 4 + i * 4;
+            var ePos = eSlotPos + BinaryPrimitives.ReadInt32LittleEndian(inner.AsSpan(eSlotPos));
+            var eFields = FbVtable(inner, ePos);
+            // Match 0x6bce4a0: slot 0 is a 4-byte state field, slot 2 is a null-terminated FlatBuffers string.
+            Require(eFields[0] + 4 <= inner.Length - ePos
+                && BinaryPrimitives.ReadInt32LittleEndian(inner.AsSpan(ePos + eFields[0])) == (int)EFriendState.Friend,
+                "FriendList entry state slot is a 4-byte aligned Friend enum");
+            var rmkFieldPos = ePos + eFields[2];
+            var rmkVecPos = rmkFieldPos + BinaryPrimitives.ReadInt32LittleEndian(inner.AsSpan(rmkFieldPos));
+            var rmkLen = BinaryPrimitives.ReadInt32LittleEndian(inner.AsSpan(rmkVecPos));
+            Require(rmkVecPos + 4 + rmkLen < inner.Length && inner[rmkVecPos + 4 + rmkLen] == 0,
+                "FriendList remark satisfies FlatBuffers VerifyString null terminator bounds");
+            var expectedRemark = i == 0 ? "" : "助手";
+            Require(Encoding.UTF8.GetString(inner, rmkVecPos + 4, rmkLen) == expectedRemark,
+                "FriendList remark text matches without counting the terminator byte");
+            var expectedUid = i == 0 ? SocialDefaults.GmWireUid : 10002L;
+            Require(BinaryPrimitives.ReadInt64LittleEndian(inner.AsSpan(ePos + eFields[1])) == expectedUid
+                && BinaryPrimitives.ReadInt64LittleEndian(inner.AsSpan(ePos + eFields[3])) == SocialCustomDataArchive.DefaultFriendTimestampSeconds,
+                "FriendList entry preserves positive wire uid and timestamp");
+            var cacheFb = FbVec(inner, ePos + eFields[4]);
+            var cRoot = FbRoot(cacheFb);
+            var cFields = FbVtable(cacheFb, cRoot);
+            var sumBytes = SocialCustomDataArchive.DecompressLz4WithLength(FbVec(cacheFb, cRoot + cFields[0]));
+            if (i == 0)
+                Require(sumBytes.SequenceEqual(rawSummary), "FriendList LZ4+length UserSummary round-trips cleanly");
+        }
+
+        var envelope = SocialCustomDataArchive.WrapCustomDataEnvelope(CustomDataType.FriendList, friendPayload);
+        var framed = GameSdkPackets.Frame((uint)GameSdkMessageId.GatewayServerCustomMsgData, envelope);
+        var (msgId, parsedBody) = GameSdkPackets.Parse(framed[4..]);
+        var header = new FlatTable(parsedBody);
+        var declaredLen = checked((int)header.UInt32(1));
+        Require(msgId == 1112
+            && header.UInt32(0) == (uint)CustomDataType.FriendList
+            && declaredLen == friendPayload.Length
+            && parsedBody.Length > declaredLen
+            && parsedBody.AsSpan(parsedBody.Length - declaredLen, declaredLen).SequenceEqual(friendPayload),
+            "Gateway_ServerCustomMsgData (1112) packs [FlatBuffer(type, dataLen)][raw payload]");
+        Reject<InvalidDataException>(() => SocialCustomDataArchive.WrapCustomDataEnvelope(CustomDataType.FriendList, []));
+
+        var singlePayload = SocialCustomDataArchive.BuildUserCacheSingle(10001, ServerUserCacheRpcType.ReadTypeDetail, 2, gmSummary,
+            new SocialUserDetail(WorldLevel: 1, PlayDay: 1, FigureNum: 1, CharacterNum: 1, AchievementNum: 0, ForkNum: 0));
+        var sRoot = FbRoot(singlePayload);
+        var sFields = FbVtable(singlePayload, sRoot);
+        var sInner = FbVec(singlePayload, sRoot + sFields[1]);
+        var siRoot = FbRoot(sInner);
+        var siFields = FbVtable(sInner, siRoot);
+        Require(BinaryPrimitives.ReadInt32LittleEndian(sInner.AsSpan(siRoot + siFields[1])) == ServerUserCacheRpcType.ReadTypeDetail
+            && BinaryPrimitives.ReadInt32LittleEndian(sInner.AsSpan(siRoot + siFields[2])) == 2,
+            "UserCache single response encodes read_type and result");
+        var dataTbl = siRoot + siFields[3] + BinaryPrimitives.ReadInt32LittleEndian(sInner.AsSpan(siRoot + siFields[3]));
+        var dFields = FbVtable(sInner, dataTbl);
+        var dCache = FbVec(sInner, dataTbl + dFields[1]);
+        var dcRoot = FbRoot(dCache);
+        var dcFields = FbVtable(dCache, dcRoot);
+        var detBytes = SocialCustomDataArchive.DecompressLz4WithLength(FbVec(dCache, dcRoot + dcFields[1]));
+        var noneTrailer = Encoding.ASCII.GetBytes("None\0");
+        Require(detBytes.Length >= 4 + noneTrailer.Length
+            && BinaryPrimitives.ReadInt32LittleEndian(detBytes.AsSpan(detBytes.Length - 4 - noneTrailer.Length, 4)) == noneTrailer.Length
+            && detBytes.AsSpan(detBytes.Length - noneTrailer.Length).SequenceEqual(noneTrailer),
+            "UserDetail LZ4+length round-trips and ends cleanly with FString(\"None\")");
+
+        var recPayload = SocialCustomDataArchive.BuildUserCacheRecommend(10001, [gmSummary]);
+        var rRoot = FbRoot(recPayload);
+        var rFields = FbVtable(recPayload, rRoot);
+        Require(BinaryPrimitives.ReadInt32LittleEndian(recPayload.AsSpan(rRoot + rFields[0])) == SocialCustomDataArchive.UserCacheMsgRecommendList,
+            "UserCache recommend response encodes msg_type 2");
+        var delivery = new GameSdkMapDelivery();
+        using var sub = delivery.Bind("u1", IPAddress.Loopback);
+        Require(delivery.PublishCustomData("u1", IPAddress.Loopback, new((int)CustomDataType.FriendList, friendPayload))
+            && sub.CustomDataReader.TryRead(out var delivered)
+            && delivered.DataType == (int)CustomDataType.FriendList
+            && delivered.Payload.SequenceEqual(friendPayload),
+            "GameSdkMapDelivery transports custom data frames without blocking map channel");
+    }
+
     private static void VerifyChatSdkServer(string rootDir)
     {
         var user = new PwimUser("10001", "tok", 100, 0, 3, "pc-1", 1, "req-1", "1.5.14", "sub", 2);
@@ -207,6 +345,7 @@ internal static class SocialTests
         }
         static (PwimCmd Cmd, byte[] Payload) ReadFrame(NetworkStream stream)
         {
+            stream.ReadTimeout = 5000;
             var lenBuf = new byte[4];
             stream.ReadExactly(lenBuf);
             var len = BinaryPrimitives.ReadInt32BigEndian(lenBuf);
@@ -220,6 +359,8 @@ internal static class SocialTests
         var dbPath = Path.Combine(rootDir, "chatsdk.sqlite3");
         using var db = new MintServerDatabase(dbPath);
         var aliceId = db.CreatePasswordAccount("ChatAlice", "chat-pass", 10001);
+        var bobId = db.CreatePasswordAccount("ChatBob", "bob-pass", 10002);
+        var gmWireUid = SocialDefaults.GmWireUid.ToString();
         var config = new MintServerConfiguration
         {
             ChatSdkEnabled = true,
@@ -250,24 +391,109 @@ internal static class SocialTests
             && !string.IsNullOrEmpty(loginAck.UserAck?.SessionKey), "ChatSDK TCP Login returns LoginAck with sessionKey");
 
         stream.Write(PwimProto.EncodeFrame(PwimCmd.Msg, PwimProto.EncodeImMessage(
-            new PwimImMessage(1, aliceId.ToString(), "0", "dev-1", PwimMessageType.Chat, PwimSubType.Text, Content: "/help", RequestId: "r1"))));
+            new PwimImMessage(1, aliceId.ToString(), gmWireUid, "dev-1", PwimMessageType.Chat, PwimSubType.Text, Content: "/help", RequestId: "r1"))));
         var (ackCmd, ackPayload) = ReadFrame(stream);
         var msgAck = PwimProto.DecodeAck(ackPayload);
-        Require(ackCmd == PwimCmd.Ack && msgAck.Type == PwimAckType.SendMsgAck && msgAck.MessageAck?.Count == 1,
-            "ChatSDK TCP Msg returns SendMsgAck");
+        Require(ackCmd == PwimCmd.Ack && msgAck.Type == PwimAckType.SendMsgAck && msgAck.MessageAck?.Count == 1
+            && msgAck.MessageAck[0].Code == 0,
+            $"ChatSDK accepts the friend-list GM UID (ACK: {msgAck.MessageAck?[0].CodeMessage})");
 
         var (pushCmd, pushPayload) = ReadFrame(stream);
         var pushList = PwimProto.DecodeMessageList(pushPayload);
-        Require(pushCmd == PwimCmd.Msg && pushList.Messages?.Count == 1 && pushList.Messages[0].From == "0"
-            && pushList.Messages[0].Content.Contains("MintServer GM", StringComparison.Ordinal),
-            "ChatSDK pushes real-time GM auto-reply over TCP");
+        Require(pushCmd == PwimCmd.Msg && pushList.Messages?.Count == 1 && pushList.Messages[0].From == gmWireUid
+            && pushList.Messages[0].Content.Contains("MintServer-GMBot", StringComparison.Ordinal),
+            "ChatSDK uses the friend-list UID for the real-time MintServer-GMBot reply");
 
-        var histJson = http.GetStringAsync($"http://127.0.0.1:{httpPort}/msg/rest/historymsgs?uid={aliceId}&targetId=0&limit=10").GetAwaiter().GetResult();
+        var gmInfoJson = http.GetStringAsync($"http://127.0.0.1:{httpPort}/user/rest/userinfo?uid={gmWireUid}").GetAwaiter().GetResult();
+        using (var doc = JsonDocument.Parse(gmInfoJson))
+        {
+            var data = doc.RootElement.GetProperty("data");
+            Require(data.GetProperty("uid").GetString() == gmWireUid
+                && data.GetProperty("nickname").GetString() == "MintServer-GMBot"
+                && data.GetProperty("avatar").GetString() == "1019",
+                "ChatSDK resolves the friend-list UID to MintServer-GMBot in user info");
+        }
+
+        var gmOnlineJson = http.GetStringAsync($"http://127.0.0.1:{httpPort}/user/rest/isonline?uid={gmWireUid}").GetAwaiter().GetResult();
+        using (var doc = JsonDocument.Parse(gmOnlineJson))
+            Require(doc.RootElement.GetProperty("data").GetProperty("online").GetBoolean(),
+                "ChatSDK resolves the friend-list UID to the online GM account");
+
+        var sessionsJson = http.GetStringAsync($"http://127.0.0.1:{httpPort}/session/rest/getsessionsV2?uid={aliceId}").GetAwaiter().GetResult();
+        using (var doc = JsonDocument.Parse(sessionsJson))
+        {
+            var first = doc.RootElement.GetProperty("data")[0];
+            Require(first.GetProperty("targetId").GetString() == gmWireUid
+                && first.GetProperty("name").GetString() == "MintServer-GMBot"
+                && first.GetProperty("avatar").GetString() == "1019",
+                "ChatSDK sessions use the same GM UID as the friend list");
+        }
+
+        // Non-friend DM returns a rejection SendMsgAck instead of dropping the TCP socket.
+        stream.Write(PwimProto.EncodeFrame(PwimCmd.Msg, PwimProto.EncodeImMessage(
+            new PwimImMessage(1, aliceId.ToString(), bobId.ToString(), "dev-1", PwimMessageType.Chat, PwimSubType.Text, Content: "hello stranger", RequestId: "r2"))));
+        var (rejCmd, rejPayload) = ReadFrame(stream);
+        var rejAck = PwimProto.DecodeAck(rejPayload);
+        Require(rejCmd == PwimCmd.Ack && rejAck.Type == PwimAckType.SendMsgAck && rejAck.MessageAck?[0].Code != 0,
+            "ChatSDK rejects non-friend private text with error ACK");
+
+        var histJson = http.GetStringAsync($"http://127.0.0.1:{httpPort}/msg/rest/historymsgs?uid={aliceId}&targetId={gmWireUid}&limit=10").GetAwaiter().GetResult();
         using (var doc = JsonDocument.Parse(histJson))
         {
-            Require(doc.RootElement.GetProperty("data").GetArrayLength() == 2,
-                "ChatSDK /msg/rest/historymsgs returns persisted GM conversation");
+            var messages = doc.RootElement.GetProperty("data");
+            Require(messages.GetArrayLength() == 2
+                && messages[0].GetProperty("from").GetString() == gmWireUid
+                && messages[0].GetProperty("to").GetString() == aliceId.ToString(),
+                "ChatSDK history resolves the friend-list UID and returns wire-visible GM IDs");
         }
+
+        // Friend peer-to-peer ChatSDK text push after accepting friendship.
+        db.Social.ChangeRelationship(aliceId, bobId, "request");
+        db.Social.ChangeRelationship(bobId, aliceId, "accept");
+        using (var bobTcp = new TcpClient())
+        {
+            bobTcp.Connect(IPAddress.Loopback, tcpPort);
+            using var bobStream = bobTcp.GetStream();
+            bobStream.Write(PwimProto.EncodeFrame(PwimCmd.Login, PwimProto.EncodeUser(new PwimUser(bobId.ToString(), "", 1, 0, 3, "dev-2"))));
+            var (bLoginCmd, bLoginPayload) = ReadFrame(bobStream);
+            Require(bLoginCmd == PwimCmd.Ack && PwimProto.DecodeAck(bLoginPayload).StateCode == PwimAckCode.Success,
+                "ChatSDK TCP Login succeeds for Bob");
+
+            stream.Write(PwimProto.EncodeFrame(PwimCmd.Msg, PwimProto.EncodeImMessage(
+                new PwimImMessage(1, aliceId.ToString(), bobId.ToString(), "dev-1", PwimMessageType.Chat, PwimSubType.Text, Content: "你好 Bob", RequestId: "r3"))));
+            var (aAckCmd, aAckPayload) = ReadFrame(stream);
+            Require(aAckCmd == PwimCmd.Ack && PwimProto.DecodeAck(aAckPayload).MessageAck?[0].Code == 0,
+                "ChatSDK accepts friend private text");
+            var (bPushCmd, bPushPayload) = ReadFrame(bobStream);
+            var bPush = PwimProto.DecodeMessageList(bPushPayload);
+            Require(bPushCmd == PwimCmd.Msg && bPush.Messages?[0].From == aliceId.ToString()
+                && bPush.Messages[0].Content == "你好 Bob",
+                "ChatSDK delivers friend private text to online recipient in real time");
+        }
+
+        // Strict native auth must reject empty tokens when AcceptAnyPassword is false.
+        var authPort = FreePort();
+        var authHttpPort = FreePort();
+        using var strictAuth = new NativeAuthentication(Path.Combine(rootDir, "absent-strict.json"), 0, database: db);
+        var strictConfig = new MintServerConfiguration
+        {
+            ChatSdkEnabled = true,
+            ChatSdkAddress = $"127.0.0.1:{authPort}",
+            ChatSdkHttpAddress = $"127.0.0.1:{authHttpPort}",
+            NativeLoginEnabled = true,
+            NativeAccountAcceptAnyPassword = false,
+            DatabaseEnabled = true,
+            DatabasePath = dbPath
+        };
+        using var strictChat = new ChatSdkServer(strictConfig, strictAuth, db);
+        strictChat.Start();
+        using var strictTcp = new TcpClient();
+        strictTcp.Connect(IPAddress.Loopback, authPort);
+        using var strictStream = strictTcp.GetStream();
+        strictStream.Write(PwimProto.EncodeFrame(PwimCmd.Login, PwimProto.EncodeUser(new PwimUser(aliceId.ToString(), "", 1, 0, 3, "dev-s"))));
+        var (failCmd, failPayload) = ReadFrame(strictStream);
+        Require(failCmd == PwimCmd.Ack && PwimProto.DecodeAck(failPayload).StateCode == PwimAckCode.TokenExpire,
+            "ChatSDK rejects empty token when native authentication requires credentials");
     }
 
     private static SqliteConnection Open(string path)

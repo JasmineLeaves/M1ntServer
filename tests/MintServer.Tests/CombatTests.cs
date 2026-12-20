@@ -65,6 +65,24 @@ internal static class CombatTests
             clock.Seconds = 8; service.Tick();
             Require(service.Attribute(new(102), "Attack") == 10 && service.Effects(new(102)).Count == 0);
         });
+        Check("new native attribute leaves start at zero and publish active GameplayEffect modifiers", () =>
+        {
+            NetworkGuid actor = new(100);
+            var attributeSet = MintServerLayouts.Create("HTAttributeSet", MintServerProtocolProfiles.Client165);
+            var effect = Effect("super-crit", EffectDuration.Infinite, 0,
+                modifiers: [new("SuperCritBase", EffectModifierOperation.AddBase, 0.25)]);
+            var service = new CombatService(new CombatCatalog(new Dictionary<string, EffectDefinition> { [effect.Id] = effect },
+                new Dictionary<string, AbilityCombatDefinition>(), []));
+            service.Register(actor, new Dictionary<string, double> { ["Health"] = 100, ["HealthMax"] = 100 },
+                attributeSet: attributeSet);
+            Require(attributeSet.Get<float>("SuperCritBase.BaseValue") == 0
+                && attributeSet.Get<float>("SuperCritBase.CurrentValue") == 0);
+            Require(service.TryApplyEffect(actor, actor, effect.Id, out var instance));
+            Require(attributeSet.Get<float>("SuperCritBase.BaseValue") == 0
+                && Math.Abs(attributeSet.Get<float>("SuperCritBase.CurrentValue") - 0.25F) < 1e-6);
+            Require(service.RemoveEffect(actor, instance)
+                && attributeSet.Get<float>("SuperCritBase.CurrentValue") == 0);
+        });
         Check("periodic effects tick at due times and stop after expiry", () =>
         {
             var clock = new Clock();
@@ -77,6 +95,33 @@ internal static class CombatTests
             Require(service.Attribute(new(102), "Health") == 70);
             clock.Seconds = 4; service.Tick();
             Require(service.Attribute(new(102), "Health") == 60 && service.Effects(new(102)).Count == 0);
+        });
+        Check("infinite stamina periodically republishes unchanged strength to correct client prediction", () =>
+        {
+            var clock = new Clock();
+            var playerState = new ReplicatedLayout("PlayerState", 108,
+                [new ReplicatedField("strength_current", "PropertyF32", 65, 0)]);
+            playerState.Initialize("strength_current", 100F);
+            var service = new CombatService(new CombatCatalog(new Dictionary<string, EffectDefinition>(),
+                new Dictionary<string, AbilityCombatDefinition>(), []), clock, infiniteStamina: true);
+            service.Register(new(100), new Dictionary<string, double> { ["Health"] = 100, ["Strength"] = 100 },
+                playerState: playerState);
+
+            playerState.Acknowledge();
+            clock.Seconds = 0.249;
+            service.Tick();
+            Require(!playerState.PropertiesChanged && playerState.Get<float>("strength_current") == 100F);
+            clock.Seconds = 0.25;
+            service.Tick();
+            Require(playerState.PropertiesChanged && playerState.Get<float>("strength_current") == 100F);
+
+            playerState.Acknowledge();
+            clock.Seconds = 0.499;
+            service.Tick();
+            Require(!playerState.PropertiesChanged);
+            clock.Seconds = 0.5;
+            service.Tick();
+            Require(playerState.PropertiesChanged);
         });
         Check("immunity tags block damage and removing a buff restores damage", () =>
         {
@@ -537,6 +582,256 @@ internal static class CombatTests
             Require(world.Actions.Owns(controller, pawn, ability, ability: true));
             Require(world.Actions.Activate(10000, true, new(2, false)));
         });
+        Check("native formula aligns Psychically vs True, level-scaled defense, piecewise resist and level suppress", () =>
+        {
+            // Level-scaled defense: (6 * lvl + 600) / (max(0, (1 - ignore) * targetDef) + 6 * lvl + 600)
+            // lvl 10 -> 660; targetDef 660 -> 0.5; ignore 0.5 -> 660 / 990 = 2/3.
+            Require(Math.Abs(CombatRules.CalculateDefenseMultiplier(0, 660, 0, 10) - 0.5) < 1e-9);
+            Require(Math.Abs(CombatRules.CalculateDefenseMultiplier(0, 660, 0.5, 10) - (2.0 / 3.0)) < 1e-9);
+            // DAMAGE_TYPE_PSYCHICALLY (7) bypasses defense only; still takes element dmg-up and resistance.
+            Require(CombatRules.CalculateDefenseMultiplier(7, 9999, 0, 10) == 1.0);
+            var psych = CombatRules.CalculateNativeDamage(
+                atk: 1000, atkRate: 1, def: 0, defRate: 0, maxHp: 0, hpRate: 0,
+                elemDmgUp: 0.5, element: 7, targetResist: 0.2, targetDef: 9999, attackerLevel: 10);
+            Require(psych == 1200);
+            // DAMAGE_TYPE_TRUE (8) skips elemDmgUp switch and resistance table in 1.5.x control flow, while still applying defense.
+            var trueDmg = CombatRules.CalculateNativeDamage(
+                atk: 1000, atkRate: 1, def: 0, defRate: 0, maxHp: 0, hpRate: 0,
+                genericDmgUp: 0.2, elemDmgUp: 0.9, element: 8, targetResist: 0.5, targetDef: 660, attackerLevel: 10);
+            Require(trueDmg == 600);
+            // Piecewise resistance: negative, mid [0, 0.6], high > 0.6, immune == 1.0, mid-branch targetResist guard.
+            Require(Math.Abs(CombatRules.CalculateResistanceMultiplier(1, -1.0, 0) - 1.5) < 1e-6);
+            Require(Math.Abs(CombatRules.CalculateResistanceMultiplier(1, 0.2, 0.1) - 0.9) < 1e-6);
+            Require(Math.Abs(CombatRules.CalculateResistanceMultiplier(1, 0.6, 0) - 0.4) < 1e-6);
+            Require(Math.Abs(CombatRules.CalculateResistanceMultiplier(1, 1.0, 0) - 0.2) < 1e-6);
+            Require(CombatRules.CalculateResistanceMultiplier(1, 0.2, 0, targetImmu: 1.0) == 0.0);
+            Require(CombatRules.CalculateResistanceMultiplier(1, 0.8, 0.5) == 1.0); // matches sub_1477E4B20 asm guard
+            // LevelSuppressData: diff 0..15 -> 1.0, 16..20 -> 1.1 / 0.9, >45 -> 100 / 0.01.
+            Require(LevelSuppressConfig.Default.Evaluate(0) == 1.0);
+            Require(LevelSuppressConfig.Default.Evaluate(15) == 1.0);
+            Require(Math.Abs(LevelSuppressConfig.Default.Evaluate(16) - 1.10000002) < 1e-8);
+            Require(Math.Abs(LevelSuppressConfig.Default.Evaluate(-20) - 0.899999976) < 1e-8);
+            Require(LevelSuppressConfig.Default.Evaluate(60) == 100.0);
+            Require(Math.Abs(LevelSuppressConfig.Default.Evaluate(-60) - 0.00999999978) < 1e-10);
+            // sub_149ACE410: values in (1e-8, 1) clamp up to 1.0; >= 1 floor to integer; <= 1e-8 become 0.
+            Require(CombatRules.ClampNativeDamage(0.25) == 1.0);
+            Require(CombatRules.ClampNativeDamage(199.9) == 199.0);
+            Require(CombatRules.ClampNativeDamage(1e-10) == 0.0);
+            // Unbalance break member contribution (sub_1477E6EF0).
+            var breakDmg = CombatRules.CalculateUnbalanceBreakMemberDamage(
+                unbalLevelCurveValue: 300, targetUnbalMax: 600, unbalIntensity: 0.5, unbalDamageUp: 0.5,
+                memberElement: 0, memberLevel: 10, targetDef: 660, defIgnore: 0, targetResist: 0, attackerPen: 0);
+            Require(breakDmg == 600);
+        });
+        Check("native GE attribute names, FixedCritRate override and Reaction/Break executions drive CombatService damage", () =>
+        {
+            var atkBuff = Effect("atkBuff", EffectDuration.Infinite, 0, modifiers:
+            [
+                new("AtkUp", EffectModifierOperation.AddBase, 0.5),
+                new("DamageUpGeneralBase", EffectModifierOperation.AddBase, 0.2),
+                new("DamageUpNatureBase", EffectModifierOperation.AddBase, 0.3),
+                new("DefIgnore", EffectModifierOperation.AddBase, 0.5),
+                new("DamagePenetrateNature", EffectModifierOperation.AddBase, 0.1),
+                new("CritDamageBase", EffectModifierOperation.AddBase, 1.0),
+                new("CoefModify", EffectModifierOperation.AddBase, 0.25),
+                new("FinalDamageUp", EffectModifierOperation.AddBase, 0.1),
+            ]);
+            var fixedCritHit = Effect("fixedCritHit", EffectDuration.Instant, 0) with
+            {
+                Executions = [new("/Script/HTGame.DamageExecutionCalculation", [])
+                {
+                    AtkRate = 1.0, ElementType = 2, FixedCritRate = 1.0
+                }]
+            };
+            var reactionHit = Effect("reactionHit", EffectDuration.Instant, 0) with
+            {
+                Executions = [new("/Script/HTGame.DamageExecutionCalculation", [])
+                {
+                    AtkRate = 1.0, ElementType = 0, DamageSourceCategory = 7,
+                    ProduceReactionType = 1, ReactionDamageByLevel = [80, 120, 200]
+                }]
+            };
+            var catalog = new CombatCatalog(
+                new Dictionary<string, EffectDefinition>
+                {
+                    [atkBuff.Id] = atkBuff, [fixedCritHit.Id] = fixedCritHit, [reactionHit.Id] = reactionHit
+                },
+                new Dictionary<string, AbilityCombatDefinition>(), []);
+            var service = new CombatService(catalog);
+            NetworkGuid attacker = new(100), target = new(102);
+            service.Register(attacker, new Dictionary<string, double>
+            {
+                ["Health"] = 1000, ["HPMaxBase"] = 1000, ["AtkBase"] = 100, ["DefBase"] = 0,
+                ["CritBase"] = 0, ["CritDamageBase"] = 0, ["CharacterLevel"] = 10
+            });
+            service.Register(target, new Dictionary<string, double>
+            {
+                ["Health"] = 5000, ["HPMaxBase"] = 5000, ["DefBase"] = 660,
+                ["DamageResistNatureBase"] = 0.2, ["CharacterLevel"] = 10
+            });
+            Require(service.TryApplyEffect(attacker, attacker, atkBuff.Id, out _));
+            Require(Math.Abs(service.Attribute(attacker, "Attack") - 150) < 1e-9);
+            Require(Math.Abs(service.Attribute(attacker, "DamageUpGeneral") - 0.2) < 1e-9);
+            // FixedCritRate=1.0 overrides CritBase=0 -> guaranteed crit (1 + 1.0 = 2.0).
+            // atk=150 * (1 * 1.25) = 187.5; dmgUp=1.5; defMult=660/(330+660)=2/3; resist=1-(0.2-0.1)=0.9; crit=2.0; final=1.1.
+            // total = 187.5 * 2 * 1.5 * (2/3) * 0.9 * 1.1 = 371.25 -> floor = 371.
+            Require(service.TryApplyEffect(attacker, target, fixedCritHit.Id, out _));
+            Require(service.Attribute(target, "Health") == 5000 - 371);
+            // Reaction type 1 (cat=7): lvl 10 -> idx 1 -> 120; skips dmgUp and non-fixed crit; applies defMult (2/3) and final (1.1).
+            // total = 120 * 1.1 * 1.0 * (2/3) = 88.
+            Require(service.TryApplyEffect(attacker, target, reactionHit.Id, out _));
+            Require(service.Attribute(target, "Health") == 5000 - 371 - 88);
+        });
+        Check("actual Resources load BP_HTAbilityDataAssetSet, monster damage, prop limits, FT modifiers and reaction tables", () =>
+        {
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl"))) root = root.Parent;
+            var assets = GameAssets.Load(Path.Combine(root!.FullName, "Resources"));
+            var calc = assets.Combat.Calculation;
+            Require(calc.Source.Contains("BP_HTAbilityDataAssetSet", StringComparison.Ordinal));
+            Require(calc.DefCoeff1 == 6.0 && calc.DefCoeff2 == 600.0);
+            Require(calc.PropLimits.ContainsKey("AtkRateBase") && calc.PropLimits["AtkRateBase"].Max == 999999);
+            Require(calc.UnbalLevelCurve?.Invoke(1) is > 90 and < 92);
+            Require(assets.Combat.ReactionDamages.Count >= 5);
+            // Oneiroi FTAtkRateBaseCoefficient loaded from DT_SkillDamageGameplayModifyData.
+            var oneiroiMelee = assets.Combat.Effects.Values
+                .SelectMany(e => e.Executions)
+                .FirstOrDefault(ex => ex.FtAtkRateBaseCoefficient is > 0 and < 1);
+            Require(oneiroiMelee != null);
+            // Monster execution rows loaded from DT_MonsterSkillDamageData.
+            Require(assets.Combat.Effects.Values.SelectMany(e => e.Executions).Any(ex => ex.FromMonsterTable));
+            // Mint full native pack attributes propagate into CharacterAttributes.Values.
+            var mintAttrs = assets.CharacterAttributes.Calculate(assets.Characters["Player_019_Mint"], 1, 0);
+            Require(mintAttrs.Values.Count > 50 && mintAttrs.Values["StrengthUseEfficiency"] == 1F);
+        });
+        Check("default config enables zero cooldowns, full charge and infinite stamina across all characters and sends ClientIgnoreCooldownsAndCosts", () =>
+        {
+            var legacy = System.Text.Json.JsonSerializer.Deserialize<MintServerConfiguration>("{}", MintServerConfiguration.JsonOptions)!;
+            Require(legacy.ZeroSkillCooldowns && legacy.InfiniteUltimateCharge && legacy.InfiniteStamina);
+
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "Resources/resource_manifest.jsonl"))) root = root.Parent;
+            var assets = GameAssets.Load(Path.Combine(root!.FullName, "Resources"));
+            var clock = new Clock();
+            var directory = Directory.CreateTempSubdirectory("mintserver-zero-cd-full-charge-");
+            try
+            {
+                using var database = new MintServerDatabase(Path.Combine(directory.FullName, "test.sqlite3"));
+                var id = database.CreatePasswordAccount("zero-cd-full-charge", "test-password", 19003);
+                var persistence = new PlayerPersistence(database, assets, id, "Player_019_Mint");
+                persistence.AddCharacter("player_033_adler");
+                persistence.Update(data => data.Formations[0].CharacterKeys[1] = "player_033_adler");
+                var defaultConfig = new MintServerConfiguration { CombatPracticeEnabled = true };
+                using var session = Join(new MintServerWorld(assets, defaultConfig,
+                    MintServerProtocolProfiles.Select(defaultConfig.ProtocolProfile, false),
+                    database, combatClock: clock,
+                    packetProjection: new MintServer.GameServer.Server.Packet.Send.Player.PlayerPacketProjection()), database, id);
+                var world = session.World;
+                Require(world.Profile.TryFieldNetIndex("/Script/HTGame.HTAbilitySystemComponent", "ClientIgnoreCooldownsAndCosts", out var ignoreBinding));
+
+                void RequireIgnoreRpc(NetworkGuid abilitySystem)
+                {
+                    var rpc = world.Objects[abilitySystem].Rpcs.Single(item => item.Index == ignoreBinding.FieldNetIndex);
+                    var reader = rpc.Data.Reader();
+                    Require(reader.Bit() && reader.Bit() && reader.Remaining == 0);
+                }
+
+                // Every spawned character's ASC queues ClientIgnoreCooldownsAndCosts(true, true).
+                foreach (var actor in world.Player.SpawnedCharacters.Values)
+                    RequireIgnoreRpc(actor.AbilitySystem);
+
+                // Mint: zero cooldown on skill/attack/ult, Charge stays at ChargeMax (100), and Strength stays full (100).
+                var stateLayout = world.ActorObject(world.Player.StateGuid).Layout;
+                Require(stateLayout.Get<float>("strength_max") == 100F
+                    && stateLayout.Get<float>("strength_current") == 100F
+                    && Math.Abs(stateLayout.Get<float>("dodge_consume_coe") - (-0.9F)) < 1e-6F
+                    && Math.Abs(stateLayout.Get<float>("glide_consume_coe") - (-0.9F)) < 1e-6F
+                    && Math.Abs(stateLayout.Get<float>("swiming_consume_coe") - (-0.9F)) < 1e-6F
+                    && Math.Abs(stateLayout.Get<float>("vines_consume_coe") - (-0.9F)) < 1e-6F
+                    && stateLayout.Get<uint>("gait") == 2U
+                    && stateLayout.Get<uint>("desired_gait") == 2U);
+                var mintPawn = world.Player.PawnGuid;
+                var mintMax = world.Combat.Attribute(mintPawn, "ChargeMax");
+                Require(mintMax > 0 && world.Combat.Attribute(mintPawn, "Charge") == mintMax);
+                var skillHandle = ActionHandle(world, AbilityActionKind.Skill);
+                var ultHandle = ActionHandle(world, AbilityActionKind.Ultimate);
+                var evadeHandle = ActionHandle(world, AbilityActionKind.Evade);
+                short key = 1;
+                foreach (var handle in new[] { skillHandle, skillHandle, ultHandle, ultHandle })
+                {
+                    var currentKey = new CurrentPredictionKey(key++, false);
+                    Require(world.Actions.Activate(handle, true, currentKey));
+                    Require(world.Actions.End(handle, currentKey));
+                }
+                Require(world.Combat.Attribute(mintPawn, "Charge") == mintMax
+                    && world.Objects[world.Actions.AbilitySystemGuid].Layout.Get<float>("charge_current") == (float)mintMax);
+                world.Combat.SetBase(mintPawn, "Charge", 17);
+                Require(world.Combat.Attribute(mintPawn, "Charge") == mintMax
+                    && world.Player.GetActorItemsSnapshot().Details.Single(item => item.ItemId == "1019").Vitals!.Charge == (float)mintMax);
+                Require(world.Actions.Activate(evadeHandle, true, new(key, false)));
+                Require(world.Combat.Attribute(mintPawn, "Strength") == 100
+                    && stateLayout.Get<float>("strength_current") == 100F);
+                Require(world.Actions.End(evadeHandle, new(key++, false)));
+                world.Combat.SetBase(mintPawn, "Strength", 10);
+                Require(world.Combat.Attribute(mintPawn, "Strength") == 100
+                    && stateLayout.Get<float>("strength_current") == 100F);
+
+                // Practice mode player strikes also have zero cooldown.
+                world.Practice.Start();
+                var meleeHandle = ActionHandle(world, AbilityActionKind.BasicAttack);
+                Require(world.Actions.Activate(meleeHandle, true, new(key, false)));
+                Require(world.Actions.End(meleeHandle, new(key++, false)));
+                Require(world.Actions.Activate(meleeHandle, true, new(key, false)));
+                Require(world.Actions.End(meleeHandle, new(key++, false)));
+                world.Practice.Stop();
+
+                // Switch to Adler: Charge stays at 120 across repeated ultimates and skills with zero wait.
+                var adler = world.Player.GetActorItemsSnapshot().Items.Single(item => item.CharacterId == "1033");
+                Require(world.Player.ChangeCharacter(session.Connection, adler.Slot, adler.Serial, "1033", out _));
+                world.Player.AcknowledgePossession(session.Connection.Controller, world.Player.PawnGuid);
+                var adlerPawn = world.Player.PawnGuid;
+                var adlerMax = world.Combat.Attribute(adlerPawn, "ChargeMax");
+                Require(adlerMax == 120 && world.Combat.Attribute(adlerPawn, "Charge") == 120);
+                var adlerSkill = ActionHandle(world, AbilityActionKind.Skill);
+                var adlerUlt = ActionHandle(world, AbilityActionKind.Ultimate);
+                foreach (var handle in new[] { adlerSkill, adlerSkill, adlerUlt, adlerUlt })
+                {
+                    var currentKey = new CurrentPredictionKey(key++, false);
+                    Require(world.Actions.Activate(handle, true, currentKey));
+                    Require(world.Actions.End(handle, currentKey));
+                }
+                Require(world.Combat.Attribute(adlerPawn, "Charge") == 120);
+
+                // Verify direct CombatService options also ignore missing cooldown curves and negative Charge/Strength effects.
+                var drain = Effect("drainChargeAndStrength", EffectDuration.Instant, 0,
+                    modifiers: [new("Charge", EffectModifierOperation.AddBase, -999), new("Strength", EffectModifierOperation.AddBase, -999)]);
+                var uncapturedAbility = new AbilityDefinition("/Game/MissingCd", "Default__MissingCd_C", 2);
+                var uncapturedCombat = new AbilityCombatDefinition(uncapturedAbility.ReflectedClass, null,
+                    new HashSet<string> { "CoolDown.Missing" },
+                    [new("Charge", EffectModifierOperation.AddBase, -999), new("Strength", EffectModifierOperation.AddBase, -999)], [], [],
+                    new Dictionary<string, IReadOnlyList<string>>());
+                var service = new CombatService(new CombatCatalog(
+                    new Dictionary<string, EffectDefinition> { [drain.Id] = drain },
+                    new Dictionary<string, AbilityCombatDefinition> { [uncapturedCombat.Id] = uncapturedCombat }, []),
+                    clock, zeroSkillCooldowns: true, infiniteUltimateCharge: true, infiniteStamina: true);
+                NetworkGuid actorId = new(500);
+                service.Register(actorId, new Dictionary<string, double> { ["Health"] = 100, ["Charge"] = 0, ["ChargeMax"] = 100, ["Strength"] = 10 });
+                Require(service.Attribute(actorId, "Charge") == 100 && service.Attribute(actorId, "Strength") == 100
+                    && service.CanActivate(actorId, uncapturedAbility));
+                service.CommitKnownAbilityValues(actorId, uncapturedAbility);
+                Require(service.CooldownRemaining(actorId, "CoolDown.Missing") == 0
+                    && service.Attribute(actorId, "Charge") == 100
+                    && service.Attribute(actorId, "Strength") == 100);
+                Require(service.TryApplyEffect(actorId, actorId, drain.Id, out _)
+                    && service.Attribute(actorId, "Charge") == 100
+                    && service.Attribute(actorId, "Strength") == 100);
+
+                // Reference 1.3.10 profile never emits the 1.6.5 ClientIgnoreCooldownsAndCosts RPC.
+                Require(MintServer.GameServer.Server.Packet.Send.Player.CharacterActionPackets
+                    .IgnoreCooldownsAndCosts(ReferenceProtocol.Profile, true, true) == null);
+            }
+            finally { directory.Delete(true); }
+        });
         Console.WriteLine($"[RESULT] Combat {count} passed; server and synthetic packets only.");
     }
 
@@ -547,7 +842,12 @@ internal static class CombatTests
 
     private static MintServerSession Session(GameAssets assets, MintServerDatabase? database = null, long? id = null)
     {
-        var world = new MintServerWorld(assets, new MintServerConfiguration(), database,
+        var world = new MintServerWorld(assets, new MintServerConfiguration
+        {
+            ZeroSkillCooldowns = false,
+            InfiniteUltimateCharge = false,
+            InfiniteStamina = false
+        }, database,
             packetProjection: new MintServer.GameServer.Server.Packet.Send.Player.PlayerPacketProjection());
         return Join(world, database, id);
     }
@@ -563,7 +863,15 @@ internal static class CombatTests
         var profileName = string.Equals(invSha, MintServerProtocolProfiles.Client165.ClientSha256, StringComparison.OrdinalIgnoreCase)
             ? MintServerProtocolProfiles.Client165.ClientVersion
             : MintServerConfiguration.DefaultProtocolProfile;
-        var config = new MintServerConfiguration { CombatPracticeEnabled = true, PlayerCharacter = character, ProtocolProfile = profileName };
+        var config = new MintServerConfiguration
+        {
+            CombatPracticeEnabled = true,
+            PlayerCharacter = character,
+            ProtocolProfile = profileName,
+            ZeroSkillCooldowns = false,
+            InfiniteUltimateCharge = false,
+            InfiniteStamina = false
+        };
         return Join(new MintServerWorld(assets, config, MintServerProtocolProfiles.Select(config.ProtocolProfile, false),
             combatClock: clock, packetProjection: new MintServer.GameServer.Server.Packet.Send.Player.PlayerPacketProjection()));
     }

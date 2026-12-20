@@ -97,9 +97,10 @@ public sealed partial class GameAssets
                         var id = CharacterAttributeCatalog.Text(effect, "EffectID", row.Key);
                         var bonuses = new Dictionary<string, uint>(StringComparer.Ordinal);
                         var modifiers = new List<EffectModifier>();
+                        var buffEffects = new List<string>();
                         var gaps = new List<string>();
-                        if (effect?["AwakenUnlockQuest"]?.GetValue<string>() is { } quest && quest != "None") gaps.Add("native quest prerequisite " + quest);
-                        if (effect?["AwakenType"]?["value"]?.GetValue<int>() != 0) gaps.Add("resonance effect selection semantics");
+                        var quest = effect?["AwakenUnlockQuest"]?.GetValue<string>();
+                        var awakenType = effect?["AwakenType"]?["value"]?.GetValue<int>() ?? 0;
                         if ((effect?["GEIdArray"] as JsonArray)?.Count > 0) gaps.Add("GEIdArray mapping");
                         foreach (var modify in effect?["ModifyDataList"] as JsonArray ?? [])
                         {
@@ -115,16 +116,37 @@ public sealed partial class GameAssets
                             {
                                 var reference = Reference(data?["Buff"]);
                                 if (reference == null || !combat.Effects.TryGetValue(reference, out var buff)) gaps.Add("missing awaken buff " + reference);
-                                else if (buff.UnsupportedReason != null || buff.DurationType != EffectDuration.Infinite || buff.Period != 0
-                                    || buff.RequiredTags.Count > 0 || buff.IgnoredTags.Count > 0 || buff.Tags.Count > 0
-                                    || buff.BlockedAbilities.Count > 0 || buff.RemoveTags.Count > 0)
-                                    gaps.Add("conditional or scripted awaken buff " + reference);
-                                else modifiers.AddRange(buff.Modifiers);
+                                else if (buff.UnsupportedReason != null || buff.DurationType != EffectDuration.Infinite || buff.Period != 0)
+                                    gaps.Add("unsupported persistent awaken buff " + reference + (buff.UnsupportedReason is { } reason ? ": " + reason : ""));
+                                else
+                                {
+                                    // CombatService is the authoritative executor for tags, modifiers and
+                                    // executions. Keep the reference so a saved awakening is replayed on
+                                    // spawn, while direct static modifiers still participate in the
+                                    // persisted character attribute snapshot.
+                                    // Static attribute modifiers are already folded into the
+                                    // character snapshot. Replaying those same modifiers in
+                                    // GAS would double the value and alter the saved HP ratio.
+                                    // Keep runtime references for execution-only effects.
+                                    if (buff.Modifiers.Count == 0 && buff.Executions.Count > 0)
+                                        buffEffects.Add(reference);
+                                    modifiers.AddRange(buff.Modifiers);
+                                }
                             }
                             else gaps.Add("unknown awaken modifier " + type);
                         }
+                        var selectionStage = id.StartsWith("resonance_", StringComparison.OrdinalIgnoreCase)
+                            ? id["resonance_".Length..]
+                            : id.StartsWith("Effect", StringComparison.OrdinalIgnoreCase) ? id["Effect".Length..] : "0";
+                        if (!uint.TryParse(selectionStage, out var stage)) stage = 0;
                         awaken.Add(id, new(id, bonuses.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), modifiers.ToArray(),
-                            gaps.Count == 0 ? null : string.Join(", ", gaps)));
+                            gaps.Count == 0 ? null : string.Join(", ", gaps))
+                        {
+                            BuffEffects = buffEffects.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                            SelectionStage = stage,
+                            IsResonance = awakenType != 0,
+                            RequiredQuest = quest is null or "None" ? null : quest
+                        });
                     }
             }
             var maximumAwaken = values["MaxAwakenLevel"] is JsonValue ? Nonnegative(values, "MaxAwakenLevel") : 0;
@@ -132,17 +154,32 @@ public sealed partial class GameAssets
                 ? ParseCosts(costText) : [];
             var awardStages = new HashSet<uint>();
             var unknownAwards = values?["AwakenAwards"] is JsonObject;
+            var awakenRewards = new Dictionary<uint, IReadOnlyList<CultivationCost>>();
             foreach (var award in values?["AwakenAwards"] as JsonArray ?? [])
             {
                 if (award?["value"]?.GetValue<string>() is { } rewardDrop && rewardDrop != "None")
-                    awardStages.Add(Nonnegative(award, "key"));
+                {
+                    var stage = Nonnegative(award, "key");
+                    awardStages.Add(stage);
+                    if (AwakenDropItem(rewardDrop) is not { } item)
+                        unknownAwards = true;
+                    else awakenRewards[stage] = [new(item, 1)];
+                }
             }
-            if (values?["MaxAwakenAwardDropId"]?.GetValue<string>() is { } drop && drop != "None") awardStages.Add(maximumAwaken);
-            var awardGap = unknownAwards || awardStages.Count > 0 ? "native awaken award drop rules are not captured" : null;
+            if (values?["MaxAwakenAwardDropId"]?.GetValue<string>() is { } drop && drop != "None")
+            {
+                awardStages.Add(maximumAwaken);
+                if (AwakenDropItem(drop) is not { } item) unknownAwards = true;
+                else awakenRewards[maximumAwaken] = [new(item, 1)];
+            }
+            var awardGap = unknownAwards ? "native awaken award drop rules are not captured" : null;
             definitions.Add(row.Key, new(CharacterAttributeCatalog.Text(values, "UpgradePackId", row.Key), stages.ToFrozenDictionary(),
                 maximumAwaken, awakenCost,
                 awaken.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), skillDefs, awardGap)
-                { AwakenAwardStages = awardStages.ToFrozenSet(), UnknownAwakenAwardSchedule = unknownAwards });
+                {
+                    AwakenAwardStages = awardStages.ToFrozenSet(), UnknownAwakenAwardSchedule = unknownAwards,
+                    AwakenRewards = awakenRewards.ToFrozenDictionary()
+                });
         }
         CharacterExperienceRules? rules = null;
         var path = Path.Combine(directory, "CharacterExperienceRules.json");
@@ -243,6 +280,16 @@ public sealed partial class GameAssets
                 || !long.TryParse(parts[1], out var number) || number <= 0) throw Error(text, "invalid cultivation cost");
             return new CultivationCost(parts[0], number);
         }).ToArray();
+    }
+
+    private static string? AwakenDropItem(string drop)
+    {
+        const string prefix = "drop_";
+        if (!drop.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || drop.Length <= prefix.Length)
+            return null;
+        var item = drop[prefix.Length..];
+        return item.StartsWith("BusinessCard_Characterawaken_", StringComparison.OrdinalIgnoreCase)
+            ? item : null;
     }
     private static long Positive(JsonNode? row, string field)
     {

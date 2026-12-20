@@ -4,6 +4,8 @@ namespace MintServer.NteProtocol;
 
 public enum MintServerRpc
 {
+    NetMulticast_NotifyOracleStoneOpen,
+    ServerExitGameplay,
     ServerMovePacked,
     ClientRestart,
     ClientRetryClientRestart,
@@ -70,6 +72,9 @@ public enum MintServerRpc
     ClientCharacterUpgrade,
     ClientCharacterBreakthrough,
     ClientCharacterAwaken,
+    ServerWorldLevelRPC,
+    ClientWorldLevelRPC,
+    ClientNotifyWorldLevelChange,
     ServerGashaponLotteryRpc,
     ClientGashaponLotteryRpc,
     ServerGashaponRPC,
@@ -80,6 +85,7 @@ public enum MintServerRpc
     ClientSyncMonopolyLotteryGiftDatas,
     Server_Friend_RPC,
     Client_Friend_RPC,
+    Server_UserCache_RPC,
     ServerSendChatEmojiMessage,
     ClientSendChatEmojiMessage,
     ServerReCreateChatChannel,
@@ -122,12 +128,92 @@ public enum MintServerRpc
     ServerCharacterForkChange,
     ServerCharacterForkUnequiped,
     ServerEquipmentItemLocked,
-    ServerForkItemLocked
+    ServerForkItemLocked,
+    ServerSetGaitRPC,
+    NetMulticastSetGaitRPC,
+Act08_Check,
+SwordChange,
+end_plus,
+tonghide,
+ClientTryOverLap,
+EventOn_LeaveBattleBox,
+EventOn_OverlapBox,
+Brocast_Complete,
+Brocast_LeaveRange,
+Brocast_OnStartOverLap,
+Brocast_OverLapLeaveRangeAgain,
+CloseGate,
+OpenGate,
+ClientNotifySpotlightImmuneDeath,
+TryGrantExecutionExtraDrop,
+MulticastShowBuffReactionText,
+MulticastHit,
+MultiReceiveOnExploded,
+ClientConfirmTPSVehicleLean,
+ServerRequestExitTPSHipFire,
+ServerRequestTPSVehicleLean,
+ServerUpdateTPSVehicleAim,
+ClientAbilityFunction,
+ClientApplyGameplayEffectOnNetTargetList,
+ClientConfirmInteractRequest,
+ClientRecoverTimedGameAndUIInput,
+ClientSummonAISucceeded_HybridMode,
+ServerCommand,
+ServerEnterElectricRoad,
+ServerStart,
+ServerTeleportPlayerToStageStart,
+ClientBeginGameplayTrialTransition,
+ClientCampPlanOpResult,
+ClientCancelGameplayTrialTransition,
+ClientEquipmentRpc,
+ClientFinishGameplayEntranceUnload,
+ClientFinishGameplayTrialTransition,
+ClientGangChaseSpawnManagerByWave,
+ClientPaintingRewardResult,
+ClientResetGameplayTrialContext,
+ClientRoomNpcCommonBehaviorFun,
+ClientSetCampPlanName,
+ClientSyncGameplayExit,
+ServerConfirmGameplayTrialExit,
+ServerEquipmentRpc,
+ServerRegisterGameplayEntranceVisit,
+ServerReleaseGangChaseNpc,
+ServerRequestGameplayExitSync,
+ServerRequestGangChaseSpawnManager,
+ServerRoomNpcCommonBehaviorFun,
+ServerSetCampPlanName,
+ServerSetFormationPersistent,
+ServerSubmitPaintingCompletion,
+MulticastPlayHitReaction,
+MulticastSwingEventReliable,
+MulticastSwingEventUnreliable,
+ServerSetStateSnapshot,
+ServerSwingEventReliable,
+ServerSwingEventUnreliable,
+ClientConfirmCoverCanceled,
+ClientRejectCoverAim,
+ClientRejectCoverEntryPreview,
+ServerCancelCover,
+ServerFinishCoverEntry,
+ServerRequestCoverAim,
+ServerRequestCoverEntryPreview,
+ServerSetCoverMovement,
+ServerToggleCover,
+ServerEquipItem,
+NetMulticast_OnTakeShoot,
+ServerConsumeBackgroundStage,
 }
 
 public sealed record MintServerRpcBinding(MintServerRpc Rpc, string Layout, uint Index, bool Server);
-public sealed record MintServerFieldHandle(string Layout, string Field, uint Handle, string? Kind = null, uint Index = 0);
+public sealed record MintServerFieldHandle(string Layout, string Field, uint Handle, string? Kind = null,
+    uint Index = 0, bool Derived = false);
 public sealed record MintServerLayoutBound(string Layout, uint MaximumIndex);
+public sealed record MintServerClassNetCache(string ClassPath, uint FieldsBase, uint OwnFieldCount,
+    uint ExclusiveEnd, uint ClassChecksum, string? SuperClass);
+public sealed record MintServerFieldNetIndex(string ClassPath, string Field, uint FieldNetIndex,
+    uint? Checksum, bool Derived = false);
+public sealed record MintServerReplicationLayout(string ClassPath, uint ParentCount, uint CommandCount,
+    bool Derived = false);
 
 public sealed class MintServerProtocolProfile
 {
@@ -136,6 +222,9 @@ public sealed class MintServerProtocolProfile
     private readonly FrozenDictionary<(string Layout, string Field), uint> _handles;
     private readonly FrozenDictionary<(string Layout, string Field), MintServerFieldHandle> _fields;
     private readonly FrozenDictionary<string, uint> _bounds;
+    private readonly FrozenDictionary<string, MintServerClassNetCache> _classNetCaches;
+    private readonly FrozenDictionary<(string ClassPath, string Field), MintServerFieldNetIndex> _fieldNetIndices;
+    private readonly FrozenDictionary<string, MintServerReplicationLayout> _replicationLayouts;
     public string Id { get; }
     public string ClientVersion { get; }
     public string? ClientSha256 { get; }
@@ -146,7 +235,9 @@ public sealed class MintServerProtocolProfile
 
     internal MintServerProtocolProfile(string id, string? clientSha256, uint? networkVersion,
         bool usesReferenceLayouts, MintServerRpcBinding[] rpcs, MintServerFieldHandle[] handles,
-        MintServerLayoutBound[] bounds, string[] missingEvidence, string clientVersion = MintServerProtocol.ClientVersion)
+        MintServerLayoutBound[] bounds, string[] missingEvidence, string clientVersion = MintServerProtocol.ClientVersion,
+        MintServerClassNetCache[]? classNetCaches = null, MintServerFieldNetIndex[]? fieldNetIndices = null,
+        MintServerReplicationLayout[]? replicationLayouts = null)
     {
         Id = id;
         ClientVersion = usesReferenceLayouts ? id : clientVersion;
@@ -160,6 +251,19 @@ public sealed class MintServerProtocolProfile
         _handles = handles.ToFrozenDictionary(binding => (binding.Layout, binding.Field), binding => binding.Handle);
         _fields = handles.ToFrozenDictionary(binding => (binding.Layout, binding.Field));
         _bounds = bounds.ToFrozenDictionary(binding => binding.Layout, binding => binding.MaximumIndex);
+        _classNetCaches = (classNetCaches ?? []).ToFrozenDictionary(binding => binding.ClassPath, StringComparer.Ordinal);
+        _fieldNetIndices = (fieldNetIndices ?? []).ToFrozenDictionary(
+            binding => (binding.ClassPath, binding.Field));
+        _replicationLayouts = (replicationLayouts ?? []).ToFrozenDictionary(binding => binding.ClassPath, StringComparer.Ordinal);
+        if (!_rpcs.ContainsKey(MintServerRpc.Server_UserCache_RPC)
+            && _fieldNetIndices.TryGetValue(("/Script/HTGame.HTPlayerState", "Server_UserCache_RPC"), out var userCacheRpc)
+            && !_serverRpcs.ContainsKey(("PlayerState", userCacheRpc.FieldNetIndex)))
+        {
+            var binding = new MintServerRpcBinding(MintServerRpc.Server_UserCache_RPC, "PlayerState", userCacheRpc.FieldNetIndex, true);
+            _rpcs = rpcs.Append(binding).ToFrozenDictionary(item => item.Rpc);
+            _serverRpcs = rpcs.Append(binding).Where(item => item.Server)
+                .ToFrozenDictionary(item => (item.Layout, item.Index), item => item.Rpc);
+        }
     }
 
     internal MintServerProtocolProfile(string id, uint networkVersion, MintServerProtocolProfile source)
@@ -175,6 +279,9 @@ public sealed class MintServerProtocolProfile
         _handles = source._handles;
         _fields = source._fields;
         _bounds = source._bounds;
+        _classNetCaches = source._classNetCaches;
+        _fieldNetIndices = source._fieldNetIndices;
+        _replicationLayouts = source._replicationLayouts;
     }
 
     public uint Rpc(MintServerRpc rpc) => _rpcs.TryGetValue(rpc, out var binding) ? binding.Index :
@@ -191,6 +298,9 @@ public sealed class MintServerProtocolProfile
         return false;
     }
 
+    public bool TryRpcBinding(MintServerRpc rpc, out MintServerRpcBinding binding) =>
+        _rpcs.TryGetValue(rpc, out binding!);
+
     public bool TryServerRpc(string layout, uint index, out MintServerRpc rpc) =>
         _serverRpcs.TryGetValue((layout, index), out rpc);
 
@@ -201,6 +311,15 @@ public sealed class MintServerProtocolProfile
 
     public bool TryField(string layout, string field, out MintServerFieldHandle binding) =>
         _fields.TryGetValue((layout, field), out binding!);
+
+    public bool TryClassNetCache(string classPath, out MintServerClassNetCache cache) =>
+        _classNetCaches.TryGetValue(classPath, out cache!);
+
+    public bool TryFieldNetIndex(string classPath, string field, out MintServerFieldNetIndex binding) =>
+        _fieldNetIndices.TryGetValue((classPath, field), out binding!);
+
+    public bool TryReplicationLayout(string classPath, out MintServerReplicationLayout layout) =>
+        _replicationLayouts.TryGetValue(classPath, out layout!);
 
     public void EnsureLayoutClass(string layout, string actualClass)
     {
@@ -216,7 +335,9 @@ public sealed class MintServerProtocolProfile
     public string ResolveLayoutKey(string layout, string? actualClass)
     {
         var key = LayoutKey(layout, actualClass);
-        if (_bounds.ContainsKey(key) || actualClass == null || ClientVersion is not ("1.5.14" or "1.6.5"))
+        if (_bounds.ContainsKey(key) && (actualClass == null || _fields.ContainsKey((key, "remote_role"))))
+            return key;
+        if (actualClass == null || ClientVersion is not ("1.5.14" or "1.6.5"))
             return key;
         return layout switch
         {

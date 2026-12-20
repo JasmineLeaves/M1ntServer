@@ -1,5 +1,6 @@
 using System.Net;
 using MintServer.NteProtocol;
+using MintServer.NteProtocol.Unreal;
 using MintServer.NteProtocol.Wire;
 using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
@@ -24,7 +25,7 @@ internal static class CurrentClientTests
         var profile = MintServerProtocolProfiles.CurrentClient;
         var count = 0;
         void Check(string name, Action verify) { verify(); count++; Console.WriteLine($"[PASS] Current client {name}"); }
-        static void Require(bool condition) { if (!condition) throw new InvalidOperationException("Current-client assertion failed."); }
+        static void Require(bool condition, string message = "Current-client assertion failed.") { if (!condition) throw new InvalidOperationException(message); }
         static void Reject(Action action)
         {
             try { action(); } catch (InvalidDataException) { return; }
@@ -35,11 +36,114 @@ internal static class CurrentClientTests
         {
             Require(profile.TryServerRpc("PlayerControllerBase", 213, out var items) && items == MintServerRpc.ServerRequestActorItems);
             Require(!profile.TryServerRpc("PlayerControllerBase", 197, out _));
+            Require(profile.TryRpc(MintServerRpc.ServerSetFormationPersistent, out var persistentIndex)
+                && persistentIndex == 825
+                && profile.TryServerRpc("PlayerState", persistentIndex, out var persistentRpc)
+                && persistentRpc == MintServerRpc.ServerSetFormationPersistent,
+                "Formation persistence should resolve only through the class-cache anchored RPC index.");
+            Require(profile.TryRpc(MintServerRpc.ServerRequestTPSVehicleLean, out var leanIndex)
+                && leanIndex == 205
+                && profile.TryRpc(MintServerRpc.ClientConfirmTPSVehicleLean, out var confirmLeanIndex)
+                && confirmLeanIndex == 142
+                && profile.TryRpc(MintServerRpc.ServerUpdateTPSVehicleAim, out var vehicleAimIndex)
+                && vehicleAimIndex == 213,
+                "TPS vehicle RPCs should resolve to their verified PlayerCharacter owner indexes.");
+            Require(profile.TryRpc(MintServerRpc.ServerRequestCoverAim, out var coverAimIndex)
+                && coverAimIndex == 9
+                && !profile.TryRpc(MintServerRpc.ServerSwingEventReliable, out _)
+                 && Enum.GetValues<MintServerRpc>().Length == 198
+                && Enum.GetNames<MintServerRpc>().Count(name => name == "MulticastShowBuffReactionText") == 1
+                 && Enum.GetValues<MintServerRpc>().Count(rpc => profile.TryRpc(rpc, out _)) == 168,
+                "The latest direct cache captures should bind indexed RPCs and leave unindexed swing RPCs unavailable.");
             Require(profile.TryServerRpc("PlayerState", 512, out var heartbeat) && heartbeat == MintServerRpc.ServerHeartbeat);
             Require(!profile.TryServerRpc("PlayerControllerBase", 512, out _));
             Require(!profile.TryServerRpc("PlayerState", 169, out _));
             Require(profile.Rpc(MintServerRpc.ClientHeartbeatResponse) == 169);
             Require(ReferenceProtocol.Profile.Rpc(MintServerRpc.ServerHeartbeat) == 479);
+        });
+        Check("new combat, buff-reaction and UGC replication indices are cache-bound", () =>
+        {
+            Require(profile.TryRpc(MintServerRpc.MulticastShowBuffReactionText, out var buffReaction)
+                && buffReaction == 72
+                && profile.TryRpcBinding(MintServerRpc.MulticastShowBuffReactionText, out var buffBinding)
+                && buffBinding.Layout == "HTPlayerCharacter" && !buffBinding.Server
+                && profile.TryRpc(MintServerRpc.NetMulticast_NotifyOracleStoneOpen, out var oracleOpen)
+                && oracleOpen == 16
+                && profile.TryRpcBinding(MintServerRpc.NetMulticast_NotifyOracleStoneOpen, out var oracleBinding)
+                && oracleBinding.Layout == "HTOracleStoneActor" && !oracleBinding.Server
+                && !profile.TryServerRpc("HTOracleStoneActor", oracleOpen, out _));
+            Require(profile.TryClassNetCache("/Script/HTGame.GameplayAttributeSet", out var attributes)
+                && attributes.FieldsBase == 0 && attributes.OwnFieldCount == 198 && attributes.ExclusiveEnd == 198);
+            Require(profile.TryClassNetCache("/Script/HTGame.GameExperienceComponent", out var experienceCache)
+                && experienceCache.FieldsBase == 2 && experienceCache.OwnFieldCount == 1
+                && profile.TryFieldNetIndex("/Script/HTGame.GameExperienceComponent", "CurrentGameExperience", out var experienceIndex)
+                && experienceIndex.FieldNetIndex == 2
+                && profile.TryField("GameExperienceComponent", "current_game_experience", out var experienceField)
+                && experienceField.Handle == 3 && experienceField.Kind == "PropertyObject");
+            Require(profile.TryFieldNetIndex("/Script/HTGame.GameplayAttributeSet", "SuperCritBase", out var superCrit)
+                && superCrit.FieldNetIndex == 18
+                && profile.TryField("HTAttributeSet", "SuperCritBase.BaseValue", out var superCritBase)
+                && superCritBase.Handle == 37 && !superCritBase.Derived
+                && profile.TryField("HTAttributeSet", "SuperCritBase.CurrentValue", out var superCritCurrent)
+                && superCritCurrent.Handle == 38
+                && profile.TryFieldNetIndex("/Script/HTGame.GameplayAttributeSet", "FixedSuperCritRateBase", out var fixedSuperCrit)
+                && fixedSuperCrit.FieldNetIndex == 20
+                && profile.TryFieldNetIndex("/Script/HTGame.GameplayAttributeSet", "ReactionGuangAnDamageUp", out var reaction)
+                && reaction.FieldNetIndex == 94
+                && profile.TryFieldNetIndex("/Script/HTGame.GameplayAttributeSet", "DamageImmuFist", out var fistImmunity)
+                && fistImmunity.FieldNetIndex == 197
+                && profile.TryField("HTAttributeSet", "DamageImmuFist.CurrentValue", out var fistImmunityCurrent)
+                && fistImmunityCurrent.Handle == 396);
+            Require(profile.TryReplicationLayout("/Script/HTGame.GameplayAttributeSet", out var attributeLayout)
+                && attributeLayout.ParentCount == 198 && attributeLayout.CommandCount == 397
+                && profile.TryReplicationLayout("/Script/HTGame.HTAbilitySystemComponent", out var ascLayout)
+                && ascLayout.ParentCount == 37 && ascLayout.CommandCount == 108
+                && profile.TryReplicationLayout("/Game/Blueprints/GameMode/BP_GameStateBase.BP_GameStateBase_C", out var gameStateLayout)
+                && gameStateLayout.ParentCount == 39 && gameStateLayout.CommandCount == 158
+                && profile.TryReplicationLayout("/Game/Blueprints/Abilities/Player/Ability_075_Oneiroi/Actor/DamageActor_OneiroiSkill_Traction.DamageActor_OneiroiSkill_Traction_C", out var tractionLayout)
+                && tractionLayout.ParentCount == 19 && tractionLayout.CommandCount == 40
+                && profile.TryReplicationLayout("/Script/HTGame.HTVehicleComponent", out var vehicleLayout)
+                && vehicleLayout.ParentCount == 3 && vehicleLayout.CommandCount == 4 && vehicleLayout.Derived
+                && profile.TryReplicationLayout("/Script/HTGame.HTAchievementComponent", out var achievementLayout)
+                && achievementLayout.ParentCount == 2 && achievementLayout.CommandCount == 3 && achievementLayout.Derived);
+            Require(profile.TryFieldNetIndex("/Script/HTGame.HTGameState", "UGCRacingTrackSaveData", out var trackSave)
+                && trackSave.FieldNetIndex == 28
+                && profile.TryField("HTGameState", "ugcracing_track_save_data", out var trackBinding)
+                && trackBinding.Handle == 36 && trackBinding.Kind == null
+                && profile.TryFieldNetIndex("/Script/HTGame.HTGameState", "RacingUGCInviteModeGameData", out var invite)
+                && invite.FieldNetIndex == 31
+                && profile.TryField("HTGameState", "racing_ugc_invite_mode_game_data", out var inviteBinding)
+                && inviteBinding.Handle == 50
+                && profile.TryFieldNetIndex("/Script/HTGame.HTGameState", "CachedUGCTrackModules", out var modules)
+                && modules.FieldNetIndex == 33
+                && profile.TryField("HTGameState", "cached_ugc_track_modules", out var modulesBinding)
+                && modulesBinding.Handle == 54);
+            Require(profile.TryField("DamageActor_OneiroiSkill_Traction_C", "spawn_config_id", out var spawnConfig)
+                && spawnConfig.Handle == 35 && spawnConfig.Kind == "PropertyString"
+                && profile.TryField("DamageActor_OneiroiSkill_Traction_C", "f_trigger_effect_radius", out var effectRadius)
+                && effectRadius.Handle == 36 && effectRadius.Kind == "PropertyF32"
+                && profile.TryField("DamageActor_OneiroiSkill_Traction_C", "runtime_trigger_duration", out var triggerDuration)
+                && triggerDuration.Handle == 37
+                && profile.TryFieldNetIndex("/Script/HTGame.HTVehicleComponent", "maintainDiscountFromCitySkill", out var vehicleDiscount)
+                && vehicleDiscount.FieldNetIndex == 2
+                && profile.TryField("HTVehicleComponent", "maintainDiscountFromCitySkill", out var vehicleHandle)
+                && vehicleHandle.Handle == 3 && vehicleHandle.Derived
+                && profile.TryField("HTVehicleComponent", "bReplicates", out var vehicleReplicates)
+                && vehicleReplicates.Handle == 1 && vehicleReplicates.Derived
+                && profile.TryField("HTVehicleComponent", "bIsActive", out var vehicleActive)
+                && vehicleActive.Handle == 2 && vehicleActive.Derived
+                && profile.TryField("HTAchievementComponent", "bReplicates", out var achievementReplicates)
+                && achievementReplicates.Handle == 1 && achievementReplicates.Derived
+                && profile.TryField("HTAchievementComponent", "bIsActive", out var achievementActive)
+                && achievementActive.Handle == 2 && achievementActive.Derived
+                && profile.TryFieldNetIndex("/Script/Engine.ActorComponent", "bReplicates", out var inheritedReplicates)
+                && inheritedReplicates.FieldNetIndex == 0 && inheritedReplicates.Checksum is null && inheritedReplicates.Derived
+                && profile.TryFieldNetIndex("/Script/Engine.ActorComponent", "bIsActive", out var inheritedActive)
+                && inheritedActive.FieldNetIndex == 1 && inheritedActive.Checksum is null && inheritedActive.Derived);
+            Require(profile.TryClassNetCache("/Script/HTGame.HTVehicleComponent", out var vehicleCache)
+                && vehicleCache.FieldsBase == 2 && vehicleCache.OwnFieldCount == 7
+                && !profile.TryClassNetCache("/Script/HTGame.HTAchievementComponent", out _),
+                "Vehicle retains its observed cache; Achievement has no own cache and must expose inherited handles only.");
         });
         Check("current stateless challenge carries the native SDK network override", () =>
         {
@@ -57,10 +161,16 @@ internal static class CurrentClientTests
         Check("attribute projection uses observed handles in increasing order", () =>
         {
             var layout = MintServerLayouts.Create("HTAttributeSet", profile);
-            Require(layout["atk_base"].Handle == 21 && layout["crit_base"].Handle == 25);
-            Require(layout["satiety_max_base"].Handle == 301 && layout["satiety_max_cur"].Handle == 302);
-            Require(layout.Fields.Select(field => field.Handle).SequenceEqual(layout.Fields.Select(field => field.Handle).Order()));
-            layout.Set("atk_base", 75F);
+            Require(layout.MaximumIndex == 198 && layout.Fields.Count == 396
+                && layout.Fields.Select(field => field.Handle).SequenceEqual(Enumerable.Range(1, 396).Select(value => (uint)value))
+                && layout.Fields.All(field => field.Kind == "PropertyF32"));
+            Require(layout["AtkBase.BaseValue"].Handle == 21 && layout["CritBase.BaseValue"].Handle == 25);
+            Require(layout["SatietyMax.BaseValue"].Handle == 301 && layout["SatietyMax.CurrentValue"].Handle == 302);
+            Require(layout["SuperCritBase.BaseValue"].Handle == 37
+                && layout["FixedSuperCritRateBase.BaseValue"].Handle == 41
+                && layout["ReactionGuangAnDamageUp.BaseValue"].Handle == 189
+                && layout["DamageImmuFist.BaseValue"].Handle == 395);
+            layout.Set("AtkBase.BaseValue", 75F);
             var output = new BitWriter(); ReplicationPackets.WriteLayout(output, layout, full: false);
             // Packed handle 21 (0x2a), IEEE-754 75 (0x42960000), terminator 0.
             Require(Convert.ToHexString(output.Buffer.Data) == "2A0000964200" && output.Position == 48);
@@ -77,6 +187,20 @@ internal static class CurrentClientTests
         {
             var player = MintServerLayouts.Create("PlayerState", profile);
             Require(player.MaximumIndex == 907 && player["avatar_id"].Handle == 131);
+            Require(player["score"].Handle == 17 && player["score"].Kind == "PropertyF32");
+            Require(player["create_role_utc_time"].Handle == 28 && player["create_role_utc_time"].Kind == "PropertyI64");
+            Require(player["current_spirit_resource"].Handle == 35 && player["current_spirit_resource"].Kind == "PropertyI32");
+            Require(player["camp_plan_names"].Handle == 138
+                && player["camp_plan_names"].Kind == "PropertyArray<CampPlanNameData>");
+            var campNames = new ReplicatedField("camp_plan_names", "PropertyArray<CampPlanNameData>", 138, 0);
+            campNames.Set(new CampPlanNameValue[] { new(UnrealName.Custom("RoomA"), 2, "Plan B") });
+            var campWriter = new BitWriter(); ReplicationPackets.WriteProperty(campWriter, campNames);
+            var campReader = campWriter.Buffer.Reader();
+            Require(campReader.Read(16) == 1 && campReader.Packed() == 1);
+            Require(campReader.Packed() == 1 && campReader.Name().Text == "RoomA");
+            Require(campReader.Packed() == 2 && unchecked((int)campReader.U32()) == 2);
+            Require(campReader.Packed() == 3 && campReader.String() == "Plan B");
+            Require(campReader.Packed() == 0 && campReader.Packed() == 0 && campReader.Remaining == 0);
             Require(player["play_time_seconds"].Kind == "PropertyF64");
             Require(player["player_world_time_seconds_delta"].Kind == "PropertyF64");
             var abilities = MintServerLayouts.Create("AbilitySystemComponent", profile);
@@ -88,6 +212,27 @@ internal static class CurrentClientTests
             const string character = "/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C";
             var pawn = MintServerLayouts.Create("HTPlayerCharacter", profile, character);
             Require(pawn.MaximumIndex == 222 && pawn["fashion_id"].Handle == 95 && pawn["server_ready_flag"].Handle == 94);
+            Require(pawn["current_interact_vehicle"].Kind == "PropertyObject"
+                && pawn["current_interact_vehicle"].Handle == 107
+                && pawn["tps_vehicle_lean_requested"].Handle == 113
+                && pawn["tps_ability_facing"].Handle == 115
+                && pawn["tps_hip_fire_facing"].Handle == 120,
+                "TPS state properties should use the precise client-character replicated handles.");
+            Require(profile.TryField("HTPlayerCharacter@" + character, "replicated_tps_vehicle_aim_angles", out var aimAngles)
+                && aimAngles.Kind == "PropertyVector2D" && aimAngles.Handle == 114
+                && !pawn.Fields.Any(field => field.Name == "replicated_tps_vehicle_aim_angles"),
+                "The reflected TPS aim property is retained as evidence but not emitted before its Vector2D NetSerialize is verified.");
+            const string chiichan = "/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C";
+            Require(profile.TryClassNetCache("/Script/HTGame.HTPlayerCharacter", out var characterCache)
+                && characterCache.FieldsBase == 87 && characterCache.OwnFieldCount == 135
+                && profile.TryClassNetCache("/Script/HTGame.ChiiChanLogicObj", out var coinCache)
+                && coinCache.FieldsBase == 0 && coinCache.OwnFieldCount == 5
+                && MintServerLayouts.Create("HTPlayerCharacter", profile, chiichan).MaximumIndex == 222
+                && profile.TryReplicationLayout(chiichan, out var chiichanLayout)
+                && chiichanLayout.ParentCount == 87 && chiichanLayout.CommandCount == 152
+                && profile.TryReplicationLayout("/Game/Blueprints/Weapon/Player/Weapon_Female073_Player.Weapon_Female073_Player_C", out var chiichanWeapon)
+                && chiichanWeapon.ParentCount == 13 && chiichanWeapon.CommandCount == 19,
+                "The latest dump must expose Chiichan, its weapon, and the 87/152 and 13/19 RepLayouts.");
         });
         Check("unobserved characters fall back cleanly to 1.6.5 Mint template while null and historical 1.5.6 reject uncaptured actors", () =>
         {
@@ -128,6 +273,35 @@ internal static class CurrentClientTests
             reader = writer.Buffer.Reader();
             Require(reader.Bit() && reader.U32() == 1); // A full snapshot must retain delta-struct mode and header even without a dirty flag.
         });
+        Check("Hello accepts the profile NetworkVersion and closes on a mismatch", () =>
+        {
+            var assets = GameAssets.Load(TestAssets.Directory);
+            var config = new MintServerConfiguration { ProtocolProfile = "native-current", PlayerCharacter = "Player_019_Mint" };
+            static BitBuffer Hello(uint networkVersion)
+            {
+                var writer = new BitWriter();
+                writer.Write(8, (byte)ControlMessageId.Hello);
+                writer.Write(8, 1); writer.U32(networkVersion); writer.String(""); writer.Write(16, 0);
+                return writer.Buffer;
+            }
+            var acceptedOutput = new List<byte[]>();
+            using (var world = new MintServerWorld(assets, config, packetProjection: new PlayerPacketProjection()))
+            {
+                var connection = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12471)), 100, 200, acceptedOutput.Add);
+                using var session = new MintServerSession(connection, world);
+                ControlDispatcher.Dispatch(session, Hello(665400085).Reader());
+                Require(!session.CloseRequested, "The observed 1.6.5 Hello NetworkVersion was rejected.");
+                connection.Flush();
+                Require(acceptedOutput.Count == 1, "The validated Hello did not queue Challenge.");
+            }
+            using (var world = new MintServerWorld(assets, config, packetProjection: new PlayerPacketProjection()))
+            {
+                var connection = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12472)), 100, 200, _ => { });
+                using var session = new MintServerSession(connection, world);
+                ControlDispatcher.Dispatch(session, Hello(1039291632).Reader());
+                Require(session.CloseRequested, "A stale NetworkVersion must not receive Challenge.");
+            }
+        });
         Check("current world spawns and emits initialization with an observed character", () =>
         {
             var assets = GameAssets.Load(TestAssets.Directory);
@@ -151,7 +325,14 @@ internal static class CurrentClientTests
             var attributeSet = components.Single(layout => layout.Name == "HTAttributeSet");
             Require(abilitySystem.Get<float>("hp_current") == 1000F && abilitySystem.Get<float>("max_hp") == 1000F
                 && abilitySystem.Get<float>("max_hp_temp") == 1000F);
-            Require(attributeSet.Get<float>("hp_max_base") == 1000F && attributeSet.Get<float>("hp_max_cur") == 1000F);
+            Require(attributeSet.Get<float>("HPMaxBase.BaseValue") == 1000F
+                && attributeSet.Get<float>("HPMaxBase.CurrentValue") == 1000F);
+            Require(attributeSet.Fields.Count == 396);
+            world.Combat.SetBase(pawn, "SuperCritBase", 0.25);
+            Require(attributeSet.Get<float>("SuperCritBase.CurrentValue") == 0.25F
+                && attributeSet.Get<float>("SuperCritBase.BaseValue") == 0.25F,
+                $"Observed SuperCritBase projection: base={attributeSet.Get<float>("SuperCritBase.BaseValue")}, " +
+                $"current={attributeSet.Get<float>("SuperCritBase.CurrentValue")}.");
             var expectedInit = new uint[]
                 {
                     profile.Rpc(MintServerRpc.ClientPlayerProperties),

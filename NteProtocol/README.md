@@ -1,53 +1,53 @@
-# NteProtocolï¼šå¼‚ç¯åè®®
+# NteProtocol£ºÒì»·Ğ­Òé
 
-è¿™æ˜¯å¼‚ç¯ C# æœåŠ¡ç«¯å®é™…ä½¿ç”¨çš„åè®®å±‚ï¼Œç”Ÿæˆç¨‹åºé›† `MintServerNteProtocol.dll`ï¼Œä»…ä¾èµ– .NET 10ã€‚
+ÕâÊÇÒì»· C# ·şÎñ¶ËÊµ¼ÊÊ¹ÓÃµÄĞ­Òé²ã£¬Éú³É³ÌĞò¼¯ `MintServerNteProtocol.dll`£¬½öÒÀÀµ .NET 10¡£
 
-æœ¬å·¥ç¨‹åŒ…å«å¼‚ç¯å®é™…ä½¿ç”¨çš„ Unreal ä½æµ / å¤åˆ¶ / RPC åè®®ï¼Œä»¥åŠ GameSDK çš„ FlatBuffers å®šä¹‰å’Œç¼–ç ã€‚
+±¾¹¤³Ì°üº¬Òì»·Êµ¼ÊÊ¹ÓÃµÄ Unreal Î»Á÷ / ¸´ÖÆ / RPC Ğ­Òé£¬ÒÔ¼° GameSDK µÄ FlatBuffers ¶¨ÒåºÍ±àÂë¡£
 
-| ä½ç½® | å†…å®¹ |
+| Î»ÖÃ | ÄÚÈİ |
 | --- | --- |
-| `Schemas/GameSdk.fbs` | åŸå‚è€ƒé¡¹ç›®çš„ GameSDK FlatBuffers schemaï¼Œä¿ç•™å­—æ®µã€ç±»å‹ã€é¡ºåºä¸é»˜è®¤å€¼ |
-| `GameSdk/GameSdkMessageId.cs` | å‚è€ƒ GameSDK æ¶ˆæ¯ç¼–å· |
-| `Unreal/ControlMessageId.cs` | Unreal æ§åˆ¶é€šé“æ¶ˆæ¯ç¼–å· |
-| `MintServerProtocol.cs` | å½“å‰å®¢æˆ·ç«¯å‘å¸ƒç‰ˆæœ¬ `1.6.5` ä¸ç½‘ç»œæ ¡éªŒå€¼ `665400085` |
-| `MintServerProtocolProfile.cs` | `1.6.5` çš„ `current` / `native-current` æ¨¡å¼é€‰æ‹©ä¸æ—§ç‰ˆï¼ˆ`1.3.10`ã€`1.5.6`ã€`1.5.13`ã€`1.5.14`ï¼‰æ˜¾å¼æ‹’ç» |
-| `MintServer165.Generated.cs` | ä» `1.6.5` SDK ä¸åŒæ„å»ºè¿è¡Œæ˜ å°„äº¤å‰éªŒè¯ç”Ÿæˆçš„ `Client165`ã€`CurrentClient` ä¸ `NativeClient`ï¼ˆ119 RPC / 197 å­—æ®µ / 17 ä¸Šç•Œï¼‰ |
-| `Wire/InventoryPayloadCodec.cs` | 1.6.5 `ClientInventoryNotifyMessage` çš„ `ItemPayload`ï¼ˆç‰ˆæœ¬ 3 + `FCrc::MemCrc32`ï¼‰ç¼–è§£ç  |
-| `Wire/BitStream.cs` | Unreal ä½æµã€FString / FNameã€å‘é‡ä¸æ—‹è½¬ç¼–ç  |
-| `Wire/Bunch.cs` | Unreal é€šé“ Bunch |
-| `Wire/NetworkGuid.cs` | ç½‘ç»œ GUID ä¸å¯¼å‡ºé“¾ç¼–ç  |
-| `Wire/PacketNotify.cs` | åŒ…åºå·å’Œ ACK å†å² |
-| `Wire/FlatTable.cs` | GameSDK FlatBuffers è¡¨ç¼–ç ä¸æœ‰è¾¹ç•Œæ£€æŸ¥çš„è¯»å– |
+| `Schemas/GameSdk.fbs` | Ô­²Î¿¼ÏîÄ¿µÄ GameSDK FlatBuffers schema£¬±£Áô×Ö¶Î¡¢ÀàĞÍ¡¢Ë³ĞòÓëÄ¬ÈÏÖµ |
+| `GameSdk/GameSdkMessageId.cs` | ²Î¿¼ GameSDK ÏûÏ¢±àºÅ |
+| `Unreal/ControlMessageId.cs` | Unreal ¿ØÖÆÍ¨µÀÏûÏ¢±àºÅ |
+| `MintServerProtocol.cs` | µ±Ç°¿Í»§¶Ë·¢²¼°æ±¾ `1.6.5` ÓëÍøÂçĞ£ÑéÖµ `665400085` |
+| `MintServerProtocolProfile.cs` | `1.6.5` µÄ `current` / `native-current` Ä£Ê½Ñ¡ÔñÓë¾É°æ£¨`1.3.10`¡¢`1.5.6`¡¢`1.5.13`¡¢`1.5.14`£©ÏÔÊ½¾Ü¾ø |
+| `MintServer165.Generated.cs` | ´Ó `1.6.5` SDK ÓëÍ¬¹¹½¨ÔËĞĞÓ³Éä½»²æÑéÖ¤Éú³ÉµÄ `Client165`¡¢`CurrentClient` Óë `NativeClient`£¨164 ¸öÖ±½Ó RPC °ó¶¨£¨ÔËĞĞÊ±ÁíÓĞ 1 ¸ö FieldNetIndex »ØÍË°ó¶¨£© / 620 ¸ö¸´ÖÆ×Ö¶Î¾ä±ú / 17 ¸öÍ¨µÀÉÏ½ç£»¼ÇÂ¼ 24 ¸ö ClassNetCache ºÍ 25 ¸ö RepLayout£¨23 ¸ö observed¡¢2 ¸ö derived£©£©£»ÎŞ¾«È·»º´æÌõÄ¿µÄÉùÃ÷²»°ó¶¨ |
+| `Wire/InventoryPayloadCodec.cs` | 1.6.5 `ClientInventoryNotifyMessage` µÄ `ItemPayload`£¨°æ±¾ 3 + `FCrc::MemCrc32`£©±à½âÂë |
+| `Wire/BitStream.cs` | Unreal Î»Á÷¡¢FString / FName¡¢ÏòÁ¿ÓëĞı×ª±àÂë |
+| `Wire/Bunch.cs` | Unreal Í¨µÀ Bunch |
+| `Wire/NetworkGuid.cs` | ÍøÂç GUID Óëµ¼³öÁ´±àÂë |
+| `Wire/PacketNotify.cs` | °üĞòºÅºÍ ACK ÀúÊ· |
+| `Wire/FlatTable.cs` | GameSDK FlatBuffers ±í±àÂëÓëÓĞ±ß½ç¼ì²éµÄ¶ÁÈ¡ |
 
-`GameServer` å’Œ `WebServer` æ˜¾å¼å¼•ç”¨æœ¬å·¥ç¨‹ï¼›é…ç½®ä¸æ§åˆ¶å°æ—¥å¿—ä¿ç•™åœ¨ `Common`ã€‚è§’è‰²å¤åˆ¶å¸ƒå±€ä¸å¯å˜å±æ€§ä»åœ¨ `GameServer/Game/MintServer/State`ï¼Œç”± `tools/generate_mintserver_layouts.py` å¯¹ç…§å‚è€ƒæºç ç”Ÿæˆã€‚
+`GameServer` ºÍ `WebServer` ÏÔÊ½ÒıÓÃ±¾¹¤³Ì£»ÅäÖÃÓë¿ØÖÆÌ¨ÈÕÖ¾±£ÁôÔÚ `Common`¡£½ÇÉ«¸´ÖÆ²¼¾ÖÓë¿É±äÊôĞÔÈÔÔÚ `GameServer/Game/MintServer/State`£¬ÓÉ `tools/generate_mintserver_layouts.py` ¶ÔÕÕ²Î¿¼Ô´ÂëÉú³É¡£
 
-SDK å¤æ‚å“åº”æ„é€ ä»åœ¨ `WebServer/MintServer/GameSdkPackets.cs`ã€‚æ¶ˆæ¯ç¼–å·çš„å£°æ˜èŒƒå›´ä¸å®é™…å®ç°èŒƒå›´ä¸åŒï¼Œä¸èƒ½æ®æ­¤æŠŠå°šæœªå¤„ç†çš„æ¶ˆæ¯å®£ç§°ä¸ºå·²å®ç°ã€‚
+SDK ¸´ÔÓÏìÓ¦¹¹ÔìÈÔÔÚ `WebServer/MintServer/GameSdkPackets.cs`¡£ÏûÏ¢±àºÅµÄÉùÃ÷·¶Î§ÓëÊµ¼ÊÊµÏÖ·¶Î§²»Í¬£¬²»ÄÜ¾İ´Ë°ÑÉĞÎ´´¦ÀíµÄÏûÏ¢Ğû³ÆÎªÒÑÊµÏÖ¡£
 
-`Schemas/GameSdk.fbs` éšæ„å»º / å‘å¸ƒå¤åˆ¶ä¸º `Protocols/GameSdk.fbs`ï¼Œç”¨äºå¯¹ç…§å’Œå¼€å‘ï¼›è¿è¡Œæ—¶ä½¿ç”¨æœ¬å·¥ç¨‹çš„ C# ç¼–ç å®ç°ï¼Œä¸ä¾èµ– flatc æˆ– Rustã€‚æ ¡éªŒå½“å‰åè®®æ¥æºï¼š
+`Schemas/GameSdk.fbs` Ëæ¹¹½¨ / ·¢²¼¸´ÖÆÎª `Protocols/GameSdk.fbs`£¬ÓÃÓÚ¶ÔÕÕºÍ¿ª·¢£»ÔËĞĞÊ±Ê¹ÓÃ±¾¹¤³ÌµÄ C# ±àÂëÊµÏÖ£¬²»ÒÀÀµ flatc »ò Rust¡£Ğ£Ñéµ±Ç°Ğ­ÒéÀ´Ô´£º
 
 ```powershell
 python tools/verify_mintserver_protocols.py
 ```
 
-1.5.6ï¼ˆ`64ed3cae...`ï¼‰ã€1.5.13ï¼ˆ`c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3`ï¼‰ä¸ 1.5.14ï¼ˆ`8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`ï¼‰è¿è¡Œæ—¶å¯åŠ¨å…¥å£å·²éšæœ¬æ¬¡å‡çº§ä¸€å¹¶æ·˜æ±°ï¼Œå†å²ç”Ÿæˆç»“æœä»…ä¿ç•™åœ¨ `tests/MintServer.Tests/Historical*.Generated.cs` ä¸­ä¾›ç¦»çº¿å›å½’å¯¹ç…§ï¼Œå¹¶é€šè¿‡ä»¥ä¸‹å‘½ä»¤æ ¸å¯¹å†å²ç”Ÿæˆå™¨ä¸€è‡´æ€§ï¼š
+1.5.6£¨`64ed3cae...`£©¡¢1.5.13£¨`c3d9eecfb1854cb22e83c05ac592786123a06a573e3b73eea6f3a4dbc7bd0ff3`£©Óë 1.5.14£¨`8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`£©ÔËĞĞÊ±Æô¶¯Èë¿ÚÒÑËæ±¾´ÎÉı¼¶Ò»²¢ÌÔÌ­£¬ÀúÊ·Éú³É½á¹û½ö±£ÁôÔÚ `tests/MintServer.Tests/Historical*.Generated.cs` ÖĞ¹©ÀëÏß»Ø¹é¶ÔÕÕ£¬²¢Í¨¹ıÒÔÏÂÃüÁîºË¶ÔÀúÊ·Éú³ÉÆ÷Ò»ÖÂĞÔ£º
 
 ```powershell
 python tools/generate_nte_profile.py --check
 python tools/generate_nte_1514_profile.py --check
 ```
 
-å„ profile è®°å½•å„è‡ªçš„å‘å¸ƒç‰ˆæœ¬ `ClientVersion`ã€‚UDP ä½¿ç”¨ `NetworkVersion`ï¼Œç°æœ‰ GameSDK ä½¿ç”¨ `20200704` åè®®é€šçŸ¥æ ‡è¯†ã€‚å›ºå®š 1.3.10ã€1.5.6ã€1.5.13 ä¸ 1.5.14 å†å²æ•°æ®ä»…ç”¨äºç¦»çº¿å­—èŠ‚ä¸åè®®å›å½’å¯¹ç…§ã€‚
+¸÷ profile ¼ÇÂ¼¸÷×ÔµÄ·¢²¼°æ±¾ `ClientVersion`¡£UDP Ê¹ÓÃ `NetworkVersion`£¬ÏÖÓĞ GameSDK Ê¹ÓÃ `20200704` Ğ­ÒéÍ¨Öª±êÊ¶¡£¹Ì¶¨ 1.3.10¡¢1.5.6¡¢1.5.13 Óë 1.5.14 ÀúÊ·Êı¾İ½öÓÃÓÚÀëÏß×Ö½ÚÓëĞ­Òé»Ø¹é¶ÔÕÕ¡£
 
-### 1.6.5 åè®®è¯æ®ä¸å˜æ›´æ‘˜è¦
+### 1.6.5 Ğ­ÒéÖ¤¾İÓë±ä¸üÕªÒª
 
-2026-12-19 æ ¸å¯¹çš„æ„å»ºä¸º `6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3`ï¼Œ`NetworkVersion = 665400085`ï¼ˆæ¥è‡ª `injected_20261219_101523_3796/network_version.json` åŒè¯»ç¼“å­˜å€¼ï¼‰ã€‚æœ¬æœº `G:\EbonCore-Dumper\out\sdk\CppSDK` ä¸ `injected_20261219_101523_3796` çš„è¿è¡Œæ˜ å°„äº¤å‰éªŒè¯ï¼Œå¹¶å¯¹ç…§åŒæ„å»ºè¡¥å……é‡‡é›† `injected_20261219_092354_30352/sdk_snapshot_2`ã€‚æœåŠ¡ç«¯å½“å‰éœ€è¦çš„ **119 ä¸ª RPCã€17 ä¸ªå¸ƒå±€ä¸Šç•Œå’Œ 197 ä¸ªå­—æ®µ**å·²å…¨éƒ¨ç»‘å®šï¼ˆç›¸å¯¹ 1.5.14 æœ‰ 75 é¡¹ RPC ç´¢å¼•å’Œ 84 é¡¹å­—æ®µå¥æŸ„åç§»ï¼‰ã€‚è¯¦è§ [1.6.5 SDK è¯æ®](../docs/protocol-update/2026-12-19/sdk-network-evidence.json) ä¸ [1.6.5 è§’è‰²ç‰©å“ç»“æ„è¯æ®](../docs/protocol-update/2026-12-19/character-item-evidence.json)ã€‚
+2026-12-19 ºË¶ÔµÄ¹¹½¨Îª `6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3`£¬`NetworkVersion = 665400085`¡£SDK ÓëÔËĞĞ»º´æÓÉÍ¬¹¹½¨ `injected_20261219_205219_31136` Ğ£Ñé£»profile °ó¶¨ÈÔÒÔÒÑ¹Ì¶¨Ö¤¾İÎªÒÀ¾İ¡£»ùÏß·şÎñÓ³ÉäÎª **119 ¸ö RPC¡¢17 ¸öÍ¨µÀÉÏ½çºÍ 197 ¸ö×Ö¶Î**£¨Ïà¶Ô 1.5.14 ÓĞ 75 Ïî RPC Ë÷ÒıºÍ 84 Ïî×Ö¶Î¾ä±úÆ«ÒÆ£©¡£ºÏ²¢ PlayerState¡¢gameplay Óë¸´ÖÆ²¼¾ÖÀ©Õ¹ºó£¬profile º¬ **164 ¸öÎ¨Ò»Ö±½Ó RPC °ó¶¨£¨ÔËĞĞÊ± TryRpc ÁíÓĞ 1 ¸ö FieldNetIndex »ØÍË°ó¶¨£©¡¢620 ¸ö¸´ÖÆ×Ö¶Î¾ä±ú¡¢24 ¸ö ClassNetCache ¼° 25 ¸ö RepLayout £¨23 ¸ö observed£¬2 ¸ö derived£©**¡£ÆäÖĞ `GameplayAttributeSet` ÓĞ 198 ¸öÊôĞÔ¡¢397 Ìõ¸´ÖÆÃüÁîºÍ 396 ¸ö `BaseValue`/`CurrentValue` Ò¶×Ó£»Ïà¶ÔÁ½·İ¹Ì¶¨¿Í»§¶Ë»ùÏßµÄ 103 ¸öÊôĞÔĞÂÔö 95 Ïî¡£`packet_verified=false` Î´±ä£ºÉú³ÉÓ³ÉäºÍ»Ø»·²¢²»´ú±íÕæÊµ¿Í»§¶ËÖğ°üÑéÊÕ¡£Ïê¼û [1.6.5 SDK Ö¤¾İ](../docs/protocol-update/2026-12-19/sdk-network-evidence.json)¡¢[PlayerState / gameplay RPC Ö¤¾İ](../docs/protocol-update/2026-12-19/gameplay-rpc-evidence.json)¡¢[ÍêÕûÔËĞĞ»º´æÓë²¼¾ÖÖ¤¾İ](../docs/protocol-update/2026-12-19/replication-layout-evidence.json) Óë [1.6.5 ½ÇÉ«ÎïÆ·½á¹¹Ö¤¾İ](../docs/protocol-update/2026-12-19/character-item-evidence.json)¡£
 
-ç›¸å¯¹ 1.5.14 çš„å…³é”®çº¿æ ¼å¼å˜æ›´ï¼š
-- `ClientInventoryNotifyMessage` ç¬¬ 3 å‚æ•°ç”± `TArray<FHTItemNetInfo>` æ”¹ä¸º `TArray<uint8> ItemPayload`ï¼ˆ`0x8a3d9f0` ååºåˆ—åŒ–ï¼š10 å­—èŠ‚å¤´ `version=3`ã€`compressed=0|1`ã€`int32 bitCount`ã€`uint32 FCrc::MemCrc32(body, bitCount)` + `FNetBitReader` è´Ÿè½½ï¼‰ã€‚
-- `FCharacterItemNetInfo`ï¼ˆ288 â†’ 360 å­—èŠ‚ï¼‰ï¼š`StolenAbility` æ”¹ä¸º `FStolenAbilityNetInfo`ï¼ˆ`TSoftClassPtr AbilityClass` + `TSoftClassPtr TargetAvatarClass` + `float TargetAtk`ï¼›`0x8a3d9f0` ä»¥ `EngineNetVer=28 < 29` ååºåˆ—åŒ–ï¼Œæ¯ä¸ª `TSoftClassPtr` èµ° `0x18f6290 -> 0x17e2630 -> 0x1794c30 -> 0x17e25a0 -> 0x1507480` è¯»å–å•ä¸ª `FString`ï¼Œç©ºè·¯å¾„å†™ `int32(0)`ï¼‰ï¼Œå¹¶åœ¨ `DecorationEquipData` åæ–°å¢ `TArray<FDecorationEmojiEquipData> DecorationEmojiEquipData`ï¼›ç»éªŒå­—æ®µåœ¨åå°„ç±»å‹ä¸­ä¸º `EXP`ã€‚
-- æšä¸¾ä½å®½ï¼š`EAppearanceMsgCToS` ä¸Šç•Œå‡è‡³ 9ï¼ˆä½å®½ç”± 3 ä½å¢è‡³ **4 ä½**ï¼‰ï¼›`ENotifyItemType` ä¸ `EAppearanceMsgSToC` ä»ä¿æŒ 7 ä½ä¸ 3 ä½ã€‚
+Ïà¶Ô 1.5.14 µÄ¹Ø¼üÏß¸ñÊ½±ä¸ü£º
+- `ClientInventoryNotifyMessage` µÚ 3 ²ÎÊıÓÉ `TArray<FHTItemNetInfo>` ¸ÄÎª `TArray<uint8> ItemPayload`£¨`0x8a3d9f0` ·´ĞòÁĞ»¯£º10 ×Ö½ÚÍ· `version=3`¡¢`compressed=0|1`¡¢`int32 bitCount`¡¢`uint32 FCrc::MemCrc32(body, bitCount)` + `FNetBitReader` ¸ºÔØ£©¡£
+- `FCharacterItemNetInfo`£¨288 ¡ú 360 ×Ö½Ú£©£º`StolenAbility` ¸ÄÎª `FStolenAbilityNetInfo`£¨`TSoftClassPtr AbilityClass` + `TSoftClassPtr TargetAvatarClass` + `float TargetAtk`£»`0x8a3d9f0` ÒÔ `EngineNetVer=28 < 29` ·´ĞòÁĞ»¯£¬Ã¿¸ö `TSoftClassPtr` ×ß `0x18f6290 -> 0x17e2630 -> 0x1794c30 -> 0x17e25a0 -> 0x1507480` ¶ÁÈ¡µ¥¸ö `FString`£¬¿ÕÂ·¾¶Ğ´ `int32(0)`£©£¬²¢ÔÚ `DecorationEquipData` ºóĞÂÔö `TArray<FDecorationEmojiEquipData> DecorationEmojiEquipData`£»¾­Ñé×Ö¶ÎÔÚ·´ÉäÀàĞÍÖĞÎª `EXP`¡£
+- Ã¶¾ÙÎ»¿í£º`EAppearanceMsgCToS` ÉÏ½çÉıÖÁ 9£¨Î»¿íÓÉ 3 Î»ÔöÖÁ **4 Î»**£©£»`ENotifyItemType` Óë `EAppearanceMsgSToC` ÈÔ±£³Ö 7 Î»Óë 3 Î»¡£
 
-åœ¨ä»“åº“æ ¹ç›®å½•è¿è¡Œä»¥ä¸‹æ£€æŸ¥ï¼ˆç¬¬äºŒè¡Œéœ€è¦æœ¬æœº 1.6.5 åŸå§‹å¿«ç…§å’Œ SDKï¼›å…¥å£å›ç¯ä½¿ç”¨ä¸´æ—¶è´¦å·ã€ä¸´æ—¶ SQLite å’Œç‹¬ç«‹ç«¯å£ï¼‰ï¼š
+ÔÚ²Ö¿â¸ùÄ¿Â¼ÔËĞĞÒÔÏÂ¼ì²é£¨µÚ¶şĞĞĞèÒª±¾»ú 1.6.5 Ô­Ê¼¿ìÕÕºÍ SDK£»Èë¿Ú»Ø»·Ê¹ÓÃÁÙÊ±ÕËºÅ¡¢ÁÙÊ± SQLite ºÍ¶ÀÁ¢¶Ë¿Ú£©£º
 
 ```powershell
 python tools/generate_nte_165_profile.py --check
@@ -56,13 +56,19 @@ python tools/verify_entry_165.py
 .\Program\bin\Debug\net10.0\MintServer.exe --check-profile 1.6.5
 ```
 
-`--check-profile` ä¸ `--check-profile 1.6.5` å½“å‰å‡é¢„æœŸé€€å‡ºç ä¸º **0**ã€‚æœåŠ¡ç«¯é»˜è®¤å‘å¸ƒç‰ˆæœ¬å·²å‡çº§è‡³ **1.6.5**ï¼ˆ`MintServerProtocol.ClientVersion = "1.6.5"`ï¼‰ã€‚`sdk-network-evidence.json` ä¸­çš„ `packet_verified` ä»è¯šå®ä¿ç•™ `false`ï¼Œ`entry_verification.status` ä¸º `code_evidence_verified_pending_real_client`ï¼š1.6.5 çœŸå® `HTGame.exe` è¿›æœä»¥åŠæŠ½å¡ã€å…»æˆã€ä¼ é€ã€é‚®ä»¶ä¸è§’è‰²åˆ‡æ¢ç­‰å®Œæ•´ç©æ³•é€åŒ…æŠ“åŒ…ä»å¾…å®æœºéªŒæ”¶ã€‚
+`--check-profile` Óë `--check-profile 1.6.5` µ±Ç°¾ùÔ¤ÆÚÍË³öÂëÎª **0**¡£·şÎñ¶ËÄ¬ÈÏ·¢²¼°æ±¾ÒÑÉı¼¶ÖÁ **1.6.5**£¨`MintServerProtocol.ClientVersion = "1.6.5"`£©¡£`sdk-network-evidence.json` ÖĞµÄ `packet_verified` ÈÔ³ÏÊµ±£Áô `false`£¬`entry_verification.status` Îª `code_evidence_verified_pending_real_client`£º1.6.5 ÕæÊµ `HTGame.exe` ½ø·şÒÔ¼°³é¿¨¡¢Ñø³É¡¢´«ËÍ¡¢ÓÊ¼şÓë½ÇÉ«ÇĞ»»µÈÍêÕûÍæ·¨Öğ°ü×¥°üÈÔ´ıÊµ»úÑéÊÕ¡£
 
-### 1.5.14 å†å²åè®®è¯æ®ï¼ˆå·²å½’æ¡£ï¼‰
+### 2026-12-19 Í¬¹¹½¨ĞÂÍæ·¨ RPC Óë¸´ÖÆÉùÃ÷
 
-2026-12-12 æ ¸å¯¹çš„æ„å»ºä¸º `8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`ï¼Œ`NetworkVersion = 1039291632`ã€‚æœ¬æœº `G:\EbonCore-Dumper\out\sdk\CppSDK` çš„ç±»å‹æ¥è‡ª `injected_20261212_164351_23304/sdk_snapshot_1`ï¼Œç½‘ç»œæ˜ å°„æ¥è‡ªåŒæ„å»º `injected_20261206_005055_30360`ã€‚åè€…æœ‰ 60 ä¸ªç±»ç¼“å­˜ï¼Œä¸¤ä¸ªæ¥æºå…±æœ‰çš„ 21 ä¸ªå¤åˆ¶å¸ƒå±€ä¸€è‡´ã€‚SDK æ ‡è®°ä¸º `observed_partial`ï¼Œ1497 ä¸ª RPC ä¸­ä»æœ‰ 293 ä¸ªæ²¡æœ‰è§‚æµ‹åˆ°è¿è¡Œæ—¶ç´¢å¼•ã€‚æœåŠ¡ç«¯å½“å‰éœ€è¦çš„ **119 ä¸ª RPCã€17 ä¸ªå¸ƒå±€ä¸Šç•Œå’Œ 197 ä¸ªå­—æ®µ**å·²ç»‘å®šã€‚è¯¦è§ [SDK è¯æ®](../docs/protocol-update/2026-12-05/sdk-network-evidence.json)ã€‚
+½ÏĞÂµÄÍ¬¹¹½¨ dump ²¹Â¼ÁË 71 ¸öÄ¿±ê RPC ºÍ 24 ¸öĞÂÔö¸´ÖÆÀà¡£ÍêÕû `Parameters.hpp` ²ÎÊıÔªÊı¾İ¡¢Àà³ÉÔ±¡¢À´Ô´ SHA-256 ºÍÖğ RPC ÍøÂç»º´æĞ£Ñé¼û [ĞÂÍæ·¨ RPC ²¹Â¼](../docs/NEW_GAMEPLAY_RPC_165.md) Óë `docs/protocol-update/2026-12-19/gameplay-rpc-evidence.json`¡£ÔÚÄ¿±ê RPC ÖĞ½ö 41 ¸öÈ¡µÃÓë owner ¾«È·Æ¥ÅäµÄ `RuntimeFieldIndices` ¼°»º´æ¼ÇÂ¼£¬ÆäÓà 30 Ïî²»ÌîÔì wire index£»profile Áí¼ÓÍ¬¹¹½¨ `ServerExitGameplay` Ãªµã¡£ºóĞø²¢Èë `NetMulticast_NotifyOracleStoneOpen` ¼°Á½ÌõÓĞ»º´æÒÀ¾İµÄ gait RPC£¬Buff ·´Ó¦ RPC ÔÚÁ½¸öÖ¤¾İ¼¯¼äÈ¥ÖØºó£¬profile ¹² 164 ¸öÎ¨Ò»Ö±½Ó°ó¶¨£¬`packet_verified=false` ±£³Ö²»±ä¡£ÍêÕû²¼¾ÖÖ¤¾İÁí¼ÇÂ¼ 95 ¸öĞÂÕ½¶·ÊôĞÔºÍ 3 ¸ö UGC Èü³µ×Ö¶Î¡£`HTVehicleComponent.maintainDiscountFromCitySkill` µÄÔ­Ê¼ FieldNetIndex=2 ÒÑ¹Ì¶¨£»ÒòÈ±ÉÙ raw RepLayout command bytes£¬handle 3 ±ê¼ÇÎª derived¡£`HTAchievementComponent` Ã»ÓĞ×ÔÉí cache£¬Ö»µÇ¼Ç ActorComponent ¼Ì³Ğ handle 1/2£»ÕâÁ½Ïî²¼¾ÖÄÉÈë Profile£¬µ«²»Î±Ôì raw bytes£¬±£³Ö `packet_verified=false`¡£22:37 µÄ `injected_20261219_223735_33764` ²¶»ñËäÍê³É¶ÔÏó·´Éä£¬µ« `sdk_validated_subset=false` ÇÒÃ»ÓĞ `runtime_mapping.json`£¬Ã»ÓĞ½«Æäµ±×÷ÍøÂç²¼¾ÖÖ¤¾İ¡£`packet_verified=false` ±£³Ö²»±ä¡£
 
-åœ¨ä»“åº“æ ¹ç›®å½•è¿è¡Œä»¥ä¸‹æ£€æŸ¥ã€‚ç¬¬äºŒè¡Œéœ€è¦æœ¬æœºä¸¤ä»½åŸå§‹å¿«ç…§å’Œ SDKã€‚å…¥å£å›ç¯ä½¿ç”¨ä¸´æ—¶è´¦å·ã€ä¸´æ—¶ SQLite å’Œç‹¬ç«‹ç«¯å£ã€‚
+Ä¿Ç°ÊµÏÖ `ServerSetFormationPersistent` ºÍ `ServerSetCampPlanName` ´æµµÊÂÎñ¡¢cache-backed `ServerSetGaitRPC` ×´Ì¬»ú£»TPS lean; `ServerUpdateTPSVehicleAim` remains fail-closed Ö»ÔÚ¼İÊ»Ì¬ÓëÓĞĞ§ÔØ¾ßÒıÓÃÍ¬Ê±³ÉÁ¢Ê±½ÓÊÜ¡£ÆäÓàĞÂ Server RPC fail-closed£»ĞÂÔö actor ÉùÃ÷ÉĞÎ´È«²¿±ä³É¿É¹¹Ôì¸´ÖÆ¶ÔÏó¡£RPC Ó³Éä¡¢build¡¢ºÏ³É»Ø»·²»´ú±íÕæÊµ¿Í»§¶ËÊµ»úÑéÊÕ¡£
+
+### 1.5.14 ÀúÊ·Ğ­ÒéÖ¤¾İ£¨ÒÑ¹éµµ£©
+
+2026-12-12 ºË¶ÔµÄ¹¹½¨Îª `8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657`£¬`NetworkVersion = 1039291632`¡£±¾»ú `G:\EbonCore-Dumper\out\sdk\CppSDK` µÄÀàĞÍÀ´×Ô `injected_20261212_164351_23304/sdk_snapshot_1`£¬ÍøÂçÓ³ÉäÀ´×ÔÍ¬¹¹½¨ `injected_20261206_005055_30360`¡£ºóÕßÓĞ 60 ¸öÀà»º´æ£¬Á½¸öÀ´Ô´¹²ÓĞµÄ 21 ¸ö¸´ÖÆ²¼¾ÖÒ»ÖÂ¡£SDK ±ê¼ÇÎª `observed_partial`£¬1497 ¸ö RPC ÖĞÈÔÓĞ 293 ¸öÃ»ÓĞ¹Û²âµ½ÔËĞĞÊ±Ë÷Òı¡£·şÎñ¶Ëµ±Ç°ĞèÒªµÄ **119 ¸ö RPC¡¢17 ¸ö²¼¾ÖÉÏ½çºÍ 197 ¸ö×Ö¶Î**ÒÑ°ó¶¨¡£Ïê¼û [SDK Ö¤¾İ](../docs/protocol-update/2026-12-05/sdk-network-evidence.json)¡£
+
+ÔÚ²Ö¿â¸ùÄ¿Â¼ÔËĞĞÒÔÏÂ¼ì²é¡£µÚ¶şĞĞĞèÒª±¾»úÁ½·İÔ­Ê¼¿ìÕÕºÍ SDK¡£Èë¿Ú»Ø»·Ê¹ÓÃÁÙÊ±ÕËºÅ¡¢ÁÙÊ± SQLite ºÍ¶ÀÁ¢¶Ë¿Ú¡£
 
 ```powershell
 python tools/generate_nte_1514_profile.py --check
@@ -71,14 +77,14 @@ python tools/verify_entry_1514.py
 .\Program\bin\Debug\net10.0\MintServer.exe --check-profile 1.5.14
 ```
 
-`verify_entry_1514.py` æ£€æŸ¥æœ¬åœ°ç™»å½•ã€GameSDK 1120/1106/1117/1649ã€UDP Joinã€PlayerStateã€è–„è·çš„å…«ä¸ªèƒ½åŠ›å…ƒç´ ã€è§’è‰²æ¥ç®¡ã€åº“å­˜ç™»è®°ä¸é‡è½½ï¼ˆ3ã€43ï¼‰ã€é¦–æ¬¡ç§»åŠ¨å’Œè–„è· â†’ æ›³å°”æ² â†’ è–„è·ã€‚è§’è‰²ä¸æ­¦å™¨é€šé“æ ¹æ®æœ¬æ¬¡è¿æ¥çš„ archetype å¯¼å‡ºè¯†åˆ«ã€‚1.5.14 ç°æœ‰ä»£ç å¯¹æœªç‹¬ç«‹è§‚æµ‹çš„å­ç±»ä½¿ç”¨è–„è·æ¨¡æ¿ï¼Œæ›³å°”æ²çš„å›ç¯ä¸è¯æ˜å¥¹çš„ç‹¬ç«‹å¸ƒå±€ã€‚æ—§ç‰ˆæœ¬åªå‘ä¼šè¯æ˜¾ç¤ºæœ‰å¤åˆ¶å¸ƒå±€çš„é˜Ÿå‘˜ï¼Œä¿ç•™å…¶ä½™è§’è‰²çš„åº“å­˜å’Œå·²ä¿å­˜çš„ç¼–é˜Ÿæ§½ã€‚
+`verify_entry_1514.py` ¼ì²é±¾µØµÇÂ¼¡¢GameSDK 1120/1106/1117/1649¡¢UDP Join¡¢PlayerState¡¢±¡ºÉµÄ°Ë¸öÄÜÁ¦ÔªËØ¡¢½ÇÉ«½Ó¹Ü¡¢¿â´æµÇ¼ÇÓëÖØÔØ£¨3¡¢43£©¡¢Ê×´ÎÒÆ¶¯ºÍ±¡ºÉ ¡ú Ò·¶ûãå ¡ú ±¡ºÉ¡£½ÇÉ«ÓëÎäÆ÷Í¨µÀ¸ù¾İ±¾´ÎÁ¬½ÓµÄ archetype µ¼³öÊ¶±ğ¡£1.5.14 ÏÖÓĞ´úÂë¶ÔÎ´¶ÀÁ¢¹Û²âµÄ×ÓÀàÊ¹ÓÃ±¡ºÉÄ£°å£¬Ò·¶ûãåµÄ»Ø»·²»Ö¤Ã÷ËıµÄ¶ÀÁ¢²¼¾Ö¡£¾É°æ±¾Ö»Ïò»á»°ÏÔÊ¾ÓĞ¸´ÖÆ²¼¾ÖµÄ¶ÓÔ±£¬±£ÁôÆäÓà½ÇÉ«µÄ¿â´æºÍÒÑ±£´æµÄ±à¶Ó²Û¡£
 
-`--check-profile` ä¸ `--check-profile 1.5.14` å‡å·²è§£é™¤å¯åŠ¨é˜»æ–­ï¼Œå½“å‰é¢„æœŸé€€å‡ºç ä¸º **0**ã€‚æœåŠ¡ç«¯é»˜è®¤å‘å¸ƒç‰ˆæœ¬å·²å‡çº§è‡³ **1.5.14**ï¼ˆ`MintServerProtocol.ClientVersion = "1.5.14"`ï¼‰ï¼›`1.3.10`ã€`1.5.6` ä¸ `1.5.13` å¯åŠ¨å…¥å£å·²æŒ‰æ·˜æ±°ç­–ç•¥æ‹’ç»ï¼Œå†å²åè®®ç»‘å®šä»…ä¿ç•™äº `tests/MintServer.Tests/Historical*.Generated.cs` ä¾›ç¦»çº¿å•æµ‹å¯¹ç…§ã€‚
+`--check-profile` Óë `--check-profile 1.5.14` ¾ùÒÑ½â³ıÆô¶¯×è¶Ï£¬µ±Ç°Ô¤ÆÚÍË³öÂëÎª **0**¡£·şÎñ¶ËÄ¬ÈÏ·¢²¼°æ±¾ÒÑÉı¼¶ÖÁ **1.5.14**£¨`MintServerProtocol.ClientVersion = "1.5.14"`£©£»`1.3.10`¡¢`1.5.6` Óë `1.5.13` Æô¶¯Èë¿ÚÒÑ°´ÌÔÌ­²ßÂÔ¾Ü¾ø£¬ÀúÊ·Ğ­Òé°ó¶¨½ö±£ÁôÓÚ `tests/MintServer.Tests/Historical*.Generated.cs` ¹©ÀëÏßµ¥²â¶ÔÕÕ¡£
 
-å½“å‰ä¾æ®åŒ…æ‹¬ï¼š`NetworkVersion = 1039291632` åŒè¯»æ ¡éªŒã€119 RPC / 197 å­—æ®µ / 17 ä¸Šç•Œå…¨éƒ¨å¯¹é½ã€åŒæ„å»º `2026-12-12` `network_code_evidence.json`ï¼ˆå« `BP_PlayerStateBase_C` `+0x490` è™šè¡¨å‡½æ•°å— `0x81f3c30` ä¸ `GameplayAbilitySpecContainer::NetDeltaSerialize` å— `0x5010610`ï¼‰ï¼Œä»¥åŠ 2026-12-13 å®æœº `HTGame.exe` è¿›é—¨éªŒè¯ï¼ˆå·²éªŒè¯ç™»å½•ã€GameSDK ä¸è¿›é—¨è¿›å…¥å¤§ä¸–ç•Œï¼‰ã€‚`sdk-network-evidence.json` ä¸­çš„ `packet_verified` ä»è¯šå®ä¿ç•™ `false`ï¼šæŠ½å¡ã€å…»æˆã€ä¼ é€ã€é‚®ä»¶ä¸è§’è‰²åˆ‡æ¢ç­‰å®Œæ•´ç©æ³•é€åŒ…æŠ“åŒ…å®¡æŸ¥ï¼Œä»¥åŠ `DT_Character` è¶…å‡ºè–„è·å›é€€æ¨¡æ¿å¤–çš„ç‹¬ç«‹å­ç±»å¸ƒå±€ï¼Œä»å¾…åç»­å®æœºæŠ“åŒ…è¡¥é½ã€‚
+µ±Ç°ÒÀ¾İ°üÀ¨£º`NetworkVersion = 1039291632` Ë«¶ÁĞ£Ñé¡¢119 RPC / 197 ×Ö¶Î / 17 ÉÏ½çÈ«²¿¶ÔÆë¡¢Í¬¹¹½¨ `2026-12-12` `network_code_evidence.json`£¨º¬ `BP_PlayerStateBase_C` `+0x490` Ğé±íº¯Êı¿é `0x81f3c30` Óë `GameplayAbilitySpecContainer::NetDeltaSerialize` ¿é `0x5010610`£©£¬ÒÔ¼° 2026-12-13 Êµ»ú `HTGame.exe` ½øÃÅÑéÖ¤£¨ÒÑÑéÖ¤µÇÂ¼¡¢GameSDK Óë½øÃÅ½øÈë´óÊÀ½ç£©¡£`sdk-network-evidence.json` ÖĞµÄ `packet_verified` ÈÔ³ÏÊµ±£Áô `false`£º³é¿¨¡¢Ñø³É¡¢´«ËÍ¡¢ÓÊ¼şÓë½ÇÉ«ÇĞ»»µÈÍêÕûÍæ·¨Öğ°ü×¥°üÉó²é£¬ÒÔ¼° `DT_Character` ³¬³ö±¡ºÉ»ØÍËÄ£°åÍâµÄ¶ÀÁ¢×ÓÀà²¼¾Ö£¬ÈÔ´ıºóĞøÊµ»ú×¥°ü²¹Æë¡£
 
-#### éªŒæ”¶è®°å½•
+#### ÑéÊÕ¼ÇÂ¼
 
-[ç”Ÿæˆå™¨](../tools/generate_nte_1514_profile.py) é¦–å…ˆæ ¸å¯¹ `sdk-network-evidence.json` ä¸­çš„ `entry_verification`ï¼ˆç»‘å®šåŒæ„å»º `network_code_evidence.json` çš„ `BP_PlayerStateBase_C` `+0x490`ã€`GameplayAbilitySpecContainer::NetDeltaSerialize` å¯æ‰§è¡Œå—ä¸å®æœºè¿›é—¨ç¡®è®¤è®°å½•ï¼‰ï¼Œé€šè¿‡åå³è§£é™¤å¸¸è§„å¯åŠ¨é—¨ç¦ï¼ˆ`CanStart = true`ï¼‰ã€‚æ­¤å¤–æ”¯æŒä»åŒç›®å½•è¯»å–å¯é€‰çš„ `entry-acceptance.json` å’Œ `custom-wire-evidence.json` å®Œæ•´å®æœºé€åŒ…å®¡æ ¸æŠ¥å‘Šï¼šå‰è€…è®°å½•åŸç‰ˆå®¢æˆ·ç«¯å…¨ç©æ³•è§‚æµ‹ï¼Œåè€…è®°å½•åŸç”Ÿçº¿æ ¼å¼å®¡æ ¸ï¼›åœ¨æœªè¡¥å……è¿™ä¸¤ä»½å®Œæ•´æŠ“åŒ…æŠ¥å‘Šå‰ï¼Œ`packet_verified` ä»è¯šå®ä¿ç•™ä¸º `false`ã€‚`exporter_packet_verified` ä¿ç•™ SDK è‡ªèº«å£°æ˜ï¼Œ`packet_verified` å–å†³äºç‹¬ç«‹çš„å®Œæ•´é€åŒ…éªŒæ”¶ã€‚ç”Ÿæˆå™¨æ£€æŸ¥æŠ¥å‘Šä¸€è‡´æ€§å’Œæ¥æºç»‘å®šï¼ŒåŸå§‹ææ–™ä»éœ€äººå·¥å®¡æ ¸ã€‚
+[Éú³ÉÆ÷](../tools/generate_nte_1514_profile.py) Ê×ÏÈºË¶Ô `sdk-network-evidence.json` ÖĞµÄ `entry_verification`£¨°ó¶¨Í¬¹¹½¨ `network_code_evidence.json` µÄ `BP_PlayerStateBase_C` `+0x490`¡¢`GameplayAbilitySpecContainer::NetDeltaSerialize` ¿ÉÖ´ĞĞ¿éÓëÊµ»ú½øÃÅÈ·ÈÏ¼ÇÂ¼£©£¬Í¨¹ıºó¼´½â³ı³£¹æÆô¶¯ÃÅ½û£¨`CanStart = true`£©¡£´ËÍâÖ§³Ö´ÓÍ¬Ä¿Â¼¶ÁÈ¡¿ÉÑ¡µÄ `entry-acceptance.json` ºÍ `custom-wire-evidence.json` ÍêÕûÊµ»úÖğ°üÉóºË±¨¸æ£ºÇ°Õß¼ÇÂ¼Ô­°æ¿Í»§¶ËÈ«Íæ·¨¹Û²â£¬ºóÕß¼ÇÂ¼Ô­ÉúÏß¸ñÊ½ÉóºË£»ÔÚÎ´²¹³äÕâÁ½·İÍêÕû×¥°ü±¨¸æÇ°£¬`packet_verified` ÈÔ³ÏÊµ±£ÁôÎª `false`¡£`exporter_packet_verified` ±£Áô SDK ×ÔÉíÉùÃ÷£¬`packet_verified` È¡¾öÓÚ¶ÀÁ¢µÄÍêÕûÖğ°üÑéÊÕ¡£Éú³ÉÆ÷¼ì²é±¨¸æÒ»ÖÂĞÔºÍÀ´Ô´°ó¶¨£¬Ô­Ê¼²ÄÁÏÈÔĞèÈË¹¤ÉóºË¡£
 
-ä¸¤ä¸ªæŠ¥å‘Šå…±ç”¨ `release`ã€`module_sha256`ã€`network_version`ã€`projection_sha256`ã€`evidence_kind` å’Œ `checks`ã€‚`projection_sha256` ç”±ä¸Šé¢çš„ `--check` è¾“å‡ºï¼Œè¦†ç›–æ¥æºæŒ‡çº¹ã€æ¯”å¯¹ç»“æœåŠåè®®ç»‘å®šã€‚`REVIEW_FILES` ä¸­åˆ—æœ‰å„æŠ¥å‘Šçš„å¿…éœ€æ£€æŸ¥åå’Œæ¥æºç±»åˆ«ã€‚æ¯é¡¹çš„ `file` å¿…é¡»æ˜¯ `review/` ä¸‹çš„ç›¸å¯¹è·¯å¾„ï¼Œ`sha256` æ˜¯å¯¹åº”è„±æ• JSON çš„æ–‡ä»¶å“ˆå¸Œã€‚æ¯ä»½ JSON åŒ…å«æ„å»ºã€åè®®æŠ•å½±æŒ‡çº¹ã€æ¥æºç±»åˆ«ã€æ£€æŸ¥å `check`ã€å®¡æ ¸ç»“æœ `result` å’Œå…·ä½“è§‚æµ‹ `observations`ã€‚å…¥å£æŠ¥å‘Šéœ€è¦†ç›–å®åŒ…æ˜ å°„ã€å…«ä¸ªèƒ½åŠ›å…ƒç´ ã€ä¸¤ç§åº“å­˜é€šçŸ¥ã€GameSDK æ¶ˆæ¯åŠç©æ³•éªŒæ”¶ã€‚çº¿æ ¼å¼æŠ¥å‘Šè¿˜éœ€æ ¸å¯¹ `inventory_property_counts`ã€‚æœ¬åœ°å›ç¯æ—¥å¿—åªç”¨äºæ’æŸ¥æœåŠ¡ç«¯ï¼Œä¸èƒ½ä½œä¸ºå®æœºæŠ¥å‘Šã€‚
+Á½¸ö±¨¸æ¹²ÓÃ `release`¡¢`module_sha256`¡¢`network_version`¡¢`projection_sha256`¡¢`evidence_kind` ºÍ `checks`¡£`projection_sha256` ÓÉÉÏÃæµÄ `--check` Êä³ö£¬¸²¸ÇÀ´Ô´Ö¸ÎÆ¡¢±È¶Ô½á¹û¼°Ğ­Òé°ó¶¨¡£`REVIEW_FILES` ÖĞÁĞÓĞ¸÷±¨¸æµÄ±ØĞè¼ì²éÃûºÍÀ´Ô´Àà±ğ¡£Ã¿ÏîµÄ `file` ±ØĞëÊÇ `review/` ÏÂµÄÏà¶ÔÂ·¾¶£¬`sha256` ÊÇ¶ÔÓ¦ÍÑÃô JSON µÄÎÄ¼ş¹şÏ£¡£Ã¿·İ JSON °üº¬¹¹½¨¡¢Ğ­ÒéÍ¶Ó°Ö¸ÎÆ¡¢À´Ô´Àà±ğ¡¢¼ì²éÃû `check`¡¢ÉóºË½á¹û `result` ºÍ¾ßÌå¹Û²â `observations`¡£Èë¿Ú±¨¸æĞè¸²¸ÇÊµ°üÓ³Éä¡¢°Ë¸öÄÜÁ¦ÔªËØ¡¢Á½ÖÖ¿â´æÍ¨Öª¡¢GameSDK ÏûÏ¢¼°Íæ·¨ÑéÊÕ¡£Ïß¸ñÊ½±¨¸æ»¹ĞèºË¶Ô `inventory_property_counts`¡£±¾µØ»Ø»·ÈÕÖ¾Ö»ÓÃÓÚÅÅ²é·şÎñ¶Ë£¬²»ÄÜ×÷ÎªÊµ»ú±¨¸æ¡£

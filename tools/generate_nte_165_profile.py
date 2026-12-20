@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path, PureWindowsPath
+import re
 import struct
 
 from generate_nte_profile import validate_native_network_version
@@ -18,6 +19,7 @@ from generate_nte_1514_profile import (
 )
 from nte_sdk_network import inspect_network, inspect_runtime_mapping, validate_and_normalize_rep_layout
 from nte_sdk_update import evidence_text, match_command, verified_cache_owner
+import nte_165_gameplay as gameplay
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = '1.6.5'
@@ -30,7 +32,19 @@ EXPANDED = ROOT / 'docs/protocol-update/2026-11-15/out/expanded-layout-evidence.
 COMBAT = ROOT / 'docs/protocol-update/2026-11-21/combat/protocol.spec.json'
 FORMATION_DISPLAY = ROOT / 'docs/protocol-update/2026-11-22/formation-display/protocol.spec.json'
 OUTPUT = ROOT / 'NteProtocol/MintServer165.Generated.cs'
+RPC_ENUM_SOURCE = ROOT / 'NteProtocol/MintServerProtocolProfile.cs'
 WIRE_REFERENCE = ROOT / 'docs/protocol-update/2026-11-15/out/custom-wire-evidence.json'
+
+# Directly reflected HTPlayerState world-level RPCs. These are anchored by the
+# checked-in client schema/reflection exports (client/one/schema.json and
+# docs/protocol-update/2026-12-19/replication-layout-evidence.json), not by
+# class position. Keep them here until a packet capture adds them to the
+# selected SDK evidence set.
+EXTRA_CONFIRMED_RPCS_165 = [
+    ('ServerWorldLevelRPC', 'PlayerState', 897, True),
+    ('ClientWorldLevelRPC', 'PlayerState', 483, False),
+    ('ClientNotifyWorldLevelChange', 'PlayerState', 353, False),
+]
 
 WIRE_STRUCTS = {
     '/Script/GameplayAbilities.GameplayAbilitySpecContainer',
@@ -50,7 +64,7 @@ ABILITY_DELTA_DISPATCH_SHA256 = '7aac03c39f7e5775e5a23f5aacdeca61899c377d0584448
 INVENTORY_PAYLOAD_DESERIALIZE_RVA = 0x8a3d9f0
 INVENTORY_PAYLOAD_DESERIALIZE_SIZE = 1517
 INVENTORY_PAYLOAD_DESERIALIZE_SHA256 = 'd09e95179e7975b2b24d7c7bdffdeda7577fc79616198d46c2a9f575955c580e'
-ENTRY_CODE_SOURCE_SHA256 = '94713dbe409929098003eb51404c031a4f410cb2cad5ffbf73926115f72db546'
+ENTRY_CODE_SOURCE_SHA256 = 'bd01a7edc0536208f7d707256a74e2e2e26c94eaadc0a265942f0c78d906fd8f'
 ENTRY_CODE_BLOCKS = {
     'player_state_slot_0x490': (0x8472810, 2048, '5c26eba1981087506b2f5e3c7899dc62986f3c142e02e946d09a9be4a0e567fd'),
     'ability_net_delta_serialize': (0x5042ed0, 2048, '504e5c19fae6c1f5a2de96e3e4661f9eb0d3c3d638afdae04a22a0aac848b44f'),
@@ -566,6 +580,10 @@ def project(dumper_out, supplement_captures=None, *, evidence_dir=EVIDENCE.paren
 
         for cache in sup_mapping['class_net_caches']:
             owner = cache['class']
+            # Some captures enumerate several empty UObject ClassNetCache instances at distinct
+            # addresses. They have no FieldNetIndex evidence to merge or compare.
+            if not cache['entries'] and owner in caches and not caches[owner]['entries']:
+                continue
             if owner in caches:
                 if cache_signature(caches[owner]) != cache_signature(cache):
                     raise ValueError(f'Supplemental capture {sup_dir.name} disagrees on class net cache {owner}')
@@ -874,9 +892,15 @@ def load_saved_evidence(evidence_bytes, *, evidence_dir=EVIDENCE.parent):
     fields.extend(tuple(row) for row in evidence['missing_fields'])
     bounds = [key for key, *_ in evidence['bounds']] + evidence['missing_bounds']
     expected_fields = [(layout, name) for layout, name, *_ in previous['fields']]
+    required_bounds = set(projected_bounds(previous))
     if (sorted(fields) != sorted(expected_fields)
-            or sorted(bounds) != sorted(projected_bounds(previous))):
+            or not required_bounds.issubset(bounds)
+            or len(bounds) != len(set(bounds))):
         raise ValueError('Incomplete or changed 1.6.5 field/bound projection')
+    gameplay_data = gameplay.read(gameplay.EVIDENCE)
+    gameplay.project(gameplay_data, evidence)
+    import generate_nte_165_replication as replication
+    replication.project(read_json(replication.EVIDENCE), evidence)
     ability_rows = [row for row in evidence['fields'] if row[:2] == ['AbilitySystemComponent', 'activatable_abilities']]
     if len(ability_rows) != 1 or ability_rows[0][3] != 'FastArraySerializer<GameplayAbilitySpec>':
         raise ValueError('1.6.5 ActivatableAbilities must use FastArraySerializer<GameplayAbilitySpec> (bSupportsFastArrayDelta=true)')
@@ -884,6 +908,10 @@ def load_saved_evidence(evidence_bytes, *, evidence_dir=EVIDENCE.parent):
 
 
 def generate(evidence, evidence_sha256, *, evidence_dir=EVIDENCE.parent):
+    gameplay_data = gameplay.read(gameplay.EVIDENCE)
+    gameplay.project(gameplay_data, evidence)
+    import generate_nte_165_replication as replication
+    replication_data = replication.project(read_json(replication.EVIDENCE), evidence)
     quote = json.dumps
     missing = startup_gaps(evidence, evidence_dir=evidence_dir)
     version = 'null' if evidence['network_version'] is None else f"{evidence['network_version']}U"
@@ -902,19 +930,93 @@ def generate(evidence, evidence_sha256, *, evidence_dir=EVIDENCE.parent):
         '    public const int AppearanceMsgSToCBits = 3;',
         '    public const int WeaponHoldStateBits = 3;',
         '    public const int WeaponHoldStateMax = 5;',
+        '    public const int GaitBits = 3;',
+        '    public const int GaitMax = 5;',
+        '    public const int GaitRequestModeBits = 2;',
+        '    public const int GaitRequestModeMax = 3;',
         '    public static MintServerProtocolProfile Client165 { get; } = new(',
         f'        "native-{BUILD[:12]}", "{BUILD}", {version}, false,',
         '    [',
     ]
+    extra_action_fields, extra_gait_rpcs = replication.project_player_state_extras(replication_data)
+    extra_by_rpc = {}
+    for name, layout, index, server in gameplay.project(gameplay_data, evidence):
+        extra_by_rpc[name] = (name, layout, index, server)
+    for row in replication_data['rpcs']:
+        binding = (row['name'], row['layout'], row['field_net_index'], False)
+        previous = extra_by_rpc.get(row['name'])
+        if previous is not None and previous != binding:
+            raise ValueError(f'Conflicting generated RPC binding for {row["name"]}: {previous} vs {binding}')
+        extra_by_rpc[row['name']] = binding
+    for binding in extra_gait_rpcs:
+        previous = extra_by_rpc.get(binding[0])
+        if previous is not None and previous != binding:
+            raise ValueError(f'Conflicting generated RPC binding for {binding[0]}: {previous} vs {binding}')
+        extra_by_rpc[binding[0]] = binding
+    for binding in EXTRA_CONFIRMED_RPCS_165:
+        previous = extra_by_rpc.get(binding[0])
+        if previous is not None and previous != binding:
+            raise ValueError(f'Conflicting generated RPC binding for {binding[0]}')
+        extra_by_rpc[binding[0]] = binding
+    extra_rpcs = list(extra_by_rpc.values())
+    rpc_bindings = {}
+    for row in evidence['rpcs'] + extra_rpcs:
+        name, layout, index, server = row[:4]
+        binding = (name, layout, index, server)
+        previous = rpc_bindings.get(name)
+        if previous is not None and previous != binding:
+            raise ValueError(f'Conflicting generated RPC binding for {name}: {previous} vs {binding}')
+        rpc_bindings.setdefault(name, binding)
     lines.extend(f'        new(MintServerRpc.{name}, {quote(layout)}, {index}, {str(server).lower()}),'
-                 for name, layout, index, server, _, _ in evidence['rpcs'])
+                 for name, layout, index, server in rpc_bindings.values())
     lines.extend(['    ],', '    ['])
-    lines.extend(f'        new({quote(layout)}, {quote(name)}, {handle}, {quote(kind)}, {custom_index}),'
-                 for layout, name, handle, kind, custom_index, _, _ in evidence['fields'])
+    base_fields = [row[:5] for row in evidence['fields'] if row[0] != 'HTAttributeSet']
+    attribute_handles = [[row['layout'], row['field'], row['rep_layout_handle'], row['kind'], 0,
+                          row.get('derived', False)] for row in replication_data['attribute_fields']]
+    raw_handles = (base_fields
+                   + [row[:5] for row in gameplay_data['fields']]
+                   + attribute_handles
+                   + [[row['layout'], row['field'], row['rep_layout_handle'], row['kind'], 0,
+                       row.get('derived', False)] for row in replication_data['field_bindings']]
+                   + extra_action_fields)
+    by_handle = {}
+    for row in raw_handles:
+        layout, name, handle, kind, custom = row[:5]
+        derived = row[5] if len(row) > 5 else False
+        key = layout, name
+        value = (handle, kind, custom, derived)
+        if key in by_handle and by_handle[key] != value:
+            raise ValueError(f'Conflicting replicated-field projection: {layout}.{name}')
+        by_handle[key] = value
+    handles = [(layout, name, *binding) for (layout, name), binding in by_handle.items()]
+    handles.sort(key=lambda row: (row[0], row[2], row[1]))
+    lines.extend(
+        f'        new({quote(layout)}, {quote(name)}, {handle}, {"null" if kind is None else quote(kind)}, '
+        f'{custom_index}{", true" if derived else ""}),'
+        for layout, name, handle, kind, custom_index, derived in handles)
     lines.extend(['    ],', '    ['])
     lines.extend(f'        new({quote(layout)}, {maximum}),' for layout, maximum, _ in evidence['bounds'])
     lines.extend(['    ],', '    ['])
     lines.extend(f'        {quote(item)},' for item in missing)
+    lines.extend(['    ],', '    classNetCaches: ['])
+    lines.extend(
+        f'        new({quote(row["class"])}, {row["fields_base"]}U, {row["own_field_count"]}U, '
+        f'{row["exclusive_end"]}U, {row["class_checksum"]}U, '
+        + ('null' if row['super_class'] is None else quote(row['super_class'])) + '),'
+        for row in replication_data['class_net_caches'])
+    lines.extend(['    ],', '    fieldNetIndices: ['])
+    lines.extend(
+        f'        new({quote(row["class"])}, {quote(field["path"].rsplit(".", 1)[-1])}, '
+        f'{field["field_net_index"]}U, {field["checksum"]}U),'
+        for row in replication_data['class_net_caches'] for field in row['entries'])
+    lines.extend(
+        f'        new({quote(row["class"])}, {quote(row["field"])}, {row["field_net_index"]}U, null, true),'
+        for row in replication_data.get('derived_field_net_indices', []))
+    lines.extend(['    ],', '    replicationLayouts: ['])
+    lines.extend(
+        f'        new({quote(row["class"])}, {len(row["parents"])}U, {len(row["commands"])}U'
+        f'{", true" if str(row.get("evidence_kind", "")).startswith("derived") else ""}),'
+        for row in replication_data['rep_layouts'])
     lines.extend([
         '    ], clientVersion: "1.6.5");',
         f'    public static MintServerProtocolProfile CurrentClient {{ get; }} = new(',
@@ -923,6 +1025,28 @@ def generate(evidence, evidence_sha256, *, evidence_dir=EVIDENCE.parent):
         '}', '',
     ])
     return '\n'.join(lines)
+
+
+def update_gameplay_rpc_enum(gameplay_data, *, check_only):
+    text = RPC_ENUM_SOURCE.read_text(encoding='utf-8')
+    match = re.search(r'(public enum MintServerRpc\s*\{)(.*?)(\n\})', text, re.S)
+    if match is None:
+        raise ValueError('MintServerRpc enum is missing')
+    body = match.group(2)
+    values = re.findall(r'^\s*(\w+)\s*,?\s*$', body, re.M)
+    if len(values) != len(set(values)):
+        raise ValueError('MintServerRpc enum contains duplicate values')
+    names = [row['path'].rsplit('.', 1)[1] for row in gameplay_data['rpcs']]
+    if len(names) != 71 or len(set(names)) != len(names):
+        raise ValueError('The reviewed 1.6.5 gameplay API enum set changed')
+    missing = [name for name in names if name not in values]
+    if check_only:
+        if missing:
+            raise ValueError('MintServerRpc is missing gameplay declarations: ' + ', '.join(missing))
+    elif missing:
+        new_body = ''.join(f'\n    {name},' for name in missing) + body
+        RPC_ENUM_SOURCE.write_text(text[:match.start(2)] + new_body + text[match.end(2):],
+                                  encoding='utf-8', newline='\n')
 
 
 def main():
@@ -955,6 +1079,9 @@ def main():
             evidence_bytes = args.evidence.read_bytes()
             evidence = load_saved_evidence(evidence_bytes, evidence_dir=args.evidence.parent)
 
+        gameplay_data = gameplay.read(gameplay.EVIDENCE)
+        gameplay.project(gameplay_data, evidence)
+        update_gameplay_rpc_enum(gameplay_data, check_only=args.check)
         content = generate(evidence, hashlib.sha256(evidence_bytes).hexdigest(), evidence_dir=args.evidence.parent)
         if args.check:
             if not OUTPUT.is_file() or OUTPUT.read_text(encoding='utf-8') != content:
@@ -963,8 +1090,13 @@ def main():
             OUTPUT.write_text(content, encoding='utf-8', newline='\n')
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f'[FAIL] {error}\n')
-    print(f'[PASS] Bound {len(evidence["rpcs"])} RPCs and {len(evidence["fields"])} replication fields '
-          f'to client build {BUILD[:12]} (NetworkVersion={evidence["network_version"]})')
+    rpc_count = len(re.findall(r'^\s*new\(MintServerRpc\.', content, re.M))
+    field_count = len(re.findall(
+        r'^\s*new\("[^"\n]+", "[^"\n]+", \d+, (?:null|"[^"\n]+"), \d+(?:, (?:true|false))?\),$',
+        content, re.M))
+    print(f'[PASS] Bound {len(evidence["rpcs"])} base RPCs into {rpc_count} unique direct RPC bindings '
+          f'and {field_count} replication fields for client build {BUILD[:12]} '
+          f'(NetworkVersion={evidence["network_version"]})')
     status = 'disabled' if evidence['missing_evidence'] else 'ready'
     print(f'[PROFILE] Startup {status}: {len(evidence["missing_evidence"])} evidence gates; '
           f'{len(evidence["missing_fields"])} fields and {len(evidence["missing_bounds"])} bounds missing')

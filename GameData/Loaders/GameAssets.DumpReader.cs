@@ -12,8 +12,10 @@ public sealed partial class GameAssets
     {
         "DT_Character", "DT_PlayerPackData", "DT_PlayerModifyPackData", "DT_CharacterBreakthroughDataTable",
         "DT_CharacterAbilityConfig", "DT_CharacterAbilityEffectConfig", "DT_CharacterUpgradeDataTable", "DT_ItemConfig",
-        "DT_SkillDamageData", "DT_GameplayAbilityCostData", "FunctionUnlockDataTable", "DT_MenuButton",
-        "AvatarDataTable", "DT_MiniMapFogBlock", "DT_TeleportPoint", "DT_MiniMapFixedIcons"
+        "DT_SkillDamageData", "DT_MonsterSkillDamageData", "DT_SkillFightPropLimit",
+        "DT_SkillDamageGameplayModifyData", "DT_ReactionDamageData", "DT_ReactionData",
+        "DT_GameplayAbilityCostData", "FunctionUnlockDataTable", "DT_MenuButton",
+        "DT_GuideDataTable", "AvatarDataTable", "DT_MiniMapFogBlock", "DT_TeleportPoint", "DT_MiniMapFixedIcons"
     };
 
     private static void ReadDumpInputs(string directory, List<DumpBody> bodies,
@@ -87,7 +89,8 @@ public sealed partial class GameAssets
                 || values.TryGetProperty("CurrentWeapon"u8, out _) || values.TryGetProperty("OwnerCharacter"u8, out _)
                 || values.TryGetProperty("AbilityTags"u8, out _) || values.TryGetProperty("PlayMontageName"u8, out _)
                 || values.TryGetProperty("ActivatedAddGEs"u8, out _) || values.TryGetProperty("EndAbilityRemoveGEs"u8, out _)
-                || values.TryGetProperty("Amount"u8, out _) || values.TryGetProperty("SkillCostValue"u8, out _)) return true;
+                || values.TryGetProperty("Amount"u8, out _) || values.TryGetProperty("SkillCostValue"u8, out _)
+                || values.TryGetProperty("FightCalculationStaticData"u8, out _) || values.TryGetProperty("LevelSuppressData"u8, out _)) return true;
         } while (values.TryGetProperty("_super"u8, out values) && values.ValueKind == JsonValueKind.Object);
         return false;
     }

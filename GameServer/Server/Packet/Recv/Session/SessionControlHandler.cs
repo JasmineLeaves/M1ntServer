@@ -9,12 +9,20 @@ public static class SessionControlHandler
 {
     private static readonly Logger Logger = new("MintServerControl");
 
-    public static void HandleHello(MintServerConnection connection, BitReader reader)
+    public static void HandleHello(MintServerSession session, BitReader reader)
     {
+        var connection = session.Connection;
         _ = reader.Read(8);
-        _ = reader.U32();
+        var networkVersion = reader.U32();
         _ = reader.String();
         _ = reader.Read(16);
+        if (session.World.Profile.NetworkVersion is not { } expected || networkVersion != expected)
+        {
+            Logger.Warn($"Rejected Hello NetworkVersion {networkVersion} (0x{networkVersion:X8}); " +
+                        $"profile {session.World.Profile.Id} requires {session.World.Profile.NetworkVersion?.ToString() ?? "unknown"}.");
+            session.RequestClose();
+            return;
+        }
         connection.SendControl(ControlMessageId.Challenge, writer => writer.String("8B69DF87"));
     }
 

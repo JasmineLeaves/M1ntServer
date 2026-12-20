@@ -65,7 +65,7 @@ public sealed record GachaDrawOutcome(bool Success, string? FailureReason, IRead
 /// <summary>Executes Gacha/Monopoly, Gashapon machine, and Blind-box draws with durable persistence.</summary>
 public sealed class GachaService(MintServerWorld world)
 {
-    private const string FeatureKey = "gacha.v1";
+    internal const string FeatureKey = "gacha.v1";
     private readonly Random _rng = new();
 
     private PersistentGachaState LoadState(PlayerPersistence persistence)

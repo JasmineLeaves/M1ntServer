@@ -89,7 +89,8 @@ public sealed class CharacterAttributeCatalog
             ChargeMax = Value("ChargeMax"), SatietyMax = Value("SatietyMax"), ChargeEfficiency = Value("ChargeGetEfficiencyBase"),
             UnbalanceAccrueEfficiency = Value("UnbalAccrueEfficiencyBase"), UnbalanceReduceNatur = Value("UnbalReduceNatur"),
             UnbalanceReset = Value("UnbalReduceReset"), TenacityRecoverSpeed = Value("TenacityRecoverSpeed"),
-            TenacityResetTime = Value("TenacityResetTime"), Source = $"native-tables:{growth.BasePack}/{levelName}/{stageName}"
+            TenacityResetTime = Value("TenacityResetTime"), Source = $"native-tables:{growth.BasePack}/{levelName}/{stageName}",
+            Values = values.ToFrozenDictionary(StringComparer.Ordinal)
         };
         var totals = new[] { result.MaxHealth, result.Attack, result.Defense, result.CritChance, result.CritDamage,
             result.ChargeMax, result.SatietyMax, result.ChargeEfficiency, result.UnbalanceAccrueEfficiency,

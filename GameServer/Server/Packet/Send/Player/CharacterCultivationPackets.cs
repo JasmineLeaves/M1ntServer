@@ -47,7 +47,11 @@ public static class CharacterCultivationPackets
             {
                 writer.Bit(true); writer.U32(result.After.AwakenLevel);
                 writer.Bit(true); writer.Name(UnrealName.Custom(result.After.AwakenEffects.Except(result.Before.AwakenEffects, StringComparer.Ordinal).Single()));
-                writer.Bit(false); // Operations with unresolved awaken award drops are rejected before commit.
+                // Resolved awaken drops are committed and announced through the
+                // ordinary inventory SETAMOUNT/ADD stream; this optional native
+                // award payload remains absent until its reflected item-array
+                // layout is captured.
+                writer.Bit(false);
             }
         });
     }

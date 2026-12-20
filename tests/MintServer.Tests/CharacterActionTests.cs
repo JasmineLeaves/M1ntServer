@@ -93,7 +93,7 @@ internal static class CharacterActionTests
             writer.Bit(false); writer.Bit(true); writer.Bit(true); writer.F32(1.0F);
             writer.Write(8, 1); writer.Write(8, 0);
             Dispatch(session, MintServerRpc.ServerTryActivateAbilityWithEventData, writer.Buffer);
-            var response = session.World.Objects[session.World.Actions.AbilitySystemGuid].Rpcs.Single();
+            var response = session.World.Objects[session.World.Actions.AbilitySystemGuid].Rpcs.Single(rpc => rpc.Index == 19);
             Require(response.Index == 19);
             var reader = response.Data.Reader();
             Require(CharacterActionWire.Handle(reader) == 10000 && CharacterActionWire.Prediction(reader).Current == 7);
@@ -192,6 +192,78 @@ internal static class CharacterActionTests
             Require(session.World.Actions.IsInState(CharacterState.InCableCar));
             Dispatch(session, MintServerRpc.SendBreakStateRequestToServer, State(CharacterState.InCableCar, false, 2));
             Require(!session.World.Actions.IsInState(CharacterState.InCableCar));
+        });
+        Check("ServerSetGaitRPC updates sprint gait, honors holds, rejects invalid values and emits NetMulticastSetGaitRPC", () =>
+        {
+            var profile = MintServerProtocolProfiles.CurrentClient;
+            Require(profile.TryServerRpc("PlayerState", 827, out var gaitRpc) && gaitRpc == MintServerRpc.ServerSetGaitRPC);
+            Require(profile.TryRpc(MintServerRpc.NetMulticastSetGaitRPC, out var multicastIndex) && multicastIndex == 493);
+            Require(CharacterActionPackets.GaitChanged(ReferenceProtocol.Profile, 3, 3) == null);
+
+            using var session = Session(assets);
+            var world = session.World;
+            var stateGuid = world.Player.StateGuid;
+            var stateObj = world.ActorObject(stateGuid);
+            var stateLayout = stateObj.Layout;
+            Require(stateLayout.Get<uint>("gait") == 2U && stateLayout.Get<uint>("desired_gait") == 2U);
+
+            BitBuffer EncodeGait(uint gait, uint mode, string source, int priority, bool trailing = false)
+            {
+                var w = new BitWriter();
+                w.Bit(true); w.Write(MintServerProtocolProfiles.GaitBits, gait);
+                w.Bit(true); w.Write(MintServerProtocolProfiles.GaitRequestModeBits, mode);
+                w.Bit(true); w.Name(UnrealName.Custom(source));
+                w.Bit(true); w.U32(unchecked((uint)priority));
+                if (trailing) w.Bit(false);
+                return w.Buffer;
+            }
+            void DispatchState(BitBuffer data) =>
+                RpcDispatcher.Dispatch(session, stateGuid, world.Actors[stateGuid].Archetype,
+                    world.Profile.Rpc(MintServerRpc.ServerSetGaitRPC), data.Reader());
+            void RequireMulticast(uint expectedGait, uint expectedDesired)
+            {
+                var last = stateObj.Rpcs.Last();
+                Require(last.Index == 493);
+                var r = last.Data.Reader();
+                Require(r.Bit() && r.Read(3) == expectedGait && r.Bit() && r.Read(3) == expectedDesired && r.Remaining == 0);
+            }
+
+            // Desired sprint (3).
+            DispatchState(EncodeGait(3, 0, "Sprint", 0));
+            Require(world.Actions.Gait == 3U && world.Actions.DesiredGait == 3U
+                && stateLayout.Get<uint>("gait") == 3U && stateLayout.Get<uint>("desired_gait") == 3U);
+            RequireMulticast(3U, 3U);
+
+            var encoded = new BitWriter();
+            ReplicationPackets.WriteProperty(encoded, stateLayout["gait"]);
+            Require(encoded.Position == 3 && encoded.Buffer.Reader().Read(3) == 3U);
+
+            // Wrong actor is dropped.
+            var countBefore = stateObj.Rpcs.Count;
+            RpcDispatcher.Dispatch(session, world.Player.PawnGuid, world.Actors[world.Player.PawnGuid].Archetype,
+                world.Profile.Rpc(MintServerRpc.ServerSetGaitRPC), EncodeGait(1, 0, "Wrong", 0).Reader());
+            Require(world.Actions.Gait == 3U && stateObj.Rpcs.Count == countBefore);
+
+            // Hold walk (1) with priority 10, then higher hold run (2) with priority 20, then release both.
+            DispatchState(EncodeGait(1, 1, "Aim", 10));
+            Require(world.Actions.Gait == 1U && world.Actions.DesiredGait == 3U);
+            RequireMulticast(1U, 3U);
+            DispatchState(EncodeGait(2, 1, "Script", 20));
+            Require(world.Actions.Gait == 2U && world.Actions.DesiredGait == 3U);
+            RequireMulticast(2U, 3U);
+            DispatchState(EncodeGait(0, 2, "Script", 0));
+            Require(world.Actions.Gait == 1U && world.Actions.DesiredGait == 3U);
+            RequireMulticast(1U, 3U);
+            DispatchState(EncodeGait(0, 2, "Aim", 0));
+            Require(world.Actions.Gait == 3U && world.Actions.DesiredGait == 3U);
+            RequireMulticast(3U, 3U);
+
+            // Invalid enum value (4 = MoveAnim_MAX / 5 = out of range) and trailing bit are ignored.
+            countBefore = stateObj.Rpcs.Count;
+            DispatchState(EncodeGait(4, 0, "Invalid", 0));
+            DispatchState(EncodeGait(5, 0, "OutOfRange", 0));
+            DispatchState(EncodeGait(1, 0, "Trailing", 0, trailing: true));
+            Require(world.Actions.Gait == 3U && world.Actions.DesiredGait == 3U && stateObj.Rpcs.Count == countBefore);
         });
         Check("action metadata comes from tags and actual montage names", () =>
         {

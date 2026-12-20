@@ -94,19 +94,26 @@ public static class PlayerRpcPackets
     private static void WriteHotta(BitWriter writer, string name, string kind, GameAssets assets,
         MintServerProtocolProfile profile, bool showAllGameUi, uint worldLevel, uint maximumWorldLevel)
     {
-        if (!profile.UsesReferenceLayouts && name == "FunctionUnlockArray")
+        if (!profile.UsesReferenceLayouts && name is "FunctionUnlockArray" or "FinishedGuide" or "TrigGuide")
         {
-            // Current HTPlayerState declares TArray<FName>. The Hotta reader uses
-            // the same recursive property NetSerialize path as RPC parameters.
-            var functions = showAllGameUi ? assets.FunctionIds : Array.Empty<string>();
-            if (functions.Count >= ushort.MaxValue)
+            // Current HTPlayerState declares TArray<FName> for all three properties
+            // (FunctionUnlockArray, FinishedGuide at 0x3AC0, TrigGuide at 0x3AD0 in 1.6.5 Types.hpp).
+            // When ShowAllGameUi unlocks all features on entry (e.g. CityTycoon), mark one-time force
+            // guides finished so CanGuide skips their 10s input-blocking guard (Can't GuideInteract).
+            IReadOnlyList<string> values = !showAllGameUi ? [] : name switch
             {
-                throw new InvalidDataException("Current FunctionUnlockArray must contain fewer than 65,535 names.");
+                "FunctionUnlockArray" => assets.FunctionIds,
+                "FinishedGuide" => assets.ForceGuideIds,
+                _ => []
+            };
+            if (values.Count >= ushort.MaxValue)
+            {
+                throw new InvalidDataException($"Current {name} must contain fewer than 65,535 names.");
             }
-            writer.Write(16, (ushort)functions.Count);
-            foreach (var function in functions)
+            writer.Write(16, (ushort)values.Count);
+            foreach (var value in values)
             {
-                writer.Name(UnrealName.Custom(function));
+                writer.Name(UnrealName.Custom(value));
             }
             return;
         }

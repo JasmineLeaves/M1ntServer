@@ -24,13 +24,27 @@ internal sealed class PlayerFormationService(MintServerPlayerService player) : I
         var formations = data?.Formations ?? _sessionFormations ?? PlayerPersistence.DefaultFormations(characters, _player.World.Assets);
         var charactersByKey = characters.ToDictionary(row => row.Key, StringComparer.Ordinal);
         var snapshots = formations.Select(formation => new CharacterFormationSnapshot(
-            formation.Name, formation.UgcId, formation.CharacterKeys.Select(key =>
+            formation.Name, formation.UgcId, formation.Persistent, formation.PersistentOrder, formation.CharacterKeys.Select(key =>
             {
                 if (key == null || !_player.HasFormationLayout(key)) return null;
                 var character = charactersByKey[key];
                 return new FormationCharacterSnapshot(_player.World.Assets.Characters[key].CharacterId, character.Slot, character.Serial);
             }).ToArray())).ToArray();
         return new(data?.CurrentFormationIndex ?? _sessionCurrentFormationIndex, snapshots);
+    }
+
+    public bool SetPersistent(int formationIndex, bool persistent)
+    {
+        var (formations, currentIndex) = CopyFormations();
+        if (!ValidFormationIndex(formations, formationIndex)) return false;
+        var formation = formations[formationIndex];
+        if (formation.Persistent == persistent) return false;
+        formation.Persistent = persistent;
+        formation.PersistentOrder = persistent
+            ? checked(formations.Where((saved, index) => index != formationIndex && saved.Persistent)
+                .Select(saved => saved.PersistentOrder).DefaultIfEmpty(0).Max() + 1)
+            : 0;
+        return SaveFormations(formations, currentIndex);
     }
 
     public bool ActivateFormation(int formationIndex)
@@ -126,7 +140,8 @@ internal sealed class PlayerFormationService(MintServerPlayerService player) : I
             ? PlayerPersistence.DefaultFormations(data?.Characters ?? _player.DefaultRoster()
                 .Select((key, index) => new CharacterData { Key = key, Slot = checked((uint)index + 1), Serial = 1 }).ToList(), _player.World.Assets)
             : source.Select(formation => new PlayerFormationData
-                { Name = formation.Name, UgcId = formation.UgcId, CharacterKeys = formation.CharacterKeys.ToList() }).ToList();
+                { Name = formation.Name, UgcId = formation.UgcId, Persistent = formation.Persistent,
+                    PersistentOrder = formation.PersistentOrder, CharacterKeys = formation.CharacterKeys.ToList() }).ToList();
         return (formations, data?.CurrentFormationIndex ?? _sessionCurrentFormationIndex);
     }
 
@@ -179,7 +194,8 @@ internal sealed class PlayerFormationService(MintServerPlayerService player) : I
         var location = changed == null || _player.World.Profile.UsesReferenceLayouts ? ((uint Index, BitBuffer Data)?)null
             : _player.World.PacketProjection.SetLocation(_player.World.Profile, _player.World.Actors[_player.PawnGuid].Position, _player.LastMove?.ControlRotation);
         var copy = formations.Select(formation => new PlayerFormationData
-            { Name = formation.Name, UgcId = formation.UgcId, CharacterKeys = formation.CharacterKeys.ToList() }).ToList();
+            { Name = formation.Name, UgcId = formation.UgcId, Persistent = formation.Persistent,
+                PersistentOrder = formation.PersistentOrder, CharacterKeys = formation.CharacterKeys.ToList() }).ToList();
         if (_player.Persistence != null)
         {
             _player.Persistence.Update(data =>

@@ -12,6 +12,40 @@ public static class CharacterActionPackets
         writer.Bit(true); writer.Name(UnrealName.Custom(outgoing));
         return (profile.Rpc(MintServerRpc.ClientChangeCharacter), writer.Buffer);
     }
+
+    public static (uint Index, BitBuffer Data)? IgnoreCooldownsAndCosts(MintServerProtocolProfile profile,
+        bool ignoreCooldowns, bool ignoreCosts)
+    {
+        if (profile.UsesReferenceLayouts
+            || !profile.TryFieldNetIndex("/Script/HTGame.HTAbilitySystemComponent", "ClientIgnoreCooldownsAndCosts", out var binding)
+            || !profile.TryLayoutBound("AbilitySystemComponent", out var maxIndex)
+            || binding.FieldNetIndex >= maxIndex)
+        {
+            return null;
+        }
+        var writer = new BitWriter();
+        // Both parameters are BoolProperty (offset 0 bCoolDown, offset 1 bCost); UE RPC bools carry no presence bit.
+        writer.Bit(ignoreCooldowns);
+        writer.Bit(ignoreCosts);
+        return (binding.FieldNetIndex, writer.Buffer);
+    }
+
+    public static (uint Index, BitBuffer Data)? GaitChanged(MintServerProtocolProfile profile, uint gait, uint desiredGait)
+    {
+        if (profile.UsesReferenceLayouts
+            || !profile.TryRpc(MintServerRpc.NetMulticastSetGaitRPC, out var rpcIndex)
+            || !profile.TryLayoutBound("PlayerState", out var maxIndex)
+            || rpcIndex >= maxIndex)
+        {
+            return null;
+        }
+        var writer = new BitWriter();
+        writer.Bit(true);
+        writer.Write(MintServerProtocolProfiles.GaitBits, gait);
+        writer.Bit(true);
+        writer.Write(MintServerProtocolProfiles.GaitBits, desiredGait);
+        return (rpcIndex, writer.Buffer);
+    }
     public static (uint Index, BitBuffer Data) Activation(MintServerProtocolProfile profile,
         uint handle, CurrentPredictionKey key, bool accepted, BitBuffer? eventData = null)
     {

@@ -2,6 +2,7 @@ using MintServer.GameServer.Game.MintServer.Domain;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using MintServer.Authentication;
 using MintServer.Configuration;
 using MintServer.Database;
 using MintServer.GameServer.Game.MintServer;
@@ -15,6 +16,7 @@ using MintServer.GameServer.Server.Packet.Recv;
 using MintServer.GameServer.Server.Packet.Recv.Player;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
+using MintServer.NteProtocol.GameSdk;
 using MintServer.NteProtocol.Wire;
 
 namespace MintServer.Tests;
@@ -469,54 +471,54 @@ internal static class GachaAndSupplementTests
                     var bobId = SocialAndGachaWire.WrapInt64(bob);
                     Friend(int.MaxValue, bobId);
                     Require(friendReplies.Count == 0 && db.Social.Snapshot(bob).Requests.Count == 0);
-                    Friend(FriendRpcType.RemarkUpdate, bobId, SocialAndGachaWire.WrapString("Stranger"));
-                    Require(friendReplies.Count == 0 && !persistence.Snapshot.Features.ContainsKey("social.remarks.v1"));
-                    Friend(FriendRpcType.RequestResult, bobId, SocialAndGachaWire.WrapBool(false));
+                    Friend(ServerFriendRpcType.ReplyRequest, bobId, SocialAndGachaWire.WrapBool(false));
                     Require(friendReplies.Count == 0);
+                    Friend(ServerFriendRpcType.SendRequest, bobId);
+                    Require(db.Social.Snapshot(bob).Requests.Single().Id == alice && db.Social.OutgoingRequests(alice).Single().Id == bob);
+                    db.Social.ChangeRelationship(alice, bob, "remove");
                     db.Social.ChangeRelationship(bob, alice, "request");
-                    Friend(FriendRpcType.RequestResult, bobId, SocialAndGachaWire.WrapBool(true));
+                    Friend(ServerFriendRpcType.ReplyRequest, bobId, SocialAndGachaWire.WrapBool(true));
                     Require(db.Social.IsFriend(alice, bob) && db.Social.IsFriend(bob, alice));
-                    bool Online()
                     {
-                        Friend(FriendRpcType.OnlineState, bobId);
-                        var reader = friendReplies.Single().Data.Reader();
-                        var msg = SocialAndGachaWire.ReadHottaRpcMessage(reader);
-                        Require(msg.MessageType == FriendRpcType.OnlineState && SocialAndGachaWire.UnwrapInt64(msg.Parameters[0]) == bob);
-                        return SocialAndGachaWire.UnwrapBool(msg.Parameters[1]);
+                        var reply = SocialAndGachaWire.ReadHottaRpcMessage(friendReplies.Single().Data.Reader());
+                        Require(reply.MessageType == ClientFriendRpcType.RequestReply
+                            && reply.Parameters[0].Type == ParameterWrapperType.UInt64
+                            && SocialAndGachaWire.UnwrapInt64(reply.Parameters[0]) == bob
+                            && SocialAndGachaWire.UnwrapBool(reply.Parameters[1])
+                            && SocialAndGachaWire.UnwrapBool(reply.Parameters[2]));
                     }
-                    Require(!Online());
-                    var peerConfig = new MintServerConfiguration { ProtocolProfile = profile.ClientVersion, UnlockAllCharacters = false };
-                    using (var peer = new MintServerWorld(assets, peerConfig, db, packetProjection: new PlayerPacketProjection()))
+                    Friend(ServerFriendRpcType.RefreshList, SocialAndGachaWire.WrapInt32(0));
+                    Require(SocialAndGachaWire.ReadHottaRpcMessage(friendReplies.Single().Data.Reader()).MessageType == ClientFriendRpcType.RefreshDelegate);
+                    Friend(ServerFriendRpcType.RecommendList);
+                    Require(SocialAndGachaWire.ReadHottaRpcMessage(friendReplies.Single().Data.Reader()).MessageType == ClientFriendRpcType.RecommendRefresh);
                     {
-                        peer.Player.LoadAccount(db, bob);
-                        var peerConn = new MintServerConnection(new(1, 2, new(IPAddress.Loopback, 12346)), 100, 200, _ => { });
-                        using var peerSession = new MintServerSession(peerConn, peer, peers);
-                        peers.Add(peerSession);
-                        Require(!Online());
-                        peerSession.Login("bob");
-                        peerSession.Join();
-                        Require(Online());
-                        peerSession.RequestClose();
-                        Require(!Online());
+                        var cacheDelivery = new GameSdkMapDelivery();
+                        using var cacheSub = cacheDelivery.Bind(world.UniqueId!, IPAddress.Loopback);
+                        world.AttachMapDelivery(cacheDelivery);
+                        var cacheReq = new BitWriter();
+                        SocialAndGachaWire.WriteHottaRpcMessage(cacheReq, new(
+                            [SocialAndGachaWire.WrapInt64(0), SocialAndGachaWire.WrapEnum(ServerUserCacheRpcType.ReadTypeDetail)],
+                            ServerUserCacheRpcType.ReadData));
+                        RpcDispatcher.Dispatch(session, stateGuid, stateArchetype,
+                            profile.Rpc(MintServerRpc.Server_UserCache_RPC), cacheReq.Buffer.Reader());
+                        Require(cacheSub.CustomDataReader.TryRead(out var cacheFrame)
+                            && cacheFrame.DataType == (int)CustomDataType.UserCache);
+                        world.AttachMapDelivery(null);
                     }
-                    Require(!Online());
-                    peers.Clear();
-                    Friend(FriendRpcType.BlockResult, bobId, SocialAndGachaWire.WrapBool(true));
+                    Friend(ServerFriendRpcType.RemoveFriend, bobId, SocialAndGachaWire.WrapBool(true));
                     Require(!db.Social.IsFriend(bob, alice) && db.Social.Snapshot(alice).Blocked.Single().Id == bob);
-                    Friend(FriendRpcType.OnlineState, bobId);
-                    Require(friendReplies.Count == 0);
-                    Friend(FriendRpcType.BlockResult, bobId, SocialAndGachaWire.WrapBool(false));
+                    {
+                        var rem = SocialAndGachaWire.ReadHottaRpcMessage(friendReplies.Single().Data.Reader());
+                        Require(rem.MessageType == ClientFriendRpcType.RemoveResult
+                            && rem.Parameters[0].Type == ParameterWrapperType.UInt64
+                            && SocialAndGachaWire.UnwrapInt64(rem.Parameters[0]) == bob
+                            && SocialAndGachaWire.UnwrapBool(rem.Parameters[1]));
+                    }
+                    db.Social.ChangeRelationship(alice, bob, "unblock");
                     db.Social.ChangeRelationship(bob, alice, "request");
-                    Friend(FriendRpcType.RequestResult, bobId, SocialAndGachaWire.WrapBool(true));
-                    Friend(FriendRpcType.RemarkUpdate, bobId, SocialAndGachaWire.WrapString("Test"));
-                    Friend(FriendRpcType.RemarkUpdate, bobId, SocialAndGachaWire.WrapString(""));
-                    Require(persistence.Current.Features["social.remarks.v1"].Deserialize<Dictionary<long, string>>()!.Count == 0);
-                    friendReplies.Clear();
-                    var friendRemark = new BitWriter();
-                    SocialAndGachaWire.WriteHottaRpcMessage(friendRemark,
-                        new([SocialAndGachaWire.WrapInt64(bob), SocialAndGachaWire.WrapString("BestFriend")], FriendRpcType.RemarkUpdate));
-                    RpcDispatcher.Dispatch(session, stateGuid, stateArchetype, profile.Rpc(MintServerRpc.Server_Friend_RPC), friendRemark.Buffer.Reader());
-                    Require(world.ActorObject(stateGuid).Rpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.Client_Friend_RPC)));
+                    Friend(ServerFriendRpcType.ReplyRequest, bobId, SocialAndGachaWire.WrapBool(true));
+                    Friend(ServerFriendRpcType.RemoveFriend, bobId, SocialAndGachaWire.WrapBool(false));
+                    Require(!db.Social.IsFriend(bob, alice) && db.Social.Snapshot(alice).Blocked.Count == 0);
 
                     // 5. Player profile edit RPC (signature, birthday, avatar)
                     world.ActorObject(stateGuid).Rpcs.Clear();
@@ -778,7 +780,7 @@ internal static class GachaAndSupplementTests
                     Require(!controllerRpcs.Any(r => r.Index == profile.Rpc(MintServerRpc.ClientRetryClientRestart)));
                 }
 
-                // Reconnect & verify persistence of gacha state, blind-box skip, emojis, remarks, and chat history
+                // Reconnect & verify persistence of gacha state, blind-box skip, emojis, and chat history
                 var reloaded = db.LoadPlayer(alice)!;
                 var gachaJson = reloaded.Features["gacha.v1"].Deserialize<PersistentGachaState>()!;
                 Require(gachaJson.SkipBlindBoxAnim);
@@ -788,8 +790,6 @@ internal static class GachaAndSupplementTests
 
                 var savedEmojis = reloaded.Features["social.emojis.v1"].Deserialize<string[]>()!;
                 Require(savedEmojis.SequenceEqual(["E_Wave", "E_Heart"]));
-                var remarks = reloaded.Features["social.remarks.v1"].Deserialize<Dictionary<long, string>>()!;
-                Require(remarks[bob] == "BestFriend");
                 var chatHistory = new SocialService(db.Social).History(alice, SocialService.Gm.Id);
                 Require(chatHistory.Any(m => m.Text == "[emoji] mint_smile"));
                 Require(reloaded.Signature == "Hello MintServer");

@@ -69,6 +69,11 @@ def main():
               'controlled HTPlayerCharacter replicates server Authority role, AutonomousProxy remote role and WeaponHoldState over UDP')
         check(len(client.properties[(4, 'AbilitySystemComponent')]['spawned_attributes']) == 1,
               'AbilitySystemComponent replicates SpawnedAttributes with the pawn AttributeSet over UDP')
+        ignore_rpcs = [args for ch, owner, opcode, args in client.rpcs
+                       if ch == 4 and owner == 'AbilitySystemComponent' and opcode == 71]
+        check(len(ignore_rpcs) == 1 and ignore_rpcs[0].length == 2
+              and ignore_rpcs[0].read(1) == 1 and ignore_rpcs[0].read(1) == 1,
+              'AbilitySystemComponent sends ClientIgnoreCooldownsAndCosts(true, true) over UDP')
         rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10000, 7))
         check(not response(rows, 'AbilitySystemComponent', 18), 'unpossessed pawn cannot activate abilities over UDP')
         client.rpc(3, 69, Bits().packed(client.actors[4][0]))
@@ -106,21 +111,65 @@ def main():
         rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10000, 11))
         check(len(response(rows, 'AbilitySystemComponent', 18)) == 1, 'valid action after malformed input proves UDP remains usable')
         component_rpc(client, 'AbilitySystemComponent', 40, end(10000, 11))
+        ps = client.properties[(5, 'PlayerState')]
+        check(ps['strength_max'] == 100.0 and ps['strength_current'] == 100.0
+              and abs(ps['dodge_consume_coe'] - (-0.9)) < 1e-6
+              and ps['gait'] == 2 and ps['desired_gait'] == 2,
+              'PlayerState replicates full stamina, max reduction coefficients and default running gait over UDP')
         rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10001, 12))
         check(len(response(rows, 'AbilitySystemComponent', 18)) == 1
-              and client.properties[(5, 'PlayerState')]['strength_current'] == 85.0,
-              'evade deducts table strength cost and replicates strength_current over UDP')
+              and client.properties[(5, 'PlayerState')]['strength_current'] == 100.0,
+              'evade keeps infinite strength_current full over UDP')
         component_rpc(client, 'AbilitySystemComponent', 40, end(10001, 12))
-        rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10003, 13))
-        check(len(response(rows, 'AbilitySystemComponent', 18)) == 1
-              and client.properties[(4, 'AbilitySystemComponent')]['charge_current'] == 0.0,
-              'ultimate deducts table charge cost and replicates charge_current over UDP')
-        component_rpc(client, 'AbilitySystemComponent', 40, end(10003, 13))
+        # Verify ServerSetGaitRPC (827) -> NetMulticastSetGaitRPC (493) and replicated gait/desired_gait.
+        rep_evidence = json.loads((ROOT / 'docs/protocol-update/2026-12-19/replication-layout-evidence.json').read_bytes())
+        ps_cache = next(c for c in rep_evidence['class_net_caches'] if c['class'] == '/Script/HTGame.HTPlayerState')
+        ps_rpcs = {e['path'].rsplit('.', 1)[-1]: e['field_net_index'] for e in ps_cache['entries']}
+        def set_gait(new_gait, mode, source, priority):
+            before = len(client.rpcs)
+            args = (Bits().write(3, new_gait).write(1, 1).write(2, mode)
+                    .write(1, 1).name(source).write(1, 1).write(32, priority & 0xFFFFFFFF))
+            client.rpc(5, ps_rpcs['ServerSetGaitRPC'], args)
+            return [bits for ch, owner, opcode, bits in client.rpcs[before:]
+                    if ch == 5 and owner == 'PlayerState' and opcode == ps_rpcs['NetMulticastSetGaitRPC']]
+        gait_replies = set_gait(3, 0, 'Sprint', 0)
+        check(len(gait_replies) == 1
+              and gait_replies[0].read(1) == 1 and gait_replies[0].read(3) == 3
+              and gait_replies[0].read(1) == 1 and gait_replies[0].read(3) == 3
+              and gait_replies[0].pos == gait_replies[0].length
+              and client.properties[(5, 'PlayerState')]['gait'] == 3
+              and client.properties[(5, 'PlayerState')]['desired_gait'] == 3,
+              'ServerSetGaitRPC enables sprint (3) and returns NetMulticastSetGaitRPC(3, 3) over UDP')
+        hold_replies = set_gait(1, 1, 'Aim', 10)
+        check(len(hold_replies) == 1
+              and hold_replies[0].read(1) == 1 and hold_replies[0].read(3) == 1
+              and hold_replies[0].read(1) == 1 and hold_replies[0].read(3) == 3
+              and client.properties[(5, 'PlayerState')]['gait'] == 1
+              and client.properties[(5, 'PlayerState')]['desired_gait'] == 3,
+              'ServerSetGaitRPC Hold overrides effective gait while preserving desired sprint')
+        release_replies = set_gait(0, 2, 'Aim', 0)
+        check(len(release_replies) == 1
+              and release_replies[0].read(1) == 1 and release_replies[0].read(3) == 3
+              and release_replies[0].read(1) == 1 and release_replies[0].read(3) == 3
+              and client.properties[(5, 'PlayerState')]['gait'] == 3
+              and client.properties[(5, 'PlayerState')]['desired_gait'] == 3,
+              'ServerSetGaitRPC ReleaseHold restores sprint gait over UDP')
+        rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10002, 13))
+        check(len(response(rows, 'AbilitySystemComponent', 18)) == 1,
+              'skill activation succeeds immediately without cooldown')
+        component_rpc(client, 'AbilitySystemComponent', 40, end(10002, 13))
         rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10003, 14))
-        check(len(response(rows, 'AbilitySystemComponent', 17)) == 1,
-              'ultimate activation fails when charge is insufficient')
+        check(len(response(rows, 'AbilitySystemComponent', 18)) == 1
+              and client.properties[(4, 'AbilitySystemComponent')]['charge_current'] == 100.0,
+              'ultimate keeps charge_current full over UDP')
+        component_rpc(client, 'AbilitySystemComponent', 40, end(10003, 14))
+        rows = component_rpc(client, 'AbilitySystemComponent', 49, activation(10003, 15))
+        check(len(response(rows, 'AbilitySystemComponent', 18)) == 1
+              and client.properties[(4, 'AbilitySystemComponent')]['charge_current'] == 100.0,
+              'ultimate can be activated again immediately with full charge')
+        component_rpc(client, 'AbilitySystemComponent', 40, end(10003, 15))
         # Verify ServerTryActivateAbilityWithEventData (50) returns ClientActivateAbilitySucceedWithEventData (19)
-        with_event = (Bits().write(1, 1).write(32, 10000).write(1, 1).write(1, 1).append(prediction(15))
+        with_event = (Bits().write(1, 1).write(32, 10000).write(1, 1).write(1, 1).append(prediction(16))
                       .write(1, 1).write(1, 0).write(1, 0).name('Event.Ability.Trigger')
                       .packed(0).packed(0).packed(0).packed(0)
                       .write(1, 0).write(1, 1).write(1, 1).append(Bits(struct.pack('<f', 1.0)))
@@ -137,7 +186,7 @@ def main():
         client.rpc(4, rpc['ServerSetCurrentWeaponHoldState'], Bits().write(3, 4))
         check(client.properties[(4, 'HTPlayerCharacter')]['weapon_hold_state'] == 4,
               'ServerSetCurrentWeaponHoldState accepts 1.6.5 HoldWeapon_BackByMontage (4) over UDP')
-        component_rpc(client, 'AbilitySystemComponent', 40, end(10000, 15))
+        component_rpc(client, 'AbilitySystemComponent', 40, end(10000, 16))
         server.stop()
         assert_released(server)
         check(not list(server.directory.rglob('*.sqlite3')), 'regression leaves user saves untouched and releases ports')

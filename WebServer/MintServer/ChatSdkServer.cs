@@ -15,7 +15,7 @@ namespace MintServer.WebServer.MintServer;
 /// <summary>Independent ChatSDK server (REST routing/history + TCP pwim_proto push/messaging).</summary>
 public sealed class ChatSdkServer : IDisposable
 {
-    private const long GmAccountId = 0;
+    private const long GmAccountId = SocialDefaults.GmAccountId;
     private static readonly Logger Logger = new("MintServerChatSDK");
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly MintServerConfiguration _config;
@@ -215,8 +215,9 @@ public sealed class ChatSdkServer : IDisposable
 
     private async Task HandleIncomingMessageAsync(ChatSession sender, PwimImMessage incoming, CancellationToken ct)
     {
-        if (!long.TryParse(incoming.To, out var recipientId) || recipientId < 0)
+        if (!long.TryParse(incoming.To, out var wireRecipientId) || wireRecipientId < 0)
             throw new InvalidDataException("Invalid ChatSDK recipient UID.");
+        var recipientId = SocialDefaults.FromWireUid(wireRecipientId);
 
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var seq = Interlocked.Increment(ref _sequence);
@@ -225,9 +226,27 @@ public sealed class ChatSdkServer : IDisposable
 
         if (_social != null)
         {
-            var gmReply = recipientId == GmAccountId ? BuildGmReply(incoming.Content) : null;
-            persisted = _social.Send(sender.AccountId, recipientId, incoming.Content, gmReply);
-            if (persisted.Count > 0) msgId = persisted[0].Id;
+            var gmReply = recipientId == GmAccountId ? SocialDefaults.BuildBotReply(incoming.Content) : null;
+            try
+            {
+                persisted = _social.Send(sender.AccountId, recipientId, incoming.Content, gmReply);
+                if (persisted.Count > 0) msgId = persisted[0].Id;
+            }
+            catch (ArgumentException ex)
+            {
+                var rejectAck = new PwimAck(
+                    AppId: incoming.AppId,
+                    To: sender.AccountId.ToString(),
+                    DeviceId: sender.DeviceId,
+                    Type: PwimAckType.SendMsgAck,
+                    StateCode: PwimAckCode.Success,
+                    MessageAck: [new PwimMessageAck(0, (int)incoming.Type, incoming.RequestId, nowMs, seq, 1, ex.Message)],
+                    Uid: sender.AccountId.ToString(),
+                    SubAppId: incoming.SubAppId,
+                    RequestId: incoming.RequestId);
+                await sender.SendAsync(PwimProto.EncodeFrame(PwimCmd.Ack, PwimProto.EncodeAck(rejectAck)), ct);
+                return;
+            }
         }
 
         var ack = new PwimAck(
@@ -244,37 +263,39 @@ public sealed class ChatSdkServer : IDisposable
 
         if (recipientId == GmAccountId)
         {
-            var replyText = persisted is { Count: >= 2 } ? persisted[1].Text : BuildGmReply(incoming.Content);
+            var replyText = persisted is { Count: >= 2 } ? persisted[1].Text : SocialDefaults.BuildBotReply(incoming.Content);
             var replyId = persisted is { Count: >= 2 } ? persisted[1].Id : Interlocked.Increment(ref _sequence);
             var gmMsg = new PwimImMessage(
                 AppId: incoming.AppId,
-                From: "0",
-                To: sender.AccountId.ToString(),
+                From: SocialDefaults.ToWireUid(GmAccountId).ToString(),
+                To: SocialDefaults.ToWireUid(sender.AccountId).ToString(),
                 Type: PwimMessageType.Chat,
                 SubType: PwimSubType.Text,
                 MsgId: replyId,
                 Content: replyText,
                 ServerTime: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 ServerSeq: Interlocked.Increment(ref _sequence),
-                Uid: sender.AccountId.ToString(),
+                Uid: SocialDefaults.ToWireUid(sender.AccountId).ToString(),
                 SubAppId: incoming.SubAppId);
             var push = PwimProto.EncodeFrame(PwimCmd.Msg, PwimProto.EncodeMessageList(
-                new PwimMessageList(sender.AccountId.ToString(), sender.DeviceId, [gmMsg], incoming.AppId, incoming.SubAppId)));
+                new PwimMessageList(SocialDefaults.ToWireUid(sender.AccountId).ToString(), sender.DeviceId,
+                    [gmMsg], incoming.AppId, incoming.SubAppId)));
             await sender.SendAsync(push, ct);
         }
         else if (_online.TryGetValue(recipientId, out var target))
         {
             var delivered = incoming with
             {
-                From = sender.AccountId.ToString(),
-                To = recipientId.ToString(),
+                From = SocialDefaults.ToWireUid(sender.AccountId).ToString(),
+                To = SocialDefaults.ToWireUid(recipientId).ToString(),
                 MsgId = msgId,
                 ServerTime = nowMs,
                 ServerSeq = seq,
-                Uid = recipientId.ToString()
+                Uid = SocialDefaults.ToWireUid(recipientId).ToString()
             };
             var push = PwimProto.EncodeFrame(PwimCmd.Msg, PwimProto.EncodeMessageList(
-                new PwimMessageList(recipientId.ToString(), target.DeviceId, [delivered], incoming.AppId, incoming.SubAppId)));
+                new PwimMessageList(SocialDefaults.ToWireUid(recipientId).ToString(), target.DeviceId,
+                    [delivered], incoming.AppId, incoming.SubAppId)));
             await target.SendAsync(push, ct);
         }
     }
@@ -313,7 +334,7 @@ public sealed class ChatSdkServer : IDisposable
                 "/user/rest/logout" => new { code = 0, msg = "ok" },
                 "/user/rest/blacklistV2" => BuildBlacklistResponse(Param("uid")),
                 "/msg/rest/historymsgs" or "/msg/rest/sessionhistorymsgs" or "/msg/rest/synchistorymsgs" or "/msg/rest/getunreadmsgs" =>
-                    BuildHistoryResponse(Param("uid"), Param("targetId"), Param("limit")),
+                    BuildHistoryResponse(Param("uid"), Param("targetId"), Param("before"), Param("limit")),
                 "/session/rest/getsessionsV2" or "/session/rest/sessioninfo" => BuildSessionsResponse(Param("uid")),
                 _ => new { code = 0, msg = "ok", path }
             };
@@ -353,30 +374,53 @@ public sealed class ChatSdkServer : IDisposable
 
     private object BuildOnlineResponse(string uidText)
     {
-        var online = long.TryParse(uidText, out var uid) && (uid == GmAccountId || _online.ContainsKey(uid));
+        var online = long.TryParse(uidText, out var wireUid)
+            && (SocialDefaults.FromWireUid(wireUid) == GmAccountId || _online.ContainsKey(SocialDefaults.FromWireUid(wireUid)));
         return new { code = 0, msg = "ok", data = new { uid = uidText, online } };
     }
 
     private object BuildOnlineBatchResponse(string uidsText)
     {
         var list = uidsText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(u => new { uid = u, online = long.TryParse(u, out var id) && (id == GmAccountId || _online.ContainsKey(id)) })
-            .ToArray();
+            .Select(u =>
+            {
+                var online = long.TryParse(u, out var wireUid)
+                    && (SocialDefaults.FromWireUid(wireUid) == GmAccountId
+                        || _online.ContainsKey(SocialDefaults.FromWireUid(wireUid)));
+                return new { uid = u, online };
+            }).ToArray();
         return new { code = 0, msg = "ok", data = list };
     }
 
     private object BuildUserInfoResponse(string uidText)
     {
-        if (uidText == "0")
-            return new { code = 0, msg = "ok", data = new { uid = "0", nickname = "GM", avatar = PlayerData.DefaultAvatarId, online = true } };
-        if (_social != null && long.TryParse(uidText, out var uid))
+        if (long.TryParse(uidText, out var wireUid))
         {
-            try
+            var uid = SocialDefaults.FromWireUid(wireUid);
+            if (uid == GmAccountId)
+                return new
+                {
+                    code = 0,
+                    msg = "ok",
+                    data = new { uid = SocialDefaults.ToWireUid(uid).ToString(), nickname = SocialDefaults.GmName,
+                        avatar = SocialDefaults.GmAvatarId, online = true }
+                };
+            if (_social != null)
             {
-                var p = _social.Profile(uid);
-                return new { code = 0, msg = "ok", data = new { uid = p.Id.ToString(), nickname = p.Name, avatar = p.AvatarId, online = _online.ContainsKey(uid) } };
+                try
+                {
+                    var p = _social.Profile(uid);
+                    return new
+                    {
+                        code = 0,
+                        msg = "ok",
+                        data = new { uid = SocialDefaults.ToWireUid(p.Id).ToString(), nickname = p.Name,
+                            avatar = p.AvatarId, online = _online.ContainsKey(uid) }
+                    };
+                }
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
             }
-            catch (InvalidOperationException) { }
         }
         return new { code = 0, msg = "ok", data = new { uid = uidText, nickname = uidText, avatar = PlayerData.DefaultAvatarId, online = false } };
     }
@@ -391,25 +435,35 @@ public sealed class ChatSdkServer : IDisposable
         return new { code = 0, msg = "ok", data = Array.Empty<string>() };
     }
 
-    private object BuildHistoryResponse(string uidText, string targetText, string limitText)
+    private object BuildHistoryResponse(string uidText, string targetText, string beforeText, string limitText)
     {
-        if (_social != null && long.TryParse(uidText, out var uid) && long.TryParse(targetText, out var target))
+        if (_social != null && long.TryParse(uidText, out var wireUid) && long.TryParse(targetText, out var wireTarget))
         {
-            var limit = int.TryParse(limitText, out var parsed) && parsed is > 0 and <= 200 ? parsed : 50;
-            var history = _social.History(uid, target, long.MaxValue, limit);
-            return new
+            var uid = SocialDefaults.FromWireUid(wireUid);
+            var target = SocialDefaults.FromWireUid(wireTarget);
+            var before = long.TryParse(beforeText, out var parsedBefore) && parsedBefore > 0 ? parsedBefore : long.MaxValue;
+            var limit = int.TryParse(limitText, out var parsed) && parsed is > 0 and <= 100 ? parsed : 50;
+            try
             {
-                code = 0,
-                msg = "ok",
-                data = history.Select(m => new
+                var history = _social.History(uid, target, before, limit);
+                return new
                 {
-                    msgId = m.Id,
-                    from = m.SenderId.ToString(),
-                    to = m.RecipientId.ToString(),
-                    content = m.Text,
-                    serverTime = DateTimeOffset.TryParse(m.CreatedUtc, out var dt) ? dt.ToUnixTimeMilliseconds() : 0L
-                }).ToArray()
-            };
+                    code = 0,
+                    msg = "ok",
+                    data = history.Select(m => new
+                    {
+                        msgId = m.Id,
+                        from = SocialDefaults.ToWireUid(m.SenderId).ToString(),
+                        to = SocialDefaults.ToWireUid(m.RecipientId).ToString(),
+                        content = m.Text,
+                        serverTime = DateTimeOffset.TryParse(m.CreatedUtc, out var dt) ? dt.ToUnixTimeMilliseconds() : 0L
+                    }).ToArray()
+                };
+            }
+            catch (ArgumentException ex)
+            {
+                return new { code = 1, msg = ex.Message, data = Array.Empty<object>() };
+            }
         }
         return new { code = 0, msg = "ok", data = Array.Empty<object>() };
     }
@@ -419,21 +473,21 @@ public sealed class ChatSdkServer : IDisposable
         if (_social != null && long.TryParse(uidText, out var uid))
         {
             var snap = _social.Snapshot(uid);
-            var sessions = new[] { new { targetId = "0", name = "GM", online = true } }
-                .Concat(snap.Friends.Select(f => new { targetId = f.Id.ToString(), name = f.Name, online = _online.ContainsKey(f.Id) }))
+            var sessions = new[] { new { targetId = SocialDefaults.ToWireUid(GmAccountId).ToString(), name = SocialDefaults.GmName, avatar = SocialDefaults.GmAvatarId, online = true } }
+                .Concat(snap.Friends.Select(f => new { targetId = SocialDefaults.ToWireUid(f.Id).ToString(), name = f.Name, avatar = f.AvatarId, online = _online.ContainsKey(f.Id) }))
                 .ToArray();
             return new { code = 0, msg = "ok", data = sessions };
         }
-        return new { code = 0, msg = "ok", data = new[] { new { targetId = "0", name = "GM", online = true } } };
+        return new { code = 0, msg = "ok", data = new[] { new { targetId = SocialDefaults.ToWireUid(GmAccountId).ToString(), name = SocialDefaults.GmName, avatar = SocialDefaults.GmAvatarId, online = true } } };
     }
 
     private bool TryAuthenticate(string uidText, string token, out long accountId)
     {
         accountId = 0;
         if (!long.TryParse(uidText, out var uid) || uid <= 0) return false;
-        if (_config.NativeLoginEnabled && _authentication != null && !string.IsNullOrEmpty(token))
+        if (_config.NativeLoginEnabled && _authentication != null)
         {
-            if (_authentication.AuthorizesGameSdk(uidText, token))
+            if (!string.IsNullOrEmpty(token) && _authentication.AuthorizesGameSdk(uidText, token))
             {
                 accountId = uid;
                 return true;
@@ -443,16 +497,6 @@ public sealed class ChatSdkServer : IDisposable
         accountId = uid;
         return true;
     }
-
-    private static string BuildGmReply(string text) => text.Trim().ToLowerInvariant() switch
-    {
-        "help" or "/help" or "帮助" => "我是 MintServer GM。已接入本地独立 ChatSDK 服务，消息已持久化保存；管理员指令请仍在服务端控制台执行。",
-        _ when text.TrimStart().StartsWith("/account", StringComparison.OrdinalIgnoreCase)
-            || text.TrimStart().StartsWith("account ", StringComparison.OrdinalIgnoreCase)
-            || text.TrimStart().StartsWith("/create", StringComparison.OrdinalIgnoreCase) =>
-            "创建账号只允许管理员从服务端控制台执行。私聊消息不会执行 GM 管理指令。",
-        _ => "我是 MintServer GM 机器人。发送 /help 查看帮助。"
-    };
 
     private static Dictionary<string, string> ParseQuery(string? query)
     {

@@ -5,6 +5,8 @@ public sealed record FormationCharacterSnapshot(string CharacterId, uint Slot, u
 public sealed record CharacterFormationSnapshot(
     string Name,
     string UgcId,
+    bool Persistent,
+    long PersistentOrder,
     IReadOnlyList<FormationCharacterSnapshot?> Slots);
 
 public sealed record PlayerFormationsSnapshot(

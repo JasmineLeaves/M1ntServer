@@ -97,15 +97,49 @@ public enum MonopolyRpcMsgSToC : byte
     SetCurDiceSkinResponse = 13,
 }
 
-public static class FriendRpcType
+public enum EFriendState : byte
 {
-    public const int SyncList = 46;
-    public const int RequestResult = 48;
-    public const int BlockResult = 49;
+    Stranger = 0,
+    Apply = 1,
+    BeApply = 2,
+    Reject = 3,
+    Friend = 4,
+    Delete = 5,
+    Blacklist = 6,
+    InBlacklist = 7,
+    RecentContacts = 8,
+    PlayStation = 9,
+    PlayStationBlacklist = 10,
+    Recommend = 11,
+}
+
+/// <summary>Client-to-server Server_Friend_RPC message types verified on 1.6.5 live captures.</summary>
+public static class ServerFriendRpcType
+{
+    public const int RefreshList = 51;
+    public const int SendRequest = 52;
+    public const int ReplyRequest = 53;
+    public const int RemoveFriend = 54;
+    public const int RecommendList = 59;
+}
+
+/// <summary>Server-to-client Client_Friend_RPC message types verified on 1.6.5 captures and client switch 0x81e38f0.</summary>
+public static class ClientFriendRpcType
+{
+    public const int RefreshDelegate = 46;
+    public const int RequestReply = 48;
+    public const int RemoveResult = 49;
     public const int RemarkUpdate = 50;
     public const int OnlineState = 51;
-    public const int RemoveOrReject = 53;
-    public const int RefreshList = 54;
+    public const int RecommendRefresh = 54;
+}
+
+/// <summary>Client-to-server Server_UserCache_RPC message types verified on 1.6.5 live captures.</summary>
+public static class ServerUserCacheRpcType
+{
+    public const int ReadData = 72;
+    public const int ReadTypeDetail = 100;
+    public const int ReadTypeIncomingRequest = 103;
 }
 
 public enum EditPlayerInfoCToS : int
@@ -330,6 +364,12 @@ public static class SocialAndGachaWire
 
     public static ParameterWrapperEntry WrapInt64(long value) =>
         new(ParameterWrapperType.Int64, null, BuildBytes(ms => WriteInt64(ms, value)));
+
+    public static ParameterWrapperEntry WrapUInt64(ulong value) =>
+        new(ParameterWrapperType.UInt64, null, BuildBytes(ms => WriteInt64(ms, unchecked((long)value))));
+
+    public static ParameterWrapperEntry WrapEnum(int value) =>
+        new(ParameterWrapperType.Enum, null, BuildBytes(ms => WriteInt32(ms, value)));
 
     public static ParameterWrapperEntry WrapString(string value) =>
         new(ParameterWrapperType.String, null, BuildBytes(ms => WriteArchiveString(ms, value)));

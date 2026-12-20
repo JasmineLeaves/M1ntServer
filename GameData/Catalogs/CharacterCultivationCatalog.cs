@@ -17,7 +17,15 @@ public sealed record CharacterSkillDefinition(string Id, string Tag, byte Type,
 
 }
 public sealed record CharacterAwakenDefinition(string Id, IReadOnlyDictionary<string, uint> SkillBonuses,
-    IReadOnlyList<EffectModifier> Modifiers, string? MissingEvidence);
+    IReadOnlyList<EffectModifier> Modifiers, string? MissingEvidence)
+{
+    /// <summary>Permanent gameplay effects that must be installed on the live GAS actor.</summary>
+    public IReadOnlyList<string> BuffEffects { get; init; } = [];
+    /// <summary>The awakening stage represented by this choice (Effect3/resonance_3 both map to 3).</summary>
+    public uint SelectionStage { get; init; }
+    public bool IsResonance { get; init; }
+    public string? RequiredQuest { get; init; }
+}
 public sealed record CharacterCultivationDefinition(string ExperiencePack,
     IReadOnlyDictionary<uint, CharacterBreakthroughStep> Breakthroughs,
     uint MaximumAwakenLevel, IReadOnlyList<CultivationCost> AwakenCost,
@@ -26,6 +34,8 @@ public sealed record CharacterCultivationDefinition(string ExperiencePack,
 {
     public IReadOnlySet<uint> AwakenAwardStages { get; init; } = new HashSet<uint>();
     public bool UnknownAwakenAwardSchedule { get; init; }
+    public IReadOnlyDictionary<uint, IReadOnlyList<CultivationCost>> AwakenRewards { get; init; }
+        = FrozenDictionary<uint, IReadOnlyList<CultivationCost>>.Empty;
 }
 public sealed record CharacterExperienceRules(bool UsesTargetLevelRow, string CurrencyId, long CurrencyNumerator,
     long CurrencyDenominator, bool RetainOverflow, string Source, bool ReturnOverflowCards = false);

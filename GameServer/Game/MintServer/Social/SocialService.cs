@@ -7,12 +7,27 @@ namespace MintServer.GameServer.Game.MintServer.Social;
 /// <summary>Server-owned friendships, remarks and chat history.</summary>
 public sealed class SocialService(ISocialStore store)
 {
-    public static SocialProfile Gm { get; } = new(0, "GM", 1, PlayerData.DefaultAvatarId, true);
+    public static SocialProfile Gm => SocialDefaults.Gm;
 
     public SocialSnapshot Snapshot(long accountId)
     {
         var snapshot = store.Snapshot(accountId);
         return snapshot with { Friends = new[] { Gm }.Concat(snapshot.Friends).ToArray() };
+    }
+
+    public IReadOnlyList<SocialProfile> OutgoingRequests(long accountId) => store.OutgoingRequests(accountId);
+
+    public IReadOnlyList<SocialProfile> Recommendations(long accountId, int limit = 20) =>
+        store.Recommendations(accountId, limit);
+
+    public SocialProfileDetails ProfileDetails(long accountId) =>
+        accountId == Gm.Id ? SocialDefaults.GmDetails : store.ProfileDetails(accountId);
+
+    internal static Dictionary<long, string> ReadRemarks(PlayerData? data)
+    {
+        const string key = "social.remarks.v1";
+        if (data?.Features.TryGetValue(key, out var saved) != true) return [];
+        return saved.Deserialize<Dictionary<long, string>>() ?? [];
     }
 
     internal bool IsFriend(long owner, long target) => target == Gm.Id || store.IsFriend(owner, target);
@@ -38,28 +53,15 @@ public sealed class SocialService(ISocialStore store)
         if (target == Gm.Id)
         {
             _ = store.Profile(owner);
-            if (action is "request" or "accept") return "GM is already your friend.";
-            throw new ArgumentException("The built-in GM friend cannot be removed or blocked.");
+            if (action is "request" or "accept") return $"{Gm.Name} is already your friend.";
+            throw new ArgumentException($"The built-in {Gm.Name} friend cannot be removed or blocked.");
         }
         return store.ChangeRelationship(owner, target, action, requireMatch);
     }
 
     public IReadOnlyList<ChatMessage> Send(long sender, long recipient, string text) =>
-        store.Send(sender, recipient, text, recipient == Gm.Id ? Reply(text) : null);
+        store.Send(sender, recipient, text, recipient == Gm.Id ? SocialDefaults.BuildBotReply(text) : null);
 
     public IReadOnlyList<ChatMessage> History(long owner, long target, long before = long.MaxValue, int limit = 50) =>
         store.History(owner, target, before, limit);
-
-    private static string Reply(string text)
-    {
-        return text.Trim().ToLowerInvariant() switch
-        {
-            "help" or "/help" or "帮助" => "我是 MintServer GM。好友和私聊记录已在本地服务端保存；游戏内好友与 ChatSDK 接入仍待完成。创建账号请由管理员在服务端控制台使用 account create，普通私聊没有管理员权限。",
-            _ when text.TrimStart().StartsWith("/account", StringComparison.OrdinalIgnoreCase)
-                || text.TrimStart().StartsWith("account ", StringComparison.OrdinalIgnoreCase)
-                || text.TrimStart().StartsWith("/create", StringComparison.OrdinalIgnoreCase) =>
-                "创建账号只允许管理员从服务端控制台执行。私聊消息不会执行 GM 管理指令。",
-            _ => "我是 MintServer GM 机器人。发送 /help 查看帮助；当前回复可通过服务端 chat history 查看，尚未接入游戏内聊天窗口。"
-        };
-    }
 }

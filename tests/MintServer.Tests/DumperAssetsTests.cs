@@ -9,6 +9,7 @@ using MintServer.GameServer.Game.MintServer.State;
 using MintServer.GameServer.Server.MintServer;
 using MintServer.GameServer.Server.Packet.Send.Player;
 using MintServer.NteProtocol;
+using MintServer.NteProtocol.Wire;
 using System.Net;
 
 namespace MintServer.Tests;
@@ -52,6 +53,13 @@ internal static class DumperAssetsTests
                 new { row = "MenuOnly", values = new { SwitchID = new { value = 54 } } },
                 new { row = "NoSwitch", values = new { SwitchID = new { value = 0 } } },
                 new { row = "Unverified", values = new { SwitchID = new { value = 122 } } });
+            Dump("guides.jsonl", new { kind = "DataTable", @object = "/Game/DataTable/Guide/DT_GuideDataTable.DT_GuideDataTable" },
+                new { row = "Guide10041", values = new { bForceGuide = true, bCanRepeat = false } },
+                new { row = "Guide10032", values = new { bForceGuide = true, bCanRepeat = false } },
+                new { row = "//GuideCommented", values = new { bForceGuide = true, bCanRepeat = false } },
+                new { row = "---GuideDisabled", values = new { bForceGuide = true, bCanRepeat = false } },
+                new { row = "TeachRepeat", values = new { bForceGuide = true, bCanRepeat = true } },
+                new { row = "WeakGuide", values = new { bForceGuide = false, bCanRepeat = false } });
             Dump("ability.jsonl", new { kind = "ClassDefaults", @object = "/Game/Abilities/GA_Melee.Default__GA_Melee_C",
                 @class = "/Game/Abilities/GA_Melee.GA_Melee_C", is_default = true,
                 values = new { AbilityTags = new { GameplayTags = new[] { new { TagName = "Ability.Melee" } } },
@@ -116,6 +124,8 @@ internal static class DumperAssetsTests
             Require(assets.UiSwitchIds.SequenceEqual(new[] { 5, 54 })
                 && assets.Diagnostics.Any(line => line.Contains("'Unverified' has no verified numeric SwitchID", StringComparison.Ordinal)),
                 "UI switch snapshot uses captured values from both tables and skips duplicates, None and unverified IDs");
+            Require(assets.ForceGuideIds.SequenceEqual(new[] { "Guide10041", "Guide10032" }),
+                "One-time force guide list excludes commented, repeatable and weak guide rows");
             var stateRpcs = world.ActorObject(snapshot.State).Rpcs;
             var switchRpc = world.Profile.Rpc(MintServerRpc.ClientSyncSwitches);
             var unlockRpc = world.Profile.Rpc(MintServerRpc.ClientFunctionUnlock);
@@ -144,10 +154,38 @@ internal static class DumperAssetsTests
             Require(switches.Bit() && switches.Read(16) == 2
                 && switches.U32() == 5 && switches.U32() == 1 && switches.U32() == 54 && switches.U32() == 1
                 && switches.Remaining == 0, "The switch snapshot carries two Int32 fields per row and consumes the entire payload");
+            static Dictionary<string, byte[]> ReadHotta(BitBuffer packet, uint owner)
+            {
+                var reader = packet.Reader();
+                Require(reader.Bit() && reader.Read(16) == 1 && reader.Read(2) == 0, "Hotta container header");
+                Require(reader.U32() == 0 && reader.Packed() == owner, "Hotta container owner");
+                var count = reader.U32();
+                var map = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+                for (var i = 0; i < count; i++)
+                {
+                    var name = reader.Name().Text ?? throw new InvalidDataException("Expected property name");
+                    map.Add(name, reader.Bytes(checked((int)reader.U32())));
+                    Require(reader.U32() == 0, "Hotta property terminator");
+                }
+                Require(reader.Remaining == 0, "Hotta container trailing bits");
+                return map;
+            }
+            var enabledProps = ReadHotta(stateRpcs.Single(rpc => rpc.Index == world.Profile.Rpc(MintServerRpc.ClientPlayerProperties)).Data, snapshot.State.Value);
+            var finished = new BitReader(enabledProps["FinishedGuide"]);
+            Require(finished.Read(16) == 2
+                && !finished.Bit() && finished.String() == "Guide10041" && finished.U32() == 0
+                && !finished.Bit() && finished.String() == "Guide10032" && finished.U32() == 0
+                && finished.Remaining < 8 && finished.Read(finished.Remaining) == 0,
+                "ShowAllGameUi marks one-time force guides finished using full FNames");
+            var triggered = new BitReader(enabledProps["TrigGuide"]);
+            Require(triggered.Read(16) == 0 && triggered.Remaining == 0, "TrigGuide encodes an empty FName array");
             world.Config.ShowAllGameUi = false;
             stateRpcs.Clear();
             PlayerInitializationSender.QueueActorItems(world, connection);
             Require(stateRpcs.All(rpc => rpc.Index != switchRpc && rpc.Index != unlockRpc), "Disabling ShowAllGameUi suppresses switches and native unlock notifications");
+            var disabledProps = ReadHotta(stateRpcs.Single(rpc => rpc.Index == world.Profile.Rpc(MintServerRpc.ClientPlayerProperties)).Data, snapshot.State.Value);
+            var disabledFinished = new BitReader(disabledProps["FinishedGuide"]);
+            Require(disabledFinished.Read(16) == 0 && disabledFinished.Remaining == 0, "Disabling ShowAllGameUi leaves FinishedGuide empty");
             VerifyStreamingImport(root);
             VerifyLocalization(root);
             File.Delete(Path.Combine(root, "data", "menu.jsonl"));

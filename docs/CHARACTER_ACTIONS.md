@@ -18,6 +18,11 @@
 | `ServerCurrentMontage*` / `ServerMontage_*` / `ServerMulticastMontage` / `ServerStopAnimMontage` | 校验归属并更新活动能力当前蒙太奇段，避免客户端动画同步 RPC 触发未处理丢弃 |
 | `ServerSetReplicatedTargetData` / `Cancelled`、`ServerTriggerRootMotionNotifyArgs`、`ServerAbilityFunction_HybridMode` / `ServerAbilityFunction`、`ServerFinishAutoFire` | 按 1.5.14 二进制/反射布局解码（含 `FSkillRootMotionForRepParam::NetSerialize` `0x793d380` 与 `FParameterWrapperArray::NetSerialize` `0x6bdc980`）并做归属与数值边界校验 |
 | `ServerSetCurrentWeaponHoldState` / `ServerCheckEquipWeapon` / `ServerOnSkillEffectEnd` / `Server*GameEffectsWithClass*` | 在 `HTPlayerCharacter` 上更新并复制 `WeaponHoldState`（1.6.5 为 3 位 `EWeaponHoldStateType`，`HoldWeapon_Max = 5`，取值 `0..4`，handle 57；1.5.14 为 2 位）；`AbilitySystemComponent` 出生时同步 `SpawnedAttributes`（handle 15）指向角色 `AttributeSet` |
+| `HTPlayerState.ServerSetGaitRPC` (827) → `NetMulticastSetGaitRPC` (493) | 1.6.5 冲刺/步态请求与确认：依据 `replication-layout-evidence.json` 绑定 `PlayerState` 的 `Gait`（handle 149，3 位 `HTConstGait`）、`DesiredGait`（handle 150，3 位 `HTConstGait`），处理 `Desired`/`Hold`/`ReleaseHold`（含优先级与后到顺序覆盖），校验归属并拒绝非法枚举或尾随位后回发 `NetMulticastSetGaitRPC(Gait, DesiredGait)` |
+
+`MintServerConfiguration.InfiniteStamina` 默认值为 `true`（兼容旧配置文件缺省值），在非参考 profile 下：
+- `CombatService` 跳过 `Strength` 消耗检查与扣除，`SetBase(..., "Strength", ...)` 与 `Tick()` 均保持体力满值（`100`）；即使服务端数值不变，也每 250 ms 重发一次 `strength_current`，纠正客户端本地预测扣减造成的技能/冲刺误判。设为 `false` 时保留原有扣费与 2.0 秒延迟恢复逻辑。
+- 1.6.5 `BP_PlayerStateBase` 初始化并复制 `StrengthMax`（handle 64，`100F`）与 `StrengthConsumeReduceParam`（handles 66..69：`DodgeConsumeCoe`、`GlideConsumeCoe`、`SwimingConsumeCoe`、`VinesConsumeCoe`；依据 1.5.x 离线反汇编 `0x1483191a0` / `0x148327ed4` 消耗乘数为 `1 + clamp(coe, -0.9, 20.0)`，默认无限体力时置 `-0.9F`，否则置 `0F`）。
 
 普攻、闪避、技能、终结技优先按 `AbilityTags` 前缀（含 `Ability.Skill.*`、`Ability.GSkill`、`Ability.JumpSkill`）分类，并在标签未覆盖时按 `ESkillInputIDType`（含 `InputID_GSkill = 35`、`InputID_JumpSkill = 41`）回退；默认段优先从 `HTMontageSelect_Default.PlayMontageName` 中按主段规则确定性选取，无选择器时从 `MontageToPlays` 确定性回退。被动能力（`InputID == 255`）仍不通过主动激活接口放行。
 

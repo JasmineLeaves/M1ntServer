@@ -34,6 +34,13 @@ public sealed class PlayerPacketProjection : IPlayerPacketProjection
         uint handle, CurrentPredictionKey key, bool accepted, BitBuffer? eventData = null) =>
         CharacterActionPackets.Activation(profile, handle, key, accepted, eventData);
 
+    public (uint Index, BitBuffer Data)? IgnoreCooldownsAndCosts(MintServerProtocolProfile profile,
+        bool ignoreCooldowns, bool ignoreCosts) =>
+        CharacterActionPackets.IgnoreCooldownsAndCosts(profile, ignoreCooldowns, ignoreCosts);
+
+    public (uint Index, BitBuffer Data)? GaitChanged(MintServerProtocolProfile profile, uint gait, uint desiredGait) =>
+        CharacterActionPackets.GaitChanged(profile, gait, desiredGait);
+
     public (uint Index, BitBuffer Data) BuildPlayerRpc(uint index, Action<BitWriter>? argument = null) => PlayerRpcPackets.Build(index, argument);
 
     public (uint Index, BitBuffer Data) PlayerObject(MintServerRpc rpc, NetworkGuid guid, MintServerProtocolProfile profile) =>

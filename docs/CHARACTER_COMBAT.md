@@ -1,5 +1,40 @@
 # 角色操作与战斗状态（2026-11-21）
 
+## 2026-12-19 默认零技能冷却与大招能量常满
+
+在 `MintServerConfiguration` 新增两个默认开启的配置项（旧配置不含这两个字段时保持默认值 `true`）：
+
+- `ZeroSkillCooldowns`（默认 `true`）：非参考 profile 下，`CombatService` 将所有角色的技能冷却视为 `0`（不拦截、不写入冷却表，并绕过未捕获冷却曲线的阻塞）；`CombatPractice` 中玩家招式同样无冷却（保留对手攻击间隔）。
+- `InfiniteUltimateCharge`（默认 `true`）：非参考 profile 下，`CombatService` 在注册、属性刷新、技能激活校验、释放提交、效果修改与 `Tick()` 中始终将角色的 `Charge` 维持为 `ChargeMax`（跳过大招 `Charge` 消耗；非 `Charge` 资源如闪避体力 `Strength` 仍按原表规则扣除与同步）。
+- 客户端同步：`MintServerPlayerService.SpawnCharacter` 在每个角色生成时，通过 `IPlayerPacketProjection.IgnoreCooldownsAndCosts`（`CharacterActionPackets.IgnoreCooldownsAndCosts`）向该角色的 `AbilitySystemComponent` 排队原生可靠客户端 RPC `/Script/HTGame.HTAbilitySystemComponent.ClientIgnoreCooldownsAndCosts`（`FieldNetIndex = 71`，`Checksum = 2245640252`，两个 `BoolProperty` 参数无 presence bit，直接写入 `[bCoolDown, bCost]` 两位）。`bCoolDown` 与 `bCost` 分别映射 `ZeroSkillCooldowns` 与 `InfiniteUltimateCharge`；函数体语义已在 1.5.x 离线分析镜像（`0x1478b64b0`）核对，1.6.5 签名与索引由 `replication-layout-evidence.json` 和 `types.jsonl` 确认，仍待 1.6.5 真实客户端实机验收。
+- **已知边界**：传 `bCost = true` 会在客户端跳过所有 GAS Cost 检查/扣除（含闪避体力预判，避免大招预测扣空 `Charge` 后因服务端 `charge_current` 值未变而不重新复制）；服务端仍按原规则扣除并同步 `Strength`。
+- 参考 1.3.10 profile 保持禁用上述开关且不下发 `ClientIgnoreCooldownsAndCosts`。
+
+## 2026-12-19 战斗属性体系与伤害公式对齐
+
+依据 1.6.5 最新 dump（`build_sha256: 6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3`）与离线反编译参考镜像（`HTGame.analysis.exe`，SHA-256 `7d89c3f9e02896908e4cf55efa1c2c50a828c829d0673740dbabcbd33a3546cc`，1.5.x 时期 `UDamageExecutionCalculation @ 0x1477dc280`）完成对齐：
+
+- **数据表与常量加载**（`GameAssets.DumpReader.cs`、`GameAssets.Combat.cs`、`CombatDefinitions.cs`）：
+  - 从 `BP_HTAbilityDataAssetSet` 读取 `FightCalculationStaticData`（`DefCoeff_1=6, DefCoeff_2=600, ResistCoeff_1..8, FloatCoeff_1=0, DamageLimit=9.99999898e+09`）、`LevelSuppressData`、`SuperCritDamageConfig`（`Coeff1=2, Coeff2=0`，仅记录元数据）、`UnbalBreakStaticData`、`FallAttackDamageStaticData`。
+  - 接入 `DT_MonsterSkillDamageData`、`DT_SkillFightPropLimit`、`DT_SkillDamageGameplayModifyData`（`FTAtkRateBaseCoefficient`）、`DT_ReactionDamageData`、`DT_ReactionData` 及 `DT_GlobalCommonData.UnbaldamagePara` 曲线。
+  - `EffectExecutionDefinition` 补充 `DamageSourceCategory`、`FixedSuperCritRate`、`StoryBalanceRate`（仅元数据，不对倍率重复相乘）、`FtAtkRateBaseCoefficient`、`ProduceReactionType`、`ReactionDamageByLevel`、`FromMonsterTable`。
+- **伤害公式对齐**（`CombatRules.cs`）：
+  - 修正枚举语义：`DAMAGE_TYPE_PSYCHICALLY (7)` 仅跳过防御乘区（仍保留元素增伤与抗性）；`DAMAGE_TYPE_TRUE (8)` 在 1.5.x 控制流中跳过元素增伤 switch 与抗性表，防御乘区仍按 `DamageTypeEX != 7` 判定（未臆造 1.6.5 未反编译的额外真伤绕过逻辑）。
+  - 防御乘区改为等级缩放公式：`(DefCoeff_1 * attackerLevel + DefCoeff_2) / (max(0, (1 - DefIgnore) * targetDef) + DefCoeff_1 * attackerLevel + DefCoeff_2)`。
+  - 抗性乘区对齐 `sub_1477E4B20` 汇编分段函数（含中段 `[0, 0.6]` 判定未穿透 `targetResist` 的原版分支与免疫 `DamageImmu == 1.0 → 0`）。
+  - 对齐 `LevelSuppressData` 等级压制、`FixedCritRate` 覆盖基础暴击率、`DamageSourceCategory == 7`（反应伤害）分支、`DamageSourceCategory == 8`（失衡破韧单成员贡献 `CalculateUnbalanceBreakMemberDamage`）以及 `sub_149ACE410` 取整与 `[1, DamageLimit]` 限幅。
+  - 保留 `CombatRules.Damage(...)` 服务端演练独立公式不变。
+- **属性体系桥接**（`CharacterAttributes.cs`、`CharacterAttributeCatalog.cs`、`CombatService.cs`、`CharacterActionService.cs`、`MintServerPlayerService.cs`）：
+  - `CharacterAttributes.Values` 保留 `DT_PlayerPackData` 全部已解析字段与养成修饰结果（不丢弃非复制字段）。
+  - 角色初始化与养成刷新将完整 `CharacterAttributes.Values` 与 `CharacterLevel` 写入 `CombatService`。
+  - `CombatService` 原生复合求值桥接 `HPMax*`、`Atk*`、`Def*`、`Mag*`、`Crit*`、`FixedCritRate*`、`DamageUp*`、`DamageResist*`、`ChargeGetEfficiency*`、`UnbalIntensity*`，使 GE 修饰器（如 `AtkUp`、`DefIgnore`、`DamageUpGeneralBase`、`DamagePenetrate*`、`CoefModify`、`CoefAdd`、`FinalDamageUp`、`HealUp`、`HealBeUp`）实际参与伤害、治疗与 `HTAttributeSet` 同步；同时保持既有测试与演练别名兼容。
+- **1.6.5 战斗复制表**：`GameplayAttributeSet` 有 `198` 个属性父项、`397` 条 RepLayout 命令和全部 `396` 个浮点叶子；相对两份 103 项基线新增 95 项。Profile 的叶字段统一为原始路径 `Parent.BaseValue` / `Parent.CurrentValue`；缺少养成来源值时按 0 初始化，运行时 GameplayEffect 仍更新 `CurrentValue`。`SuperCrit*`、`FixedSuperCritRate*`、`DamageDeepen*`、`CounterDamage*`、枪械增伤/减伤/穿透/免疫和元素反应增伤均保留各自 FieldNetIndex；`Fist` 是独立命名项，不据此推断其等于通用近战类型。
+- `MulticastShowBuffReactionText [72]` 的参数为 `SourceActor`、`ReactionType`、`TripleType`；索引来源为 `HTAbilityCharacter` 缓存，发送对象采用玩家角色 actor layout。完整参数与缓存记录保留在 `gameplay-rpc-evidence.json` 和 `replication-layout-evidence.json`，真实客户端展示仍待验收。
+- **仍待 1.6.5 实机或新版二进制核验的边界**：
+  - 上述新属性的复制与值投影已经接入；`SuperCritDamageConfig`、具体 `DamageDeepen*`/`CounterDamage*` 分支和枪械属性对 1.6.5 原版伤害执行的乘区影响仍待对应二进制证据，当前未臆造其伤害语义。
+  - `sub_1477E4270`/`sub_1477E4370`（各具体反应增伤映射）与 `sub_1477E2190` 1.5.x 偏移 `+784` 目标承伤字段名仍待进一步确认；`DamageSourceCategory == 8` 暂仅计算当前攻击者单成员贡献，未接入后台全队求和。
+  - 未启动真实客户端验证。
+
 ## 2026-12-13 技能等级、消耗与效果
 
 `MintServerPlayerService.AbilityLevel` 按来源 Pawn 和技能名读取已授予的 `GameplayAbilitySpec.level`。带曲线的冷却按此等级求值。`DT_SkillDamageData` 中带等级数组的执行器按 `GAName` 查找来源技能，将第一级映射到数组第一项，保留显式零值。缺少来源技能或等级越界时拒绝应用该效果。持续效果保存应用时解析出的倍率。技能和觉醒升级仍通过已提交的 FastArray 刷新等级。该映射由表结构和现有一级值推断，待原版逐级数值核对。

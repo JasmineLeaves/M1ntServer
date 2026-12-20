@@ -11,7 +11,10 @@ public sealed record ActiveEffect(long Id, string Definition, NetworkGuid Source
 
 /// <summary>Authoritative combat values and timers, advanced exclusively by the world receive thread.</summary>
 public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvider = null,
-    Func<NetworkGuid, string, uint?>? abilityLevel = null)
+    Func<NetworkGuid, string, uint?>? abilityLevel = null,
+    bool zeroSkillCooldowns = false,
+    bool infiniteUltimateCharge = false,
+    bool infiniteStamina = false)
 {
     private sealed class EffectInstance(long id, EffectDefinition definition, NetworkGuid source, double now)
     {
@@ -25,6 +28,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
     private const double DefaultStrengthMax = 100.0;
     private const double StrengthRecoveryPerSecond = 25.0;
     private const double StrengthRecoveryDelaySeconds = 2.0;
+    private const double InfiniteStaminaReplicationIntervalSeconds = 0.25;
 
     private sealed class Combatant
     {
@@ -41,6 +45,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         public double StrengthMax { get; set; } = DefaultStrengthMax;
         public double LastStrengthTick { get; set; }
         public double StrengthRecoverAfter { get; set; }
+        public double LastInfiniteStaminaPublish { get; set; }
     }
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly Dictionary<NetworkGuid, Combatant> _actors = [];
@@ -62,18 +67,32 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             AbilitySystem = abilitySystem,
             Attributes = attributeSet,
             PlayerState = playerState,
-            LastStrengthTick = Now
+            LastStrengthTick = Now,
+            LastInfiniteStaminaPublish = Now
         };
         foreach (var value in attributes) combatant.Base.Add(value.Key, value.Value);
         if (combatant.Base.TryGetValue("Strength", out var strength))
+        {
             combatant.StrengthMax = Math.Max(DefaultStrengthMax, strength);
+            if (infiniteStamina) combatant.Base["Strength"] = combatant.StrengthMax;
+        }
         if (combatant.Base.TryGetValue("Health", out var health))
         {
-            var maximum = combatant.Base.GetValueOrDefault("HealthMax", health);
-            if (maximum < 0) throw new InvalidDataException("Combat maximum health cannot be negative.");
-            combatant.Base["HealthMax"] = maximum;
-            combatant.Base["Health"] = Math.Clamp(health, 0, maximum);
+            if (TryEvaluateComposite(combatant, "HealthMax", useModified: false, out var nativeMaximum))
+            {
+                if (nativeMaximum < 0) throw new InvalidDataException("Combat maximum health cannot be negative.");
+                combatant.Base["Health"] = Math.Clamp(health, 0, nativeMaximum);
+            }
+            else
+            {
+                var maximum = combatant.Base.GetValueOrDefault("HealthMax", health);
+                if (maximum < 0) throw new InvalidDataException("Combat maximum health cannot be negative.");
+                combatant.Base["HealthMax"] = maximum;
+                combatant.Base["Health"] = Math.Clamp(health, 0, maximum);
+            }
         }
+        if (infiniteUltimateCharge && MaxCharge(combatant) is > 0 and var maxCharge)
+            combatant.Base["Charge"] = maxCharge;
         _actors.Add(actor, combatant);
     }
 
@@ -84,25 +103,57 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         if (!double.IsFinite(strength)) throw new InvalidDataException("Nonfinite combat strength.");
         if (!_actors.TryGetValue(actor, out var state)) return;
         state.PlayerState = playerState;
-        state.Base["Strength"] = strength;
         state.StrengthMax = Math.Max(state.StrengthMax, strength);
+        state.Base["Strength"] = infiniteStamina ? state.StrengthMax : strength;
+        state.LastInfiniteStaminaPublish = Now;
         TouchStrengthTick(state, Now);
         Publish(actor);
     }
 
-    internal void UpdateCharacterAttributes(NetworkGuid actor, CharacterAttributes attributes)
+    internal void Register(NetworkGuid actor, CharacterAttributes characterAttributes, uint level,
+        double health, double charge, double strength,
+        ReplicatedLayout? abilitySystem = null, ReplicatedLayout? attributeSet = null, ReplicatedLayout? playerState = null)
+    {
+        EnsureOwner();
+        var values = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var (key, value) in characterAttributes.Values) values[key] = value;
+        values["CharacterLevel"] = Math.Max(1U, level);
+        values["Charge"] = charge;
+        values["Strength"] = strength;
+        values["Shield"] = 0;
+        values["Health"] = Math.Clamp(health, 0, Math.Max(0, characterAttributes.MaxHealth));
+        Register(actor, values, abilitySystem, attributeSet, playerState);
+    }
+
+    internal void UpdateCharacterAttributes(NetworkGuid actor, CharacterAttributes attributes, uint? level = null)
     {
         EnsureOwner();
         if (!_actors.TryGetValue(actor, out var state)) return;
         var oldMax = Attribute(actor, "HealthMax");
         var healthFraction = oldMax > 0 ? Math.Clamp(Attribute(actor, "Health") / oldMax, 0, 1) : 0;
-        state.Base["HealthMax"] = attributes.MaxHealth;
-        state.Base["Attack"] = attributes.Attack;
-        state.Base["Defense"] = attributes.Defense;
-        state.Base["CritChance"] = attributes.CritChance;
-        state.Base["CritDamage"] = attributes.CritDamage;
-        state.Base["ChargeMax"] = attributes.ChargeMax;
-        state.Base["Charge"] = Math.Min(state.Base.GetValueOrDefault("Charge"), attributes.ChargeMax);
+        if (attributes.Values.Count > 0)
+        {
+            foreach (var (key, value) in attributes.Values) state.Base[key] = value;
+            state.Base.Remove("HealthMax");
+            state.Base.Remove("Attack");
+            state.Base.Remove("Defense");
+            state.Base.Remove("CritChance");
+            state.Base.Remove("CritDamage");
+            state.Base.Remove("DamageUpGeneral");
+        }
+        else
+        {
+            state.Base["HealthMax"] = attributes.MaxHealth;
+            state.Base["Attack"] = attributes.Attack;
+            state.Base["Defense"] = attributes.Defense;
+            state.Base["CritChance"] = attributes.CritChance;
+            state.Base["CritDamage"] = attributes.CritDamage;
+            state.Base["ChargeMax"] = attributes.ChargeMax;
+        }
+        if (level.HasValue) state.Base["CharacterLevel"] = Math.Max(1U, level.Value);
+        state.Base["Charge"] = infiniteUltimateCharge && MaxCharge(state) is > 0 and var maxCharge
+            ? maxCharge
+            : Math.Min(state.Base.GetValueOrDefault("Charge"), attributes.ChargeMax);
         state.Base["Health"] = healthFraction * Math.Max(0, Attribute(actor, "HealthMax"));
         Publish(actor, attributes);
     }
@@ -110,12 +161,24 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
     public double Attribute(NetworkGuid actor, string name)
     {
         var state = _actors[actor];
-        var value = state.Base.GetValueOrDefault(name);
-        if (name == "Health") return value;
-        if (name == "Shield") return Math.Max(0, value) + (Now < state.ShieldExpiresAt ? state.TimedShield : 0);
+        if (name == "Health") return state.Base.GetValueOrDefault(name);
+        if (name == "Charge" && infiniteUltimateCharge && MaxCharge(state) is > 0 and var maxCharge) return maxCharge;
+        if (name == "Shield") return Math.Max(0, state.Base.GetValueOrDefault(name)) + (Now < state.ShieldExpiresAt ? state.TimedShield : 0);
+        if (TryEvaluateComposite(state, name, useModified: true, out var composite))
+            return ApplyEffectModifiers(state, name, composite);
+        var value = ApplyEffectModifiers(state, name, state.Base.GetValueOrDefault(name));
+        return catalog.Calculation.ClampProp(name, value);
+    }
+
+    private double RawModified(Combatant state, string name) =>
+        catalog.Calculation.ClampProp(name, ApplyEffectModifiers(state, name, state.Base.GetValueOrDefault(name)));
+
+    private static double ApplyEffectModifiers(Combatant state, string name, double value)
+    {
         var modifiers = state.Effects.Values.Where(effect => effect.Definition.Period == 0)
             .SelectMany(effect => effect.Definition.Modifiers.Where(modifier => modifier.Attribute == name)
                 .Select(modifier => (modifier, effect.Stacks))).ToArray();
+        if (modifiers.Length == 0) return value;
         var replace = modifiers.LastOrDefault(pair => pair.modifier.Operation == EffectModifierOperation.Override);
         if (replace.modifier != null) return replace.modifier.Magnitude;
         value += modifiers.Where(pair => pair.modifier.Operation == EffectModifierOperation.AddBase)
@@ -133,6 +196,83 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         return value;
     }
 
+    private static bool HasNativeComponent(Combatant state, params string[] keys) =>
+        keys.Any(key => state.Base.ContainsKey(key)
+            || state.Effects.Values.Any(effect => effect.Definition.Period == 0
+                && effect.Definition.Modifiers.Any(modifier => modifier.Attribute == key)));
+
+    private bool TryEvaluateComposite(Combatant state, string name, bool useModified, out double total)
+    {
+        double Read(string key) => useModified ? RawModified(state, key) : catalog.Calculation.ClampProp(key, state.Base.GetValueOrDefault(key));
+        double ReadBaseOrFallback(string baseKey, string fallbackKey)
+        {
+            var seed = state.Base.TryGetValue(baseKey, out var baseVal) ? baseVal : state.Base.GetValueOrDefault(fallbackKey);
+            return useModified
+                ? catalog.Calculation.ClampProp(baseKey, ApplyEffectModifiers(state, baseKey, seed))
+                : catalog.Calculation.ClampProp(baseKey, seed);
+        }
+
+        switch (name)
+        {
+            case "HealthMax" when HasNativeComponent(state, "HPMaxBase", "HPMaxUp", "HPMaxAdd", "HPMaxUpTemp", "HPMaxAddTemp"):
+                total = ReadBaseOrFallback("HPMaxBase", "HealthMax") * (1.0 + Read("HPMaxUp") + Read("HPMaxUpTemp")) + Read("HPMaxAdd") + Read("HPMaxAddTemp");
+                return true;
+            case "Attack" when HasNativeComponent(state, "AtkBase", "AtkUp", "AtkAdd"):
+                total = ReadBaseOrFallback("AtkBase", "Attack") * (1.0 + Read("AtkUp")) + Read("AtkAdd");
+                return true;
+            case "Defense" when HasNativeComponent(state, "DefBase", "DefUp", "DefAdd"):
+                total = ReadBaseOrFallback("DefBase", "Defense") * (1.0 + Read("DefUp")) + Read("DefAdd");
+                return true;
+            case "Mag" when HasNativeComponent(state, "MagBase", "MagUp", "MagAdd"):
+                total = ReadBaseOrFallback("MagBase", "Mag") * (1.0 + Read("MagUp")) + Read("MagAdd");
+                return true;
+            case "UnbalIntensity" when HasNativeComponent(state, "UnbalIntensityBase", "UnbalIntensityUp", "UnbalIntensityAdd"):
+                total = ReadBaseOrFallback("UnbalIntensityBase", "UnbalIntensity") * (1.0 + Read("UnbalIntensityUp")) + Read("UnbalIntensityAdd");
+                return true;
+            case "CritChance" when HasNativeComponent(state, "CritBase", "CritAdd"):
+                total = ReadBaseOrFallback("CritBase", "CritChance") + Read("CritAdd");
+                return true;
+            case "CritDamage" when HasNativeComponent(state, "CritDamageBase", "CritDamageAdd"):
+                total = ReadBaseOrFallback("CritDamageBase", "CritDamage") + Read("CritDamageAdd");
+                return true;
+            case "FixedCritRate" when HasNativeComponent(state, "FixedCritRateBase", "FixedCritRateAdd"):
+                total = ReadBaseOrFallback("FixedCritRateBase", "FixedCritRate") + Read("FixedCritRateAdd");
+                return true;
+            case "DamageUpGeneral" when HasNativeComponent(state, "DamageUpGeneralBase", "DamageUpGeneralAdd"):
+                total = ReadBaseOrFallback("DamageUpGeneralBase", "DamageUpGeneral") + Read("DamageUpGeneralAdd");
+                return true;
+            case "ChargeEfficiency" when HasNativeComponent(state, "ChargeGetEfficiencyBase", "ChargeGetEfficiencyAdd"):
+                total = ReadBaseOrFallback("ChargeGetEfficiencyBase", "ChargeEfficiency") + Read("ChargeGetEfficiencyAdd");
+                return true;
+            default:
+                if (name.StartsWith("DamageUp", StringComparison.Ordinal) || name.StartsWith("DamageResist", StringComparison.Ordinal))
+                {
+                    var baseKey = name + "Base";
+                    var addKey = name + "Add";
+                    if (HasNativeComponent(state, baseKey, addKey))
+                    {
+                        total = ReadBaseOrFallback(baseKey, name) + Read(addKey);
+                        return true;
+                    }
+                }
+                total = 0;
+                return false;
+        }
+    }
+
+    private static string? ElementSuffix(int elem) => elem switch
+    {
+        0 => "Normal",
+        1 => "Cosmos",
+        2 => "Nature",
+        3 => "Incantation",
+        4 => "Chaos",
+        5 => "Psyche",
+        6 => "Lakshana",
+        7 => "Psychically",
+        _ => null
+    };
+
     public IReadOnlyList<ActiveEffect> Effects(NetworkGuid actor) => _actors[actor].Effects.Values
         .Select(effect => new ActiveEffect(effect.Id, effect.Definition.Id, effect.Source, effect.Stacks, effect.Expires)).ToArray();
 
@@ -140,13 +280,31 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         effect.Definition.Tags.Any(value => TagMatches(value, tag)));
 
     public double CooldownRemaining(NetworkGuid actor, string tag) =>
-        Math.Max(0, _actors[actor].Cooldowns.GetValueOrDefault(tag) - Now);
+        zeroSkillCooldowns ? 0 : Math.Max(0, _actors[actor].Cooldowns.GetValueOrDefault(tag) - Now);
 
     private double? Cooldown(NetworkGuid actor, AbilityDefinition ability, AbilityCombatDefinition definition)
     {
+        if (zeroSkillCooldowns) return 0;
         if (definition.CooldownCurve == null) return definition.Cooldown;
         var level = abilityLevel?.Invoke(actor, MintServerPlayerService.AbilityId(ability.Name));
         return level is > 0 ? definition.CooldownAt(level.Value) : null;
+    }
+
+    private double MaxCharge(Combatant state)
+    {
+        if (TryEvaluateComposite(state, "ChargeMax", useModified: true, out var composite))
+            return ApplyEffectModifiers(state, "ChargeMax", composite);
+        return catalog.Calculation.ClampProp("ChargeMax",
+            ApplyEffectModifiers(state, "ChargeMax", state.Base.GetValueOrDefault("ChargeMax")));
+    }
+
+    private double ResolveChargeValue(Combatant state, double candidate)
+    {
+        var maxCharge = MaxCharge(state);
+        if (infiniteUltimateCharge && maxCharge > 0) return maxCharge;
+        return state.Base.ContainsKey("ChargeMax") || maxCharge > 0
+            ? Math.Clamp(candidate, 0, Math.Max(0, maxCharge))
+            : candidate;
     }
 
     public bool CanActivate(NetworkGuid actor, AbilityDefinition ability)
@@ -169,6 +327,8 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             return false;
         foreach (var group in definition.Costs.GroupBy(cost => cost.Attribute, StringComparer.Ordinal))
         {
+            if (infiniteUltimateCharge && group.Key == "Charge") continue;
+            if (infiniteStamina && group.Key == "Strength") continue;
             if (group.Any(cost => cost.Operation != EffectModifierOperation.AddBase || !double.IsFinite(cost.Magnitude) || cost.Magnitude > 0))
                 return false;
             var total = -group.Sum(cost => cost.Magnitude);
@@ -185,7 +345,15 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         if (!CanActivate(actor, ability)) throw new InvalidOperationException("Ability no longer satisfies combat requirements.");
         var state = _actors[actor];
         foreach (var group in definition.Costs.GroupBy(cost => cost.Attribute, StringComparer.Ordinal))
+        {
+            if (infiniteUltimateCharge && group.Key == "Charge") continue;
+            if (infiniteStamina && group.Key == "Strength") continue;
             SetBase(actor, group.Key, state.Base.GetValueOrDefault(group.Key) + group.Sum(cost => cost.Magnitude));
+        }
+        if (infiniteUltimateCharge && MaxCharge(state) is > 0 and var maxCharge)
+            state.Base["Charge"] = maxCharge;
+        if (infiniteStamina && state.Base.ContainsKey("Strength"))
+            state.Base["Strength"] = state.StrengthMax;
         if (Cooldown(actor, ability, definition) is { } duration && duration > 0)
         {
             var end = Now + duration;
@@ -324,6 +492,8 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         EnsureOwner();
         if (!_actors.TryGetValue(actor, out var state) || IsAlive(actor) || Attribute(actor, "HealthMax") <= 0) return false;
         state.Base["Health"] = Attribute(actor, "HealthMax");
+        if (infiniteUltimateCharge && MaxCharge(state) is > 0 and var maxCharge)
+            state.Base["Charge"] = maxCharge;
         Publish(actor);
         Revived?.Invoke(actor);
         return true;
@@ -352,10 +522,41 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             if (!IsAlive(actor)) return;
             value = Math.Clamp(value, 0, Math.Max(0, Attribute(actor, "HealthMax")));
         }
+        else if (name == "Charge" && infiniteUltimateCharge && MaxCharge(state) is > 0 and var maxCharge)
+        {
+            value = maxCharge;
+        }
+        else if (name == "Strength" && infiniteStamina)
+        {
+            value = state.StrengthMax;
+        }
         var previousStrength = name == "Strength" ? state.Base.GetValueOrDefault("Strength", value) : 0;
+        switch (name)
+        {
+            case "HealthMax" when HasNativeComponent(state, "HPMaxBase", "HPMaxUp", "HPMaxAdd", "HPMaxUpTemp", "HPMaxAddTemp"):
+                state.Base["HPMaxBase"] = value; state.Base["HPMaxUp"] = 0; state.Base["HPMaxAdd"] = 0; state.Base["HPMaxUpTemp"] = 0; state.Base["HPMaxAddTemp"] = 0;
+                break;
+            case "Attack" when HasNativeComponent(state, "AtkBase", "AtkUp", "AtkAdd"):
+                state.Base["AtkBase"] = value; state.Base["AtkUp"] = 0; state.Base["AtkAdd"] = 0;
+                break;
+            case "Defense" when HasNativeComponent(state, "DefBase", "DefUp", "DefAdd"):
+                state.Base["DefBase"] = value; state.Base["DefUp"] = 0; state.Base["DefAdd"] = 0;
+                break;
+            case "CritChance" when HasNativeComponent(state, "CritBase", "CritAdd"):
+                state.Base["CritBase"] = value; state.Base["CritAdd"] = 0;
+                break;
+            case "CritDamage" when HasNativeComponent(state, "CritDamageBase", "CritDamageAdd"):
+                state.Base["CritDamageBase"] = value; state.Base["CritDamageAdd"] = 0;
+                break;
+            case "DamageUpGeneral" when HasNativeComponent(state, "DamageUpGeneralBase", "DamageUpGeneralAdd"):
+                state.Base["DamageUpGeneralBase"] = value; state.Base["DamageUpGeneralAdd"] = 0;
+                break;
+        }
         state.Base[name] = value;
+        if (name == "ChargeMax" && infiniteUltimateCharge && MaxCharge(state) is > 0 and var newMaxCharge)
+            state.Base["Charge"] = newMaxCharge;
         if (name == "Strength")
-            TouchStrengthTick(state, Now, value < previousStrength ? Now + StrengthRecoveryDelaySeconds : null);
+            TouchStrengthTick(state, Now, !infiniteStamina && value < previousStrength ? Now + StrengthRecoveryDelaySeconds : null);
         if (name == "Health" && value == 0)
         {
             Defeat(actor, state);
@@ -410,13 +611,39 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             }
             foreach (var tag in state.Cooldowns.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToArray())
                 state.Cooldowns.Remove(tag);
+            if (infiniteUltimateCharge && MaxCharge(state) is > 0 and var maxCharge
+                && state.Base.GetValueOrDefault("Charge") != maxCharge)
+            {
+                state.Base["Charge"] = maxCharge;
+                Publish(actor);
+                changed = true;
+            }
             if (IsAlive(actor) && state.PlayerState is { } playerState && state.Base.TryGetValue("Strength", out var strength)
                 && (recoveredStates ??= new(ReferenceEqualityComparer.Instance)).Add(playerState))
             {
                 var start = Math.Max(state.LastStrengthTick, state.StrengthRecoverAfter);
                 var dt = now - start;
                 TouchStrengthTick(state, now);
-                if (dt > 0 && strength < state.StrengthMax && !HasTag(actor, "State.Property.ZeroPauseRecoverStrength"))
+                if (infiniteStamina)
+                {
+                    if (strength < state.StrengthMax)
+                    {
+                        state.Base["Strength"] = state.StrengthMax;
+                        state.LastInfiniteStaminaPublish = now;
+                        Publish(actor);
+                        changed = true;
+                    }
+                    else if (now - state.LastInfiniteStaminaPublish >= InfiniteStaminaReplicationIntervalSeconds
+                        && playerState.Fields.Any(field => field.Name == "strength_current" && field.Handle != 0))
+                    {
+                        // The client can locally spend predicted stamina while the server stays full.
+                        // Re-send the authoritative value even when the server-side float is unchanged.
+                        playerState["strength_current"].MarkChanged();
+                        state.LastInfiniteStaminaPublish = now;
+                        changed = true;
+                    }
+                }
+                else if (dt > 0 && strength < state.StrengthMax && !HasTag(actor, "State.Property.ZeroPauseRecoverStrength"))
                 {
                     state.Base["Strength"] = Math.Min(state.StrengthMax, strength + dt * StrengthRecoveryPerSecond);
                     Publish(actor);
@@ -484,29 +711,76 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                 || cls.EndsWith(".BP_ChiiChanExtraDamExecution_C", StringComparison.OrdinalIgnoreCase)
                 || cls.EndsWith(".BP_GingerbreadDuelDamageExecution_C", StringComparison.OrdinalIgnoreCase))
             {
-                var atkRate = ex.HasLevelRates || ex.AtkRate != 0 ? ex.AtkRate : (ex.ScaleFor("SkillCoefficient") != 0 ? ex.ScaleFor("SkillCoefficient") : ex.ScaleFor("SkillCoefficientMult", 1.0));
-                var critChance = Math.Clamp(Attribute(source, "CritChance") + ex.FixedCritRate, 0.0, 1.0);
-                var crit = critChance >= 1.0 || Random.Shared.NextDouble() < critChance;
-                var dmg = CombatRules.CalculateNativeDamage(
-                    atk: Attribute(source, "Attack"),
-                    atkRate: atkRate,
-                    def: Attribute(source, "Defense"),
-                    defRate: ex.DefRate,
-                    maxHp: Attribute(source, "HealthMax"),
-                    hpRate: ex.HpRate,
-                    skillExtraDmg: ex.ScaleFor("SkillCoefficientAdd") + ex.ScaleFor("PParameter1"),
-                    skillDmgMult: ex.ScaleFor("SkillDmgMult"),
-                    skillDmgAdd: ex.ScaleFor("SkillDmgAdd"),
-                    genericDmgUp: Attribute(source, "DamageUpGeneral"),
-                    element: ex.ElementType,
-                    targetDef: Attribute(target, "Defense"),
-                    crit: crit,
-                    critDamage: Attribute(source, "CritDamage"));
+                var hasLevelPair = src.Base.ContainsKey("CharacterLevel") && dst.Base.ContainsKey("CharacterLevel");
+                var attackerLevel = Math.Max(1, (int)Math.Round(src.Base.GetValueOrDefault("CharacterLevel", 1)));
+                var targetLevel = Math.Max(1, (int)Math.Round(dst.Base.GetValueOrDefault("CharacterLevel", 1)));
+                var elemSuffix = ElementSuffix(ex.ElementType);
+                double dmg;
+                if (ex.DamageSourceCategory == 8)
+                {
+                    var curveVal = catalog.Calculation.UnbalLevelCurve?.Invoke((uint)attackerLevel) ?? 1.0;
+                    var targetUnbalMax = Attribute(target, "UnbalMax");
+                    dmg = CombatRules.CalculateUnbalanceBreakMemberDamage(
+                        unbalLevelCurveValue: curveVal,
+                        targetUnbalMax: targetUnbalMax > 0 ? targetUnbalMax : catalog.Calculation.UnbalIntensityCoef2,
+                        unbalIntensity: Attribute(source, "UnbalIntensity"),
+                        unbalDamageUp: Attribute(source, "UnbalDamageUp"),
+                        memberElement: ex.ElementType,
+                        memberLevel: attackerLevel,
+                        targetDef: Attribute(target, "Defense"),
+                        defIgnore: Attribute(source, "DefIgnore"),
+                        targetResist: elemSuffix != null ? Attribute(target, "DamageResist" + elemSuffix) : 0,
+                        attackerPen: elemSuffix != null ? Attribute(source, "DamagePenetrate" + elemSuffix) : 0,
+                        targetImmu: elemSuffix != null ? Attribute(target, "DamageImmu" + elemSuffix) : 0,
+                        config: catalog.Calculation);
+                }
+                else
+                {
+                    var atkRate = ex.HasLevelRates || ex.AtkRate != 0 ? ex.AtkRate : (ex.ScaleFor("SkillCoefficient") != 0 ? ex.ScaleFor("SkillCoefficient") : ex.ScaleFor("SkillCoefficientMult", 1.0));
+                    var critChance = ex.FixedCritRate > 0
+                        ? Math.Clamp(Attribute(source, "FixedCritRate") + ex.FixedCritRate, 0.0, 1.0)
+                        : Math.Clamp(Attribute(source, "CritChance"), 0.0, 1.0);
+                    var crit = critChance >= 1.0 || Random.Shared.NextDouble() < critChance;
+                    double? reactionBase = null;
+                    if (ex.DamageSourceCategory == 7 && ex.ReactionDamageByLevel.Length > 0)
+                        reactionBase = new ReactionDamageConfig(string.Empty, ex.ProduceReactionType, ex.ReactionDamageByLevel).Evaluate((uint)attackerLevel);
+                    dmg = CombatRules.CalculateNativeDamage(
+                        atk: Attribute(source, "Attack"),
+                        atkRate: atkRate,
+                        def: Attribute(source, "Defense"),
+                        defRate: ex.DefRate,
+                        maxHp: Attribute(source, "HealthMax"),
+                        hpRate: ex.HpRate,
+                        skillExtraDmg: Attribute(source, "DamageBaseAdd") + ex.ScaleFor("SkillCoefficientAdd") + ex.ScaleFor("PParameter1"),
+                        skillDmgMult: Attribute(source, "CoefModify") + ex.ScaleFor("SkillDmgMult"),
+                        skillDmgAdd: Attribute(source, "CoefAdd") + ex.ScaleFor("SkillDmgAdd"),
+                        genericDmgUp: Attribute(source, "DamageUpGeneral"),
+                        elemDmgUp: elemSuffix != null ? Attribute(source, "DamageUp" + elemSuffix) : 0,
+                        element: ex.ElementType,
+                        targetResist: elemSuffix != null ? Attribute(target, "DamageResist" + elemSuffix) : 0,
+                        attackerPen: elemSuffix != null ? Attribute(source, "DamagePenetrate" + elemSuffix) : 0,
+                        targetDef: Attribute(target, "Defense"),
+                        defIgnore: Attribute(source, "DefIgnore"),
+                        crit: crit,
+                        critDamage: Attribute(source, "CritDamage"),
+                        targetImmu: elemSuffix != null ? Attribute(target, "DamageImmu" + elemSuffix) : 0,
+                        attackerLevel: attackerLevel,
+                        targetLevel: targetLevel,
+                        applyLevelSuppress: hasLevelPair,
+                        ftAtkRateCoeff: ex.FtAtkRateBaseCoefficient,
+                        damageSourceCategory: ex.DamageSourceCategory,
+                        fixedCritRate: ex.FixedCritRate,
+                        finalDamageUp: Attribute(source, "FinalDamageUp"),
+                        reactionGeneralDamageUp: Attribute(source, "ReactionGeneralDamageUp"),
+                        reactionBaseDamage: reactionBase,
+                        produceReactionType: ex.ProduceReactionType,
+                        randomRoll: catalog.Calculation.FloatCoeff1 != 0 ? Random.Shared.NextDouble() : 0.5,
+                        config: catalog.Calculation);
+                }
                 ApplyCalculatedDamage(source, target, dmg * stacks);
                 if (ex.ChargeAdd > 0)
                 {
-                    var maxC = Math.Max(0, Attribute(source, "ChargeMax"));
-                    SetBase(source, "Charge", Math.Clamp(src.Base.GetValueOrDefault("Charge") + ex.ChargeAdd * stacks, 0, maxC > 0 ? maxC : double.MaxValue));
+                    SetBase(source, "Charge", ResolveChargeValue(src, src.Base.GetValueOrDefault("Charge") + ex.ChargeAdd * stacks));
                 }
                 if (ex.UnbalValue != 0)
                     dst.Base["Unbal"] = Math.Max(0, dst.Base.GetValueOrDefault("Unbal") + ex.UnbalValue * stacks);
@@ -531,8 +805,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             else if (cls.EndsWith(".ChargeExecution", StringComparison.OrdinalIgnoreCase))
             {
                 var delta = ex.ScaleFor("PParameter1", ex.ScaleFor("SkillCoefficient", ex.ChargeAdd)) * stacks;
-                var maxC = Math.Max(0, Attribute(target, "ChargeMax"));
-                SetBase(target, "Charge", Math.Clamp(dst.Base.GetValueOrDefault("Charge") + delta, 0, maxC > 0 ? maxC : double.MaxValue));
+                SetBase(target, "Charge", ResolveChargeValue(dst, dst.Base.GetValueOrDefault("Charge") + delta));
             }
             else if (cls.EndsWith(".StrengthExecution", StringComparison.OrdinalIgnoreCase))
             {
@@ -558,7 +831,8 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
             {
                 var hpRatio = ex.ScaleFor("SkillCoefficientMult", ex.ScaleFor("SkillCoefficient"));
                 var flatHeal = ex.ScaleFor("PParameter1");
-                var healAmount = Math.Max(0, (Attribute(target, "HealthMax") * hpRatio + flatHeal) * stacks);
+                var healMult = Math.Max(0, 1.0 + Attribute(source, "HealUp")) * Math.Max(0, 1.0 + Attribute(target, "HealBeUp"));
+                var healAmount = Math.Max(0, (Attribute(target, "HealthMax") * hpRatio + flatHeal) * healMult * stacks);
                 if (healAmount > 0) Heal(target, healAmount);
             }
             // SkillEffectExecution and custom script markers commit without throwing
@@ -589,8 +863,8 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                 _ => throw new InvalidDataException("Invalid instant effect operation.")
             };
             if (modifier.Attribute == "Strength") SetBase(target, "Strength", Math.Clamp(result, 0, state.StrengthMax));
-            else if (modifier.Attribute == "Charge" && state.Base.ContainsKey("ChargeMax"))
-                SetBase(target, "Charge", Math.Clamp(result, 0, Math.Max(0, Attribute(target, "ChargeMax"))));
+            else if (modifier.Attribute == "Charge" && (infiniteUltimateCharge || state.Base.ContainsKey("ChargeMax")))
+                SetBase(target, "Charge", ResolveChargeValue(state, result));
             else state.Base[modifier.Attribute] = result;
         }
         Publish(target);
@@ -602,7 +876,7 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         foreach (var (attribute, field) in new[] { ("Health", "hp_current"), ("HealthMax", "max_hp"),
             ("Attack", "atk"), ("Charge", "charge_current") })
         {
-            if (state.AbilitySystem is { } layout && state.Base.ContainsKey(attribute)
+            if (state.AbilitySystem is { } layout && HasPublishedValue(state, attribute)
                 && layout.Fields.Any(value => value.Name == field)) layout.Set(field, (float)Attribute(actor, attribute));
         }
         if (growth != null && state.AbilitySystem is { } abilitySystem)
@@ -613,6 +887,8 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         if (state.PlayerState is { } playerState && state.Base.TryGetValue("Strength", out var baseStrength))
         {
             var strength = Attribute(actor, "Strength");
+            if (playerState.Fields.Any(field => field.Name == "strength_max"))
+                playerState.Set("strength_max", (float)state.StrengthMax);
             if (playerState.Fields.Any(field => field.Name == "strength_current"))
                 playerState.Set("strength_current", (float)strength);
             foreach (var other in _actors.Values)
@@ -622,6 +898,20 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
         {
             foreach (var field in attributes.Fields)
             {
+                var pathSeparator = field.Name.LastIndexOf('.');
+                if (pathSeparator > 0)
+                {
+                    var leaf = field.Name[(pathSeparator + 1)..];
+                    if (leaf is "BaseValue" or "CurrentValue")
+                    {
+                        var nativeName = field.Name[..pathSeparator];
+                        var value = leaf == "BaseValue"
+                            ? state.Base.GetValueOrDefault(nativeName)
+                            : Attribute(actor, nativeName);
+                        field.Set((float)value);
+                        continue;
+                    }
+                }
                 var prefix = field.Name[..field.Name.LastIndexOf('_')];
                 var attribute = prefix switch
                 {
@@ -635,15 +925,32 @@ public sealed class CombatService(CombatCatalog catalog, TimeProvider? timeProvi
                 };
                 if (attribute == null)
                 {
-                    if (growth != null) field.Set(growth.ReplicatedValue(field.Name));
+                    var nativeName = CharacterAttributes.NativeAttributeName(prefix);
+                    var isBase = field.Name.EndsWith("_base", StringComparison.Ordinal);
+                    if (state.Base.ContainsKey(nativeName))
+                    {
+                        var value = isBase ? state.Base.GetValueOrDefault(nativeName) : Attribute(actor, nativeName);
+                        field.Set((float)value);
+                    }
+                    else if (growth != null)
+                    {
+                        field.Set(growth.ReplicatedValue(field.Name));
+                    }
                 }
-                else if (state.Base.TryGetValue(attribute, out var value))
+                else if (HasPublishedValue(state, attribute))
                 {
-                    field.Set((float)(field.Name.EndsWith("_base", StringComparison.Ordinal) ? value : Attribute(actor, attribute)));
+                    var isBase = field.Name.EndsWith("_base", StringComparison.Ordinal);
+                    var value = isBase && TryEvaluateComposite(state, attribute, useModified: false, out var baseComposite)
+                        ? baseComposite
+                        : isBase ? state.Base.GetValueOrDefault(attribute) : Attribute(actor, attribute);
+                    field.Set((float)value);
                 }
             }
         }
     }
+
+    private bool HasPublishedValue(Combatant state, string attribute) =>
+        state.Base.ContainsKey(attribute) || TryEvaluateComposite(state, attribute, useModified: false, out _);
 
     internal void EnsureOwner()
     {

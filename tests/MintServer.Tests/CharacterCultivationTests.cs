@@ -385,6 +385,15 @@ internal static class CharacterCultivationTests
             }
             Require(values["WorldLevel"]==1&&values["MaxWorldLevel"]==2&&bits.Remaining==0);
         });
+        Check("world level RPC progression commits the durable maximum and deduplicates the same request", f =>
+        {
+            var service = new WorldLevelService(f.Persistence, f.Assets);
+            var first = service.Execute(7, [SocialAndGachaWire.WrapInt32(1)]);
+            var revision = f.Persistence.Snapshot.Revision;
+            var second = service.Execute(7, [SocialAndGachaWire.WrapInt32(1)]);
+            Require(first.Changed && first.NewWorldLevel == 1 && first.NewMaximumWorldLevel == 1
+                && !second.Changed && f.Persistence.Snapshot.Revision == revision);
+        });
         Check("an unresolved award at an intermediate awaken stage rejects before cost", f =>
         {
             var path=Path.Combine(f.Root,"data/characters.jsonl");
@@ -549,7 +558,7 @@ internal static class CharacterCultivationTests
         }
         public MintServerWorld World(out MintServerSession session)
         {
-            var world=new MintServerWorld(Assets,new MintServerConfiguration{PlayerCharacter=Mint},packetProjection:new PlayerPacketProjection());world.Player.LoadAccount(Database,Account);
+            var world=new MintServerWorld(Assets,new MintServerConfiguration{PlayerCharacter=Mint,ZeroSkillCooldowns=false,InfiniteUltimateCharge=false},packetProjection:new PlayerPacketProjection());world.Player.LoadAccount(Database,Account);
             var connection=new MintServerConnection(new(1,2,new(IPAddress.Loopback,12345)),100,200,_=>{});
             session=new(connection,world);session.Login("fixture");session.Join();world.Player.AcknowledgePossession(connection.Controller,world.Player.PawnGuid);return world;
         }

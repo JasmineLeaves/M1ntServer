@@ -121,7 +121,10 @@ public sealed class MintServerWorld : IDisposable
         Mail = new(this);
         Gacha = new(this);
         combatClock ??= TimeProvider.System;
-        Combat = new(assets.Combat, combatClock, Player.AbilityLevel);
+        Combat = new(assets.Combat, combatClock, Player.AbilityLevel,
+            zeroSkillCooldowns: !profile.UsesReferenceLayouts && config.ZeroSkillCooldowns,
+            infiniteUltimateCharge: !profile.UsesReferenceLayouts && config.InfiniteUltimateCharge,
+            infiniteStamina: !profile.UsesReferenceLayouts && config.InfiniteStamina);
         Actions = new(this);
         Practice = new(this, combatClock);
         Combat.Died += Actions.ActorDied;
@@ -276,6 +279,8 @@ public sealed class MintServerWorld : IDisposable
     internal void AttachMapDelivery(GameSdkMapDelivery? delivery) => _mapDelivery = delivery;
     internal bool PublishMap(GameMapSnapshot snapshot) => _uniqueId != null && _remoteAddress != null
         && _mapDelivery?.Publish(_uniqueId, _remoteAddress, snapshot) == true;
+    internal bool PublishCustomData(GameCustomDataFrame frame) => _uniqueId != null && _remoteAddress != null
+        && _mapDelivery?.PublishCustomData(_uniqueId, _remoteAddress, frame) == true;
 
     public PlayerSpawnState? Join()
     {

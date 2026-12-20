@@ -13,6 +13,7 @@ public sealed partial class GameAssets
     public IReadOnlyList<string> FunctionIds { get; }
     public IReadOnlyList<string> FunctionActivationIds { get; }
     public IReadOnlyList<int> UiSwitchIds { get; private init; } = [];
+    public IReadOnlyList<string> ForceGuideIds { get; private init; } = [];
     public WorldCatalog Worlds { get; }
     public IReadOnlyList<string> InitialCharacters { get; }
     public IReadOnlyList<string> Diagnostics { get; }

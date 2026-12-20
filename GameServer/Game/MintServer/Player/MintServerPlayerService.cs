@@ -21,6 +21,8 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
     private PlayerFormationService? _formationService;
     private PlayerFormationService Formations => _formationService ??= new(this);
     internal PlayerFormationService FormationsModule => Formations;
+    private CampPlanNameService? _campPlanNameService;
+    private CampPlanNameService CampPlanNames => _campPlanNameService ??= new(this);
     private PlayerMovementService? _movementService;
     private PlayerTeleportService? _teleportService;
     internal PlayerMovementService MovementService => _movementService ??= new(this);
@@ -71,6 +73,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
     public ActivityService? Activities { get; private set; }
     public InventoryRecipeService? InventoryRecipes { get; private set; }
     public CharacterCultivationService? Cultivation { get; private set; }
+    public WorldLevelService? WorldLevels { get; private set; }
     internal PlayerData? Data => _persistence?.Current;
     private bool UnlockAllCharacters => world.Config.UnlockAllCharacters
         && !world.Profile.UsesReferenceLayouts
@@ -153,6 +156,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
         _persistence = new(database, world.Assets, accountId, world.Config.PlayerCharacter, defaultAvatarId,
             unlockAllCharacters: UnlockAllCharacters);
         Cultivation = world.Profile.UsesReferenceLayouts ? null : new(_persistence, world.Assets);
+        WorldLevels = world.Profile.UsesReferenceLayouts ? null : new(_persistence, world.Assets);
         InventoryRecipes = !world.Profile.UsesReferenceLayouts && world.Assets.Inventory.Available ? new(_persistence, world.Assets.Inventory) : null;
         Formations.ResetSession();
         if (world.Config.SpawnPosition == null && Data is { } saved && saved.PositionMap == world.Map.Path
@@ -183,7 +187,21 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
         }
         var state = world.Roles("PlayerState", 1, 3);
         state.Initialize("strength_current", 100F); state.Initialize("role_level", 1U);
+        if (!world.Profile.UsesReferenceLayouts && world.Profile.ClientVersion == "1.6.5")
+        {
+            state.Initialize("strength_max", 100F);
+            // Native 0x1483191a0 / 0x148327ed4 scales cost by 1 + clamp(coe, -0.9, 20.0).
+            var consumeCoe = world.Config.InfiniteStamina ? -0.9F : 0F;
+            state.Initialize("dodge_consume_coe", consumeCoe);
+            state.Initialize("glide_consume_coe", consumeCoe);
+            state.Initialize("swiming_consume_coe", consumeCoe);
+            state.Initialize("vines_consume_coe", consumeCoe);
+            state.Initialize("gait", CharacterActionService.GaitRunning);
+            state.Initialize("desired_gait", CharacterActionService.GaitRunning);
+        }
         state.Initialize("avatar_id", UnrealName.Custom("1"));
+        if (!world.Profile.UsesReferenceLayouts && world.Profile.ClientVersion == "1.6.5")
+            state.Initialize("camp_plan_names", CampPlanNames.Snapshot().ToArray());
         controller.Set("player_state", stateGuid); state.Set("owner", controllerGuid);
         world.Spawn(controllerGuid, world.ControllerClass, controller, SpawnLocation, []);
         world.Spawn(stateGuid, world.PlayerStateClass, state, default, stateChildren);
@@ -354,6 +372,13 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
             (motionGuid, world.CreateLayout("NullLayout")), (characterAttributesGuid, world.CreateLayout("NullLayout")),
             (stateManagerGuid, world.CreateLayout("StateManagerComponent"))
         ]);
+        if (!world.Profile.UsesReferenceLayouts
+            && (world.Config.ZeroSkillCooldowns || world.Config.InfiniteUltimateCharge)
+            && world.PacketProjection.IgnoreCooldownsAndCosts(world.Profile,
+                world.Config.ZeroSkillCooldowns, world.Config.InfiniteUltimateCharge) is { } ignoreRpc)
+        {
+            world.Objects[abilityGuid].Rpcs.Add(ignoreRpc);
+        }
         _spawnedCharacters.Add(key, (guid, abilityGuid, stateManagerGuid));
         return guid;
     }
@@ -737,8 +762,8 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
     {
         var key = result.After.Key;
         if (!_spawnedCharacters.TryGetValue(key, out var actor)) return;
-        if (!_characterAttributes.TryGetValue(key, out var previous) || previous.Attributes != result.Attributes)
-            world.Combat.UpdateCharacterAttributes(actor.Pawn, result.Attributes);
+        if (!_characterAttributes.TryGetValue(key, out var previous) || previous.Attributes != result.Attributes || previous.Level != result.After.Level)
+            world.Combat.UpdateCharacterAttributes(actor.Pawn, result.Attributes, result.After.Level);
         var character = result.After;
         var definition = world.Assets.Cultivation.For(world.Assets.Characters[key].CharacterId);
         var abilities = world.Objects[actor.AbilitySystem].Layout.Get<AbilityArray>("activatable_abilities");
@@ -752,6 +777,7 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
             changed = true;
         }
         if (changed) abilities.MarkChanged();
+        world.Actions.RefreshAwakeningEffects(key);
     }
 
     private CharacterVitals GetCharacterVitals(string key, CharacterAttributes attributes)
@@ -766,6 +792,10 @@ public sealed partial class MintServerPlayerService(MintServerWorld world) : IPl
     }
 
     public PlayerFormationsSnapshot GetFormationsSnapshot() => Formations.GetFormationsSnapshot();
+    public bool SetCampPlanName(string roomId, int planIndex, string name) =>
+        CampPlanNames.Set(roomId, planIndex, name);
+    public bool SetFormationPersistent(int formationIndex, bool persistent) =>
+        Formations.SetPersistent(formationIndex, persistent);
     public bool ActivateFormation(int formationIndex) => Formations.ActivateFormation(formationIndex);
     public bool RenameFormation(int formationIndex, string name) => Formations.RenameFormation(formationIndex, name);
     public bool EquipCharacter(uint slot, uint serial, int formationIndex) => Formations.EquipCharacter(slot, serial, formationIndex);

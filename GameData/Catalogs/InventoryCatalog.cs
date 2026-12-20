@@ -25,6 +25,21 @@ public sealed class InventoryCatalog
     public static InventoryCatalog Empty { get; } = new([], [], [], []);
     public bool Available => _items.Count != 0;
     internal IEnumerable<string> ComposeIds => _compose.Where(row => row.Value.Length != 0).Select(row => row.Key);
+    internal IReadOnlyList<(string Id, string Type, long MaxAmount, bool Ordinary)> AllItems =>
+        _items.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => (pair.Key, pair.Value.Type, pair.Value.MaxAmount, pair.Value.Ordinary))
+            .ToArray();
+
+    internal static bool IsCosmeticType(string type) => type is
+        "ITEM_TYPE_FASHION" or "ITEM_TYPE_DECORATION" or "ITEM_TYPE_GUN_SKIN"
+        or "ITEM_TYPE_GLIDE" or "ITEM_TYPE_VEHICLE_SKIN";
+
+    internal static bool IsFoodType(string type) => type is
+        "ITEM_TYPE_COOK_FOOD" or "ITEM_TYPE_COOK_MATERIAL" or "ITEM_TYPE_COOK_BOOK";
+
+    internal static bool IsCurrencyType(string type) => type is
+        "ITEM_TYPE_CAPITAL" or "ITEM_TYPE_SHOP_POINT" or "ITEM_TYPE_EXCHANGE_TICKET"
+        or "ITEM_TYPE_DISCOUNT_CARD";
 
     private sealed record PackageSource(string File, string Package, string Sha256, int Rows);
     private sealed record Resource(string Format, string ModuleSha256, PackageSource[] Sources,
@@ -109,6 +124,14 @@ public sealed class InventoryCatalog
 
     internal (string Id, long Maximum)? SavedItemLimit(string templateId) =>
         _savedItemIds.TryGetValue(templateId, out var id) ? (id, _items[id].MaxAmount) : null;
+
+    internal (string Id, string Type, long MaxAmount, bool Ordinary)? FindItem(string templateId) =>
+        _savedItemIds.TryGetValue(templateId, out var id)
+            ? (id, _items[id].Type, _items[id].MaxAmount, _items[id].Ordinary)
+            : null;
+
+    internal string StackContainerForType(string type) => _stackContainers[type];
+    internal int ContainerCapacity(string container) => _containers[container].Capacity;
 
     internal bool IsOrdinaryStack(string templateId) => _items.TryGetValue(templateId, out var item) && item.Ordinary;
 

@@ -17,8 +17,8 @@ public static class ControlDispatcher
         switch ((ControlMessageId)type)
         {
             case ControlMessageId.Hello:
-                SessionControlHandler.HandleHello(connection, reader);
-                Logger.Debug("Hello decoded; Challenge queued.");
+                SessionControlHandler.HandleHello(session, reader);
+                if (!session.CloseRequested) Logger.Debug("Hello NetworkVersion validated; Challenge queued.");
                 break;
             case ControlMessageId.NetSpeed:
                 SessionControlHandler.HandleNetSpeed(connection, reader); break;

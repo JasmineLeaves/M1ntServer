@@ -104,13 +104,14 @@ public sealed class CombatPractice(MintServerWorld world, TimeProvider clock)
     internal bool CanCommit(NetworkGuid actor, AbilityDefinition ability) => !_running
         || !PlayerStrikes.ContainsKey(ability.ReflectedClass)
         || world.Player.PendingTeleport == null && _windups.Count + _flights.Count < 24
-            && _cooldowns.GetValueOrDefault((actor, ability.ReflectedClass)) <= Now;
+            && (world.Config.ZeroSkillCooldowns || _cooldowns.GetValueOrDefault((actor, ability.ReflectedClass)) <= Now);
 
     internal void Commit(NetworkGuid actor, AbilityDefinition ability, uint handle, short prediction)
     {
         if (!_running || !PlayerStrikes.TryGetValue(ability.ReflectedClass, out var strike)) return;
         var now = Now;
-        _cooldowns[(actor, ability.ReflectedClass)] = now + strike.Cooldown;
+        if (!world.Config.ZeroSkillCooldowns)
+            _cooldowns[(actor, ability.ReflectedClass)] = now + strike.Cooldown;
         _windups.Add(new(actor, _opponent, CombatRules.Facing(PlayerPose().Yaw), strike, now + strike.Windup, handle, prediction));
     }
 

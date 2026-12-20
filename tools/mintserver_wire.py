@@ -30,6 +30,32 @@ def load_current_profile(variant='Player_019_Mint', evidence_path=CURRENT_EVIDEN
         fields = {handle: (field, kind) for layout, field, handle, kind, index, *_ in evidence['fields']
                   if layout == key and not index}
         LAYOUTS[name] = (0 if name == 'GameplayAbilitySpec' else maxima[key], fields)
+    if Path(evidence_path).resolve() == CURRENT_EVIDENCE.resolve():
+        gameplay_path = ROOT / 'docs/protocol-update/2026-12-19/gameplay-rpc-evidence.json'
+        if gameplay_path.is_file():
+            gp = json.loads(gameplay_path.read_bytes())
+            for layout, field, handle, kind, index, *_ in gp.get('fields', []):
+                if index or not handle:
+                    continue
+                name, _, class_path = layout.partition('@')
+                if class_path:
+                    if name == 'HTPlayerCharacter' and suffix and not class_path.endswith(suffix):
+                        continue
+                    if name == 'WeaponBase' and not class_path.endswith('.Weapon_Player_Mint_2_C'):
+                        continue
+                if name in LAYOUTS:
+                    LAYOUTS[name][1][handle] = (field, kind)
+        rep_path = ROOT / 'docs/protocol-update/2026-12-19/replication-layout-evidence.json'
+        if rep_path.is_file():
+            rep = json.loads(rep_path.read_bytes())
+            attr_fields = dict(LAYOUTS.get('HTAttributeSet', (0, {}))[1])
+            for row in rep['attribute_fields']:
+                attr_fields.setdefault(row['rep_layout_handle'], (row['field'], row['kind']))
+            if 'HTAttributeSet' in LAYOUTS:
+                LAYOUTS['HTAttributeSet'] = (LAYOUTS['HTAttributeSet'][0], attr_fields)
+            for row in rep.get('field_bindings', []):
+                if row['layout'] in LAYOUTS and row['kind']:
+                    LAYOUTS[row['layout']][1][row['rep_layout_handle']] = (row['field'], row['kind'])
     rpcs = {name: index for name, _, index, *_ in evidence['rpcs']}
     return evidence['release'], evidence['network_version'], rpcs
 
@@ -450,6 +476,17 @@ class UdpClient:
             elif handle == 15 and name == 'AbilitySystemComponent' and handle not in LAYOUTS[name][1]:
                 # 1.5.14 AbilitySystemComponent.SpawnedAttributes (TArray<UAttributeSet*>).
                 field, kind = 'spawned_attributes', 'PropertyArray<PropertyObject>'
+            elif name == 'PlayerState' and handle not in LAYOUTS[name][1] and handle in (64, 66, 67, 68, 69, 149, 150):
+                # 1.6.5 BP_PlayerStateBase stamina and gait replication handles.
+                field, kind = {
+                    64: ('strength_max', 'PropertyF32'),
+                    66: ('dodge_consume_coe', 'PropertyF32'),
+                    67: ('glide_consume_coe', 'PropertyF32'),
+                    68: ('swiming_consume_coe', 'PropertyF32'),
+                    69: ('vines_consume_coe', 'PropertyF32'),
+                    149: ('gait', 'PropertyGait'),
+                    150: ('desired_gait', 'PropertyGait'),
+                }[handle]
             else:
                 field, kind = LAYOUTS[name][1][handle]
             properties[field] = self.read_property(reader, kind)
@@ -457,6 +494,7 @@ class UdpClient:
     def read_property(self, reader, kind):
         if kind == 'PropertyNetRole': return reader.read(3)
         if kind == 'PropertyWeaponHoldState': return reader.read(3)
+        if kind == 'PropertyGait': return reader.read(3)
         if kind == 'PropertyBool': return bool(reader.read(1))
         if kind in ('PropertyU32', 'GameplayAbilityHandle'): return reader.read(32)
         if kind == 'PropertyI32':

@@ -1,5 +1,11 @@
 # 异环 UI 栏目解锁条件静态分析
 
+## 2026-12-19 全解锁下进世界强引导 10 秒锁点击修复
+
+在用户授权只读检查本机客户端日志后，确认 1.6.5（及旧 1.5.14）每次进世界主界面显示时，由于 `ShowAllGameUi=true` 提前解锁了都市大亨等功能而 `AHTPlayerState::FinishedGuide` 为空，客户端立即触发 `Guide10041`（都市大亨-功能解锁，`bForceGuide=true`、`bCanRepeat=false`、`bGuard=true`、`GuardTime=10`），在 10 秒保护期间拦截按钮点击（`UHTUI_Button::NativeOnClicked Failed! Can't GuideInteract`），但不影响移动；滑翔等操作还会触发 `Guide10032`（同为 10 秒强制引导）。
+
+离线核对 `UHTGuideSubsystem::CanGuide`（`1.5.6` 分析样本 `0x148d6c430`）确认其首先调用 `0x1499adae0` 检查 `AHTPlayerState::FinishedGuide`，命中即直接跳过引导（`1.6.5 Types.hpp` 中 `FinishedGuide` 偏移 `0x3AC0`、`TrigGuide` 偏移 `0x3AD0`，均为 `TArray<FName>`）。现已在 `GameAssets` 从 `DT_GuideDataTable` 读取非注释的 `bForceGuide && !bCanRepeat` 引导 ID（当前 `Resources` 共 88 条，含 `Guide10041` 与 `Guide10032`，排除全部可重复教学关 `Teach*`）；在 `!UsesReferenceLayouts && ShowAllGameUi` 时，通过 `ClientPlayerProperties` 将 `FinishedGuide` 编码为 `TArray<FName>` 下发，`TrigGuide` 编码为空 `TArray<FName>`。关闭 `ShowAllGameUi` 时两者均为空数组；参考 profile 固定字节不变。
+
 ## 2026-11-21 首次解锁通知存档
 
 `ShowAllGameUi` 继续在每次进服时同步全部已采到的功能 ID 和开关。首登仍发原生解锁通知。客户端的 UDP 确认覆盖整批 PlayerState 初始化数据后，服务端将这些功能 ID 写入该账号的 `uiUnlockNotifications`。重登时跳过已发送且确认的通知，新增功能仍可通知一次。没有存档记录的账号会收到一批通知。此记录表示网络送达，教程自身的完成标记是独立状态。

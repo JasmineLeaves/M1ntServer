@@ -38,9 +38,15 @@ public sealed partial class GameAssets
     {
         var skillDamageRows = tables.Where(pair => pair.Key.EndsWith(".DT_SkillDamageData", StringComparison.OrdinalIgnoreCase))
             .Select(pair => pair.Value.Rows).FirstOrDefault();
+        var monsterSkillDamageRows = tables.Where(pair => pair.Key.EndsWith(".DT_MonsterSkillDamageData", StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair.Value.Rows).FirstOrDefault();
+        var propLimits = ReadFightPropLimits(tables);
+        var ftModifiers = ReadDamageGameplayModifiers(tables);
+        var reactionDamages = ReadReactionDamages(tables);
         var effects = new Dictionary<string, EffectDefinition>(StringComparer.OrdinalIgnoreCase);
         var abilities = new Dictionary<string, AbilityCombatDefinition>(StringComparer.OrdinalIgnoreCase);
         var diagnostics = new List<string>();
+        var calculationConfig = ReadCombatCalculationConfig(bodies, propLimits, curves, diagnostics);
         var abilityCosts = ReadAbilityCostRows(tables);
 
         foreach (var body in bodies.Where(body => body.Default))
@@ -64,7 +70,8 @@ public sealed partial class GameAssets
                 if (ex is not JsonObject exObj) continue;
                 var calcClass = Reference(exObj["CalculationClass"]);
                 if (calcClass == null) continue;
-                executions.Add(BuildExecutionDefinition(calcClass, effectId, skillParams, exObj, skillDamageRows, curves));
+                executions.Add(BuildExecutionDefinition(calcClass, effectId, skillParams, exObj,
+                    skillDamageRows, monsterSkillDamageRows, ftModifiers, reactionDamages, curves));
                 if (!SupportedExecutions.Contains(calcClass))
                     reasons.Add("native damage execution formula");
             }
@@ -161,7 +168,141 @@ public sealed partial class GameAssets
                 CooldownCurve = tags.Count != 0 && cooldown != null ? ReadCooldownCurve(duration, curves) : null
             };
         }
-        return new(effects.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), abilities.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), diagnostics);
+        return new(effects.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), abilities.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), diagnostics)
+        {
+            Calculation = calculationConfig,
+            ReactionDamages = reactionDamages.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+        };
+    }
+
+    private static Dictionary<string, CombatPropLimit> ReadFightPropLimits(
+        IReadOnlyDictionary<string, (JsonObject Rows, string File)> tables)
+    {
+        var result = new Dictionary<string, CombatPropLimit>(StringComparer.OrdinalIgnoreCase);
+        var rows = tables.Where(pair => pair.Key.EndsWith(".DT_SkillFightPropLimit", StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair.Value.Rows).FirstOrDefault();
+        if (rows == null) return result;
+        foreach (var (name, node) in rows)
+        {
+            if (node is not JsonObject values) continue;
+            if (values["LimitMin"] is JsonValue minNode && minNode.TryGetValue<double>(out var min) && double.IsFinite(min)
+                && values["LimitMax"] is JsonValue maxNode && maxNode.TryGetValue<double>(out var max) && double.IsFinite(max)
+                && min <= max)
+            {
+                result[name] = new(min, max);
+            }
+        }
+        return result;
+    }
+
+    private static Dictionary<string, double> ReadDamageGameplayModifiers(
+        IReadOnlyDictionary<string, (JsonObject Rows, string File)> tables)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var rows = tables.Where(pair => pair.Key.EndsWith(".DT_SkillDamageGameplayModifyData", StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair.Value.Rows).FirstOrDefault();
+        if (rows == null) return result;
+        foreach (var (name, node) in rows)
+        {
+            if (node is JsonObject values && values["FTAtkRateBaseCoefficient"] is JsonValue val
+                && val.TryGetValue<double>(out var coeff) && double.IsFinite(coeff))
+            {
+                result[name] = coeff;
+            }
+        }
+        return result;
+    }
+
+    private static Dictionary<string, ReactionDamageConfig> ReadReactionDamages(
+        IReadOnlyDictionary<string, (JsonObject Rows, string File)> tables)
+    {
+        var result = new Dictionary<string, ReactionDamageConfig>(StringComparer.OrdinalIgnoreCase);
+        var rows = tables.Where(pair => pair.Key.EndsWith(".DT_ReactionDamageData", StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair.Value.Rows).FirstOrDefault();
+        if (rows == null) return result;
+        foreach (var (name, node) in rows)
+        {
+            if (node is not JsonObject values) continue;
+            var reactionType = EnumValue(values["ProduceReactionType"]);
+            var damageArray = ReadDoubleArray(values["ReactionDamageArray"]);
+            if (damageArray.Length > 0 && damageArray.All(double.IsFinite))
+                result[name] = new(name, reactionType, damageArray);
+        }
+        return result;
+    }
+
+    private static CombatCalculationConfig ReadCombatCalculationConfig(
+        IReadOnlyList<DumpBody> bodies,
+        Dictionary<string, CombatPropLimit> propLimits,
+        CurveTableCatalog curves,
+        List<string> diagnostics)
+    {
+        static double ReadDouble(JsonObject? obj, string key, double fallback) =>
+            obj?[key] is JsonValue jv && jv.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : fallback;
+        static int ReadInt(JsonObject? obj, string key, int fallback) =>
+            obj?[key] is JsonValue jv && jv.TryGetValue<int>(out var i) ? i : fallback;
+
+        var dataAsset = bodies.FirstOrDefault(body =>
+            !body.Default && string.Equals(body.Class, "/Script/HTGame.HTAbilityDataAsset", StringComparison.OrdinalIgnoreCase)
+            && Field(body.Values, "FightCalculationStaticData") != null);
+        if (dataAsset == null)
+        {
+            if (propLimits.Count == 0 && !curves.Available)
+                return CombatCalculationConfig.Default;
+            diagnostics.Add("BP_HTAbilityDataAssetSet was not captured; using native calculation defaults from 6417e7c8.");
+            return CombatCalculationConfig.Default with
+            {
+                PropLimits = propLimits.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+                UnbalLevelCurve = curves.Available
+                    ? level => curves.Evaluate("DT_GlobalCommonData", CombatCalculationConfig.Default.UnbalLevelCurveName, level)
+                    : null
+            };
+        }
+
+        var calc = Field(dataAsset.Values, "FightCalculationStaticData") as JsonObject;
+        var superCrit = Field(dataAsset.Values, "SuperCritDamageConfig") as JsonObject;
+        var unbal = Field(dataAsset.Values, "UnbalBreakStaticData") as JsonObject;
+        var fallAtk = Field(dataAsset.Values, "FallAttackDamageStaticData") as JsonObject;
+        var suppress = Field(dataAsset.Values, "LevelSuppressData") as JsonObject;
+        var high = ReadDoubleArray(suppress?["HighLevelCoefficients"]);
+        var low = ReadDoubleArray(suppress?["LowLevelCoefficients"]);
+        var levelSuppress = suppress != null && high.Length > 0 && low.Length > 0
+            && high.All(double.IsFinite) && low.All(double.IsFinite)
+            ? new LevelSuppressConfig(ReadInt(suppress, "LevelDiffThreshold", 5), high, low)
+            : LevelSuppressConfig.Default;
+        var curveName = unbal?["UnbalLevelCurveName"] is JsonValue cn && cn.TryGetValue<string>(out var curveStr)
+            && !string.IsNullOrWhiteSpace(curveStr) ? curveStr : "UnbaldamagePara";
+
+        var defaults = CombatCalculationConfig.Default;
+        return new CombatCalculationConfig
+        {
+            DefCoeff1 = ReadDouble(calc, "DefCoeff_1", defaults.DefCoeff1),
+            DefCoeff2 = ReadDouble(calc, "DefCoeff_2", defaults.DefCoeff2),
+            ResistCoeff1 = ReadDouble(calc, "ResistCoeff_1", defaults.ResistCoeff1),
+            ResistCoeff2 = ReadDouble(calc, "ResistCoeff_2", defaults.ResistCoeff2),
+            ResistCoeff3 = ReadDouble(calc, "ResistCoeff_3", defaults.ResistCoeff3),
+            ResistCoeff4 = ReadDouble(calc, "ResistCoeff_4", defaults.ResistCoeff4),
+            ResistCoeff5 = ReadDouble(calc, "ResistCoeff_5", defaults.ResistCoeff5),
+            ResistCoeff6 = ReadDouble(calc, "ResistCoeff_6", defaults.ResistCoeff6),
+            ResistCoeff7 = ReadDouble(calc, "ResistCoeff_7", defaults.ResistCoeff7),
+            ResistCoeff8 = ReadDouble(calc, "ResistCoeff_8", defaults.ResistCoeff8),
+            FloatCoeff1 = ReadDouble(calc, "FloatCoeff_1", defaults.FloatCoeff1),
+            DamageLimit = ReadDouble(calc, "DamageLimit", defaults.DamageLimit),
+            SuperCritCoeff1 = ReadDouble(superCrit, "Coeff1", defaults.SuperCritCoeff1),
+            SuperCritCoeff2 = ReadDouble(superCrit, "Coeff2", defaults.SuperCritCoeff2),
+            UnbalLevelCurveName = curveName,
+            UnbalMaxCoef = ReadDouble(unbal, "UnbalMaxCoef", defaults.UnbalMaxCoef),
+            UnbalIntensityCoef1 = ReadDouble(unbal, "UnbalIntensityCoef1", defaults.UnbalIntensityCoef1),
+            UnbalIntensityCoef2 = ReadDouble(unbal, "UnbalIntensityCoef2", defaults.UnbalIntensityCoef2),
+            UnbalIntensityCoef3 = ReadDouble(unbal, "UnbalIntensityCoef3", defaults.UnbalIntensityCoef3),
+            FallAtkHeightThreshold = ReadDouble(fallAtk, "FallAtkHeightThreshold", defaults.FallAtkHeightThreshold),
+            FallAtkAdvRateValue = ReadDouble(fallAtk, "FallAtkAdvRateValue", defaults.FallAtkAdvRateValue),
+            FallAtkRateLimit = ReadDouble(fallAtk, "FallAtkRateLimit", defaults.FallAtkRateLimit),
+            LevelSuppress = levelSuppress,
+            PropLimits = propLimits.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+            UnbalLevelCurve = curves.Available ? level => curves.Evaluate("DT_GlobalCommonData", curveName, level) : null,
+            Source = $"dumper-asset:{dataAsset.Object}"
+        };
     }
 
     private static Dictionary<string, (double Charge, double Strength)> ReadAbilityCostRows(
@@ -309,6 +450,9 @@ public sealed partial class GameAssets
         double[] skillParams,
         JsonObject exObj,
         JsonObject? skillDamageRows,
+        JsonObject? monsterSkillDamageRows,
+        IReadOnlyDictionary<string, double> ftModifiers,
+        IReadOnlyDictionary<string, ReactionDamageConfig> reactionDamages,
         CurveTableCatalog? curves)
     {
         var named = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -321,48 +465,69 @@ public sealed partial class GameAssets
             var mag = Magnitude(cmObj["ModifierMagnitude"], curves);
             if (!mag.HasValue) continue;
             var op = EnumValue(cmObj["ModifierOp"]);
-            // EGameplayModOp: 0=Additive/AddBase, 1=Multiply, 3=Override
+            // EGameplayModOp: 0=AddBase, 1=MultiplyAdditive, 2=DivideAdditive, 3=Override, 4=MultiplyCompound, 5=AddFinal
             named[attrName] = op == 3 ? mag.Value : named.GetValueOrDefault(attrName) + mag.Value;
         }
 
         double atkRate = 0, defRate = 0, hpRate = 0, chargeAdd = 0, unbal = 0, hetero = 0, fixedCrit = 0;
+        double fixedSuperCrit = 0, storyBalanceRate = 0, ftCoeff = 1.0;
         int elem = (int)Math.Round(named.GetValueOrDefault("ExecutionDamageType"));
-        double[] atkByLvl = [], defByLvl = [], hpByLvl = [];
+        int damageSourceCategory = 0;
+        int produceReactionType = 0;
+        bool fromMonsterTable = false;
+        double[] atkByLvl = [], defByLvl = [], hpByLvl = [], reactionByLvl = [];
         string? abilityId = null;
 
-        if (skillDamageRows != null)
+        var shortName = effectId[(effectId.LastIndexOf('.') + 1)..];
+        if (shortName.StartsWith("Default__", StringComparison.Ordinal)) shortName = shortName[9..];
+        if (shortName.EndsWith("_C", StringComparison.Ordinal)) shortName = shortName[..^2];
+
+        static JsonObject? FindRow(JsonObject? table, string rowName)
         {
-            var shortName = effectId[(effectId.LastIndexOf('.') + 1)..];
-            if (shortName.StartsWith("Default__", StringComparison.Ordinal)) shortName = shortName[9..];
-            if (shortName.EndsWith("_C", StringComparison.Ordinal)) shortName = shortName[..^2];
-            JsonObject? dmgRow = null;
-            if (skillDamageRows[shortName] is JsonObject exactRow) dmgRow = exactRow;
-            else
+            if (table == null) return null;
+            if (table[rowName] is JsonObject exactRow) return exactRow;
+            foreach (var kv in table)
             {
-                foreach (var kv in skillDamageRows)
-                {
-                    if (string.Equals(kv.Key, shortName, StringComparison.OrdinalIgnoreCase) && kv.Value is JsonObject ciRow)
-                    {
-                        dmgRow = ciRow;
-                        break;
-                    }
-                }
+                if (string.Equals(kv.Key, rowName, StringComparison.OrdinalIgnoreCase) && kv.Value is JsonObject ciRow)
+                    return ciRow;
             }
-            if (dmgRow != null)
-            {
-                abilityId = dmgRow["GAName"]?.GetValue<string>();
-                if (dmgRow["DamageTypeEX"] is { } dtNode) elem = EnumValue(dtNode);
-                if (dmgRow["ChargeAdd"] is JsonValue cv && cv.TryGetValue<double>(out var ca)) chargeAdd = ca;
-                if (dmgRow["UnbalValue"] is JsonValue uv && uv.TryGetValue<double>(out var ua)) unbal = ua;
-                if (dmgRow["HeterochromeAdd"] is JsonValue hv && hv.TryGetValue<double>(out var ha)) hetero = ha;
-                if (dmgRow["FixedCritRate"] is JsonValue fcv && fcv.TryGetValue<double>(out var fc)) fixedCrit = fc;
-                atkByLvl = ReadDoubleArray(dmgRow["AtkRateBaseArray"]);
-                defByLvl = ReadDoubleArray(dmgRow["DefRateBaseArray"]);
-                hpByLvl = ReadDoubleArray(dmgRow["HPRateBaseArray"]);
-                if (atkByLvl.Length > 0) atkRate = atkByLvl[0];
-                if (defByLvl.Length > 0) defRate = defByLvl[0];
-                if (hpByLvl.Length > 0) hpRate = hpByLvl[0];
-            }
+            return null;
+        }
+
+        var dmgRow = FindRow(skillDamageRows, shortName);
+        if (dmgRow != null)
+        {
+            abilityId = dmgRow["GAName"]?.GetValue<string>();
+            if (dmgRow["DamageTypeEX"] is { } dtNode) elem = EnumValue(dtNode);
+            if (dmgRow["DamageSourceCategory"] is { } catNode) damageSourceCategory = EnumValue(catNode);
+            if (dmgRow["ChargeAdd"] is JsonValue cv && cv.TryGetValue<double>(out var ca)) chargeAdd = ca;
+            if (dmgRow["UnbalValue"] is JsonValue uv && uv.TryGetValue<double>(out var ua)) unbal = ua;
+            if (dmgRow["HeterochromeAdd"] is JsonValue hv && hv.TryGetValue<double>(out var ha)) hetero = ha;
+            if (dmgRow["FixedCritRate"] is JsonValue fcv && fcv.TryGetValue<double>(out var fc)) fixedCrit = fc;
+            if (dmgRow["FixedSuperCritRate"] is JsonValue fscv && fscv.TryGetValue<double>(out var fsc)) fixedSuperCrit = fsc;
+            if (dmgRow["StroyBlanceGERate"] is JsonValue sbv && sbv.TryGetValue<double>(out var sbg)) storyBalanceRate = sbg;
+            atkByLvl = ReadDoubleArray(dmgRow["AtkRateBaseArray"]);
+            defByLvl = ReadDoubleArray(dmgRow["DefRateBaseArray"]);
+            hpByLvl = ReadDoubleArray(dmgRow["HPRateBaseArray"]);
+            if (atkByLvl.Length > 0) atkRate = atkByLvl[0];
+            if (defByLvl.Length > 0) defRate = defByLvl[0];
+            if (hpByLvl.Length > 0) hpRate = hpByLvl[0];
+        }
+        else if (FindRow(monsterSkillDamageRows, shortName) is { } monsterRow)
+        {
+            fromMonsterTable = true;
+            if (monsterRow["DamageTypeEX"] is { } dtNode) elem = EnumValue(dtNode);
+            if (monsterRow["StroyBlanceGERate"] is JsonValue sbv && sbv.TryGetValue<double>(out var sbg)) storyBalanceRate = sbg;
+            atkByLvl = ReadDoubleArray(monsterRow["AtkRateBaseArray"]);
+            if (atkByLvl.Length > 0) atkRate = atkByLvl[0];
+            else if (monsterRow["AtkRateBase"] is JsonValue av && av.TryGetValue<double>(out var ar)) atkRate = ar;
+        }
+
+        if (ftModifiers.TryGetValue(shortName, out var ft)) ftCoeff = ft;
+        if (reactionDamages.TryGetValue(shortName, out var reaction))
+        {
+            produceReactionType = reaction.ProduceReactionType;
+            reactionByLvl = reaction.DamageByLevel;
         }
 
         return new EffectExecutionDefinition(calcClass, skillParams)
@@ -372,10 +537,17 @@ public sealed partial class GameAssets
             DefRate = defRate,
             HpRate = hpRate,
             ElementType = elem,
+            DamageSourceCategory = damageSourceCategory,
             ChargeAdd = chargeAdd,
             UnbalValue = unbal,
             HeterochromeAdd = hetero,
             FixedCritRate = fixedCrit,
+            FixedSuperCritRate = fixedSuperCrit,
+            StoryBalanceRate = storyBalanceRate,
+            FtAtkRateBaseCoefficient = ftCoeff,
+            ProduceReactionType = produceReactionType,
+            ReactionDamageByLevel = reactionByLvl,
+            FromMonsterTable = fromMonsterTable,
             AbilityId = abilityId,
             AtkRateByLevel = atkByLvl,
             DefRateByLevel = defByLvl,

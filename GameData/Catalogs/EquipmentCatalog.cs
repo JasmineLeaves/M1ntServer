@@ -18,6 +18,8 @@ internal sealed class EquipmentCatalog
 
     public static EquipmentCatalog Empty { get; } = new([]);
     public EquipmentDefinition? Find(string id) => _items.GetValueOrDefault(id);
+    public IReadOnlyList<EquipmentDefinition> All =>
+        _items.Values.OrderBy(item => item.Id, StringComparer.Ordinal).ToArray();
 
     public static EquipmentCatalog Read(JsonObject forks, JsonObject equipment)
     {

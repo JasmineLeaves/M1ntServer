@@ -69,7 +69,13 @@ public sealed class MailService(MintServerWorld world)
         var items = new Dictionary<long, InventoryItemData>();
         foreach (var item in world.Player.SavedData?.Inventory ?? [])
         {
-            if (item.Container != InventoryCatalog.Backpack || catalog.OrdinarySavedItemId(item.TemplateId) is not { } id)
+            if (item.Container != InventoryCatalog.Backpack) continue;
+            // Fons is the server's durable currency identity. It is a native
+            // inventory item for the HUD, but it is intentionally absent from
+            // the ordinary-stack catalog because recipes charge it specially.
+            var id = string.Equals(item.TemplateId, InventoryCatalog.RecipeGold, StringComparison.OrdinalIgnoreCase)
+                ? InventoryCatalog.RecipeGold : catalog.OrdinarySavedItemId(item.TemplateId);
+            if (id == null)
                 continue;
             item.TemplateId = id;
             items.Add(item.InstanceId, item);

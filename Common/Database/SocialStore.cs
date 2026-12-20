@@ -3,9 +3,56 @@ using System.Globalization;
 namespace MintServer.Database;
 
 public sealed record SocialProfile(long Id, string Name, uint Level, string AvatarId, bool IsBot = false);
+public sealed record SocialProfileDetails(
+    long Id,
+    string Name,
+    uint Level,
+    uint WorldLevel,
+    string AvatarId,
+    string FrameId,
+    string BackgroundId,
+    string TitleId,
+    string Signature,
+    int BirthMonth,
+    int BirthDay,
+    int CharacterCount,
+    bool IsBot = false);
 public sealed record ChatMessage(long Id, long SenderId, long RecipientId, string Text, string CreatedUtc);
 public sealed record SocialSnapshot(IReadOnlyList<SocialProfile> Friends, IReadOnlyList<SocialProfile> Requests,
     IReadOnlyList<SocialProfile> Blocked);
+
+public static class SocialDefaults
+{
+    public const long GmAccountId = 0;
+    // AHTPlayerState::SyncFriendList rejects entries with entry.Uid <= 0 or summary.Uid <= 0.
+    // Keep 0 internally (SQLite NULL sentinel) and expose a positive synthetic UID on the wire.
+    public const long GmWireUid = 1_000_000_000L;
+    public const string GmName = "MintServer-GMBot";
+    public const string GmAvatarId = PlayerData.DefaultAvatarId;
+    public const string GmSignature = "MintServer GM 机器人 · 发送 /help 查看帮助";
+
+    public static long ToWireUid(long accountId) => accountId == GmAccountId ? GmWireUid : accountId;
+    public static long FromWireUid(long wireUid) => wireUid == GmWireUid ? GmAccountId : wireUid;
+
+    public static SocialProfile Gm { get; } = new(GmAccountId, GmName, 1, GmAvatarId, true);
+    public static SocialProfileDetails GmDetails { get; } = new(
+        GmAccountId, GmName, 1, 1, GmAvatarId, "1", "1", "None", GmSignature, 0, 0, 1, true);
+
+    public static string BuildBotReply(string text)
+    {
+        var trimmed = text.Trim();
+        var lower = trimmed.ToLowerInvariant();
+        if (lower is "help" or "/help" or "帮助")
+            return $"我是 {GmName}。好友列表、好友申请和私聊消息已持久化保存到本地服务端；管理员指令（如 account create）请仅在服务端控制台执行。";
+        if (lower.StartsWith("/account", StringComparison.Ordinal)
+            || lower.StartsWith("account ", StringComparison.Ordinal)
+            || lower.StartsWith("/create", StringComparison.Ordinal))
+            return "创建账号只允许管理员从服务端控制台执行。私聊消息不会执行 GM 管理指令。";
+        if (lower is "ping" or "/ping")
+            return $"pong · {GmName} 在线。";
+        return $"我是 {GmName}（头像薄荷）。发送 /help 查看帮助，发送 ping 测试回复。";
+    }
+}
 
 /// <summary>Serializes social transactions on the same connection and lock as account/player storage.</summary>
 public sealed class SocialStore : ISocialStore
@@ -15,6 +62,10 @@ public sealed class SocialStore : ISocialStore
 
     public SocialProfile Profile(long id) => _database.Synchronized(() => ReadProfile(id));
 
+    public SocialProfileDetails ProfileDetails(long id) => id == SocialDefaults.GmAccountId
+        ? SocialDefaults.GmDetails
+        : _database.Synchronized(() => ReadProfileDetails(id));
+
     public SocialSnapshot Snapshot(long owner) => _database.Synchronized(() => _database.Transaction(() =>
     {
         RequireAccount(owner);
@@ -22,6 +73,37 @@ public sealed class SocialStore : ISocialStore
             ReadProfiles("SELECT sender_id FROM social_requests WHERE recipient_id=$id ORDER BY sender_id", owner),
             ReadProfiles("SELECT blocked_id FROM social_blocks WHERE owner_id=$id ORDER BY blocked_id", owner));
     }));
+
+    public IReadOnlyList<SocialProfile> OutgoingRequests(long owner) => _database.Synchronized(() =>
+    {
+        RequireAccount(owner);
+        return ReadProfiles("SELECT recipient_id FROM social_requests WHERE sender_id=$id ORDER BY recipient_id", owner);
+    });
+
+    public IReadOnlyList<SocialProfile> Recommendations(long owner, int limit = 20)
+    {
+        if (limit is < 1 or > 50) throw new ArgumentException("Recommendation limit must be 1..50.");
+        return _database.Synchronized(() =>
+        {
+            RequireAccount(owner);
+            List<long> ids = [];
+            using (var command = _database.Command("""
+                SELECT a.user_id FROM accounts a
+                WHERE a.user_id > 0 AND a.user_id <> $id
+                  AND NOT EXISTS (SELECT 1 FROM social_friends f WHERE f.owner_id=$id AND f.friend_id=a.user_id)
+                  AND NOT EXISTS (SELECT 1 FROM social_requests r WHERE (r.sender_id=$id AND r.recipient_id=a.user_id)
+                      OR (r.sender_id=a.user_id AND r.recipient_id=$id))
+                  AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE (b.owner_id=$id AND b.blocked_id=a.user_id)
+                      OR (b.owner_id=a.user_id AND b.blocked_id=$id))
+                ORDER BY a.user_id LIMIT $limit
+                """, ("$id", owner), ("$limit", limit)))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read()) ids.Add(reader.GetInt64(0));
+            }
+            return ids.Select(ReadProfile).ToArray();
+        });
+    }
 
     public bool IsFriend(long owner, long target) => _database.Synchronized(() => Linked(owner, target));
 
@@ -138,6 +220,55 @@ public sealed class SocialStore : ISocialStore
         using var reader = command.ExecuteReader();
         if (!reader.Read()) throw new ArgumentException("Account does not exist.");
         return new(reader.GetInt64(0), reader.GetString(1), checked((uint)reader.GetInt64(2)), reader.GetString(3));
+    }
+
+    private SocialProfileDetails ReadProfileDetails(long id)
+    {
+        using var command = _database.Command("""
+            SELECT a.user_id,
+                COALESCE(json_extract(p.data_json,'$.name'),'Player ' || a.user_id),
+                COALESCE(json_extract(p.data_json,'$.level'),1),
+                COALESCE(json_extract(p.data_json,'$.worldLevel'),1),
+                COALESCE(json_extract(p.data_json,'$.avatarId'),$avatar),
+                COALESCE(json_extract(p.data_json,'$.features."player.profile.v1".AvatarFrameId'),''),
+                COALESCE(json_extract(p.data_json,'$.features."player.profile.v1".BusinessCardId'),''),
+                COALESCE(json_extract(p.data_json,'$.features."player.profile.v1".TitleId'),''),
+                COALESCE(NULLIF(json_extract(p.data_json,'$.features."player.profile.v1".Signature'),''),json_extract(p.data_json,'$.signature'),''),
+                COALESCE(json_extract(p.data_json,'$.features."player.profile.v1".Birthday'),''),
+                COALESCE(json_array_length(p.data_json,'$.characters'),1)
+            FROM accounts a LEFT JOIN players p ON p.account_id=a.user_id WHERE a.user_id=$id
+            """, ("$id", id), ("$avatar", PlayerData.DefaultAvatarId));
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) throw new ArgumentException("Account does not exist.");
+        var frameId = reader.IsDBNull(5) ? "" : reader.GetString(5);
+        var cardId = reader.IsDBNull(6) ? "" : reader.GetString(6);
+        var titleId = reader.IsDBNull(7) ? "" : reader.GetString(7);
+        var (month, day) = ParseBirthday(reader.IsDBNull(9) ? "" : reader.GetString(9));
+        return new(
+            reader.GetInt64(0),
+            reader.GetString(1),
+            checked((uint)Math.Max(1, reader.GetInt64(2))),
+            checked((uint)Math.Max(1, reader.GetInt64(3))),
+            reader.GetString(4),
+            string.IsNullOrWhiteSpace(frameId) ? "1" : frameId,
+            string.IsNullOrWhiteSpace(cardId) ? "1" : cardId,
+            string.IsNullOrWhiteSpace(titleId) ? "None" : titleId,
+            reader.IsDBNull(8) ? "" : reader.GetString(8),
+            month,
+            day,
+            Math.Max(1, reader.IsDBNull(10) ? 1 : reader.GetInt32(10)));
+    }
+
+    private static (int Month, int Day) ParseBirthday(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return (0, 0);
+        var parts = raw.Trim('"', ' ').Split(['-', '/'], StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var m)
+            && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var d)
+            && m is >= 1 and <= 12 && d is >= 1 and <= 31)
+            return (m, d);
+        return (0, 0);
     }
 
     private IReadOnlyList<SocialProfile> ReadProfiles(string sql, long owner)

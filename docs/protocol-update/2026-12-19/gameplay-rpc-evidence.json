@@ -1,0 +1,670 @@
+{
+  "format": "mintserver-gameplay-165-v1",
+  "module_sha256": "6417e7c8dbfb69ffe097acbb42ff972a19f5b330e6c160a8e1782a903dcb35e3",
+  "capture": "injected_20261219_205219_31136",
+  "previous_module_sha256": "8cc26492f4d76a8cf4761eb8b13f853582b5feb02b86eeaca692a48c1f640657",
+  "source_sha256": {
+    "sdk_manifest.json": "be69862694bf50881cfd5522b74e1c7121aeeb1c3f662eadbb04aaafd53ba568",
+    "Network.hpp": "3553906861ae34e8efbcadad293aa0bf79a42432b8b862f3cdce7502c5369e26",
+    "network_metadata.json": "9a827113e015c886426cceac192d27e25c3c56d6283fcbe3ffa3f9c4c221dace",
+    "Parameters.hpp": "0233a59b9bf8465a994c688f087d6789d08c2da8e105dbd25dcf8f66b9dff417",
+    "types.jsonl": "a0c64cf4afa75cd29edc17bb33ac857413bcd8aa65aa53f276db15996ec15136",
+    "runtime_mapping.json": "a0a46111f2051d5b05b2f836595e57c2cdf4c7203c0e0612060089c664fd0cf2",
+    "previous_network_metadata.json": "ee081c830856065bbe2b5197a222f0c7dcb4997a33641a1b8695ca7848d4f66a"
+  },
+  "packet_verified": false,
+  "tables": {
+    "/Script/HTGame.HTPlayerState": {
+      "layout": "PlayerState",
+      "count": 752,
+      "ordered_paths_sha256": "b6e3e9c234bb1219660df761185f339d7fbfe0b1c2399f20b870323d94033425",
+      "anchor_positions": {
+        "ClientDataLayerRPC": 116,
+        "ClientReliableQuestInfo": 238,
+        "ClientReliableSubmittedQuest": 239,
+        "Client_HeartbeatResponse": 14,
+        "Client_InitialRPCsFinished": 15,
+        "SendReplicatedObjectPropertyArrayToClient": 346,
+        "Server_Heartbeat": 357,
+        "ServerPlayerRename": 573,
+        "ClientFunctionUnlock": 154,
+        "Client_SyncSwitches": 38,
+        "ServerActiveCharacterFormation": 400,
+        "ServerChangeFormationAll": 428,
+        "ServerCharacterChangeFormation": 434,
+        "ServerCharacterEquipFormation": 436,
+        "ServerCharacterUnEquipFormation": 442,
+        "ServerFormationExchangeCharacter": 521,
+        "ServerSetFormationName": 669,
+        "ServerCharacterUpgrade": 443,
+        "ServerCharacterUpgradeWithFullExps": 444,
+        "ServerCharacterBreakthrough": 431,
+        "ServerCharacterBreakthroughRewardGet": 432,
+        "ServerCharacterAwaken": 429,
+        "ServerUpgradeCharacterAbility": 735,
+        "ServerUpgradeCharacterAbilityToLevel": 736,
+        "ClientCharacterUpgrade": 88,
+        "ClientCharacterBreakthrough": 86,
+        "ClientCharacterAwaken": 83,
+        "ServerMailRPC": 541,
+        "ClientMailRPC": 179,
+        "ServerMapIconTransfer": 542,
+        "ServerGashaponLotteryRpc": 524,
+        "ClientGashaponLotteryRpc": 157,
+        "ServerGashaponRPC": 525,
+        "ClientGashaponRPC": 158,
+        "ServerMonopolyRpc": 555,
+        "ClientMonopolyRpc": 185,
+        "ClientInitAndReliableLotteryInfo": 168,
+        "ClientSyncMonopolyLotteryGiftDatas": 310,
+        "Server_Friend_RPC": 354,
+        "Client_Friend_RPC": 10,
+        "ServerSendChatEmojiMessage": 646,
+        "ClientSendChatEmojiMessage": 264,
+        "ServerReCreateChatChannel": 590,
+        "ClientUpdateChatChannelId": 323,
+        "ServerUpdateSaveChatEmojis": 734,
+        "ClientUpdateSaveChatEmojis": 325,
+        "ServerEditPlayerInfoRPC": 476,
+        "ClientEditPlayerInfoRPC": 127,
+        "ServerAppearanceRpc": 415,
+        "ClientAppearanceRpc": 67,
+        "ServerComposeRPC": 461,
+        "ClientComposeRPC": 108,
+        "ServerAddMiniMapCustomMarkIcon": 411,
+        "ServerModifyMiniMapCustomMarkIcon": 554,
+        "ServerDeleteMiniMapCustomMarkIcon": 470,
+        "ServerDeleteAllMiniMapCustomMarkIcons": 469,
+        "ClientDeleteMiniMapCustomMarkIcon": 119,
+        "ServerCharacterForkChange": 438,
+        "ServerCharacterForkUnequiped": 439,
+        "ServerEquipmentItemLocked": 497,
+        "ServerForkItemLocked": 516
+      }
+    },
+    "/Script/HTGame.HTPlayerCharacter": {
+      "layout": "HTPlayerCharacter",
+      "count": 85,
+      "ordered_paths_sha256": "277ba97574d0616111e3bc848228d2ceb8a1a403b3ac4f730ae0980827a94d5c",
+      "anchor_positions": {
+        "ServerChangeCharacter": 57,
+        "ServerAbilityFunction": 54
+      }
+    },
+    "/Script/HTGame.HTPlayerController": {
+      "layout": "PlayerControllerBase",
+      "count": 128,
+      "ordered_paths_sha256": "0fc3b7e04c89ebf13e64d6dcc1c8408bfde6bd2b0bb16a836997049f5b376383",
+      "anchor_positions": {
+        "ServerRequestActorItems": 112,
+        "ServerSetLockDirectionType": 118,
+        "ClientInventoryNotifyMessage": 35,
+        "Server_TravalToTeleport": 81,
+        "ClientChangeCharacter": 20,
+        "Server_ActivateTeleport": 60
+      }
+    }
+  },
+  "absent_from_capture": [
+    "/Game/Blueprints/Level/World/MonsterBase/LiyuuQi/BP_MB_LiyuuQi_BigWorld.BP_MB_LiyuuQi_BigWorld_C.CleanCyclinder",
+    "/Game/Blueprints/Level/World/MonsterBase/LiyuuQi/BP_MB_LiyuuQi_BigWorld.BP_MB_LiyuuQi_BigWorld_C.ReCoverCyclinder",
+    "/Script/HTGame.EllieLogicObj.ServerRefreshAudience",
+    "/Script/HTGame.ExeLogicObj.ServerConfirmAimingMoveRollback",
+    "/Script/HTGame.HTSwingTraversalComponent.ServerSetSwingPoint"
+  ],
+  "also_in_previous": [
+    "/Game/Blueprints/Character/Monster/mon_12/mon_012_2_BP.mon_012_2_BP_C.Act08_Check",
+    "/Game/Blueprints/Level/World/MonsterBase/Graffiti/BP_MB_Graffiti_New_Base.BP_MB_Graffiti_New_Base_C.EventOn_LeaveBattleBox",
+    "/Game/Blueprints/Level/World/MonsterBase/Graffiti/BP_MB_Graffiti_New_Base.BP_MB_Graffiti_New_Base_C.EventOn_OverlapBox"
+  ],
+  "other_additions": [
+    {"path": "/Game/Blueprints/Character/NPC/NPC_Sub/NPC_10502/BP_NPC_10502.BP_NPC_10502_C.Battle End", "direction": "multicast", "field_net_index": null, "reliable": false},
+    {"path": "/Game/Blueprints/Character/NPC/NPC_Sub/NPC_10502/BP_NPC_10502.BP_NPC_10502_C.Call Help", "direction": "multicast", "field_net_index": null, "reliable": false},
+    {"path": "/Game/Blueprints/Character/NPC/NPC_Sub/NPC_10502/BP_NPC_10502.BP_NPC_10502_C.Reset Call Help", "direction": "multicast", "field_net_index": null, "reliable": false},
+    {"path": "/Game/Blueprints/Character/NPC/NPC_Sub/NPC_10502/BP_NPC_10502.BP_NPC_10502_C.Stop Call Help", "direction": "multicast", "field_net_index": null, "reliable": false},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/PaperCastle/MB_PaperCastle.MB_PaperCastle_C.MulityPlayEffect", "direction": "multicast", "field_net_index": null, "reliable": true},
+    {"path": "/Script/HTGame.HTWheeledVehicleDrivable.Multicast_PlayHitSoundEffect", "direction": "multicast", "field_net_index": null, "reliable": false}
+  ],
+  "rpcs": [
+    {"path": "/Game/Blueprints/Character/Monster/mon_12/mon_012_2_BP.mon_012_2_BP_C.Act08_Check", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Character/Monster/mon_14/mon_14_BP.mon_14_BP_C.SwordChange", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Character/Monster/mon_14/mon_14_BP.mon_14_BP_C.end_plus", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Character/Monster/mon_14/mon_14_BP.mon_14_BP_C.tonghide", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/Common/MapTransfer/BP_MapTransfer_Base.BP_MapTransfer_Base_C.ClientTryOverLap", "direction": "client", "reliable": false, "flags": "0xd000040", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/Graffiti/BP_MB_Graffiti_New_Base.BP_MB_Graffiti_New_Base_C.EventOn_LeaveBattleBox", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 8, "parameters": [["As HTPlayer Character", "AHTPlayerCharacter*", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/Graffiti/BP_MB_Graffiti_New_Base.BP_MB_Graffiti_New_Base_C.EventOn_OverlapBox", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 8, "parameters": [["As HTPlayer Character", "AHTPlayerCharacter*", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/RainMan/BP_RainMan_Base.BP_RainMan_Base_C.Brocast_Complete", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/RainMan/BP_RainMan_Base.BP_RainMan_Base_C.Brocast_LeaveRange", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 8, "parameters": [["HTCharacter_LeaveRange", "AHTPlayerCharacter*", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/RainMan/BP_RainMan_Base.BP_RainMan_Base_C.Brocast_OnStartOverLap", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 8, "parameters": [["HTPlayerCharacter", "AHTPlayerCharacter*", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/RainMan/BP_RainMan_Base.BP_RainMan_Base_C.Brocast_OverLapLeaveRangeAgain", "direction": "multicast", "reliable": false, "flags": "0xc004040", "parameter_size": 8, "parameters": [["HTCharacter_EterAgainRange", "AHTPlayerCharacter*", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Vehicle/ParkingLot/BP_ParkingGate_Base.BP_ParkingGate_Base_C.CloseGate", "direction": "multicast", "reliable": true, "flags": "0xc0040c0", "parameter_size": 1, "parameters": [["bImmediate", "bool", 0, 1, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Game/Blueprints/Vehicle/ParkingLot/BP_ParkingGate_Base.BP_ParkingGate_Base_C.OpenGate", "direction": "multicast", "reliable": true, "flags": "0xc0040c0", "parameter_size": 1, "parameters": [["bImmediate", "bool", 0, 1, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.EllieLogicObj.ClientNotifySpotlightImmuneDeath", "direction": "client", "reliable": false, "flags": "0x1080c40", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.EllieLogicObj.TryGrantExecutionExtraDrop", "direction": "server", "reliable": true, "flags": "0x4220cc0", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTAbilityCharacter.MulticastShowBuffReactionText", "direction": "multicast", "reliable": false, "flags": "0x24c40", "parameter_size": 10, "parameters": [["SourceActor", "AActor*", 0, 8, "in"], ["ReactionType", "EReactionResultType", 8, 1, "in"], ["TripleType", "EReactionDisplayType", 9, 1, "in"]], "class_position": null, "field_net_index": 72, "cache_entry": [72, 1419669821, "b13f3ddef47f0000480000003d719e540000417272617950"]},
+    {"path": "/Script/HTGame.HTElectricElf.MulticastHit", "direction": "multicast", "reliable": true, "flags": "0x44cc1", "parameter_size": 4, "parameters": [["InFinalHitCount", "std::int32_t", 0, 4, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTExplosiveBreakableActor.MultiReceiveOnExploded", "direction": "multicast", "reliable": true, "flags": "0x884cc0", "parameter_size": 24, "parameters": [["ExplosionCenter", "FVector", 0, 24, "const_ref"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTPlayerCharacter.ClientConfirmTPSVehicleLean", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 3, "parameters": [["RequestID", "std::uint16_t", 0, 2, "in"], ["bAccepted", "bool", 2, 1, "in"]], "class_position": 5, "field_net_index": 142, "cache_entry": [142, 2560198936, "59153edef47f00008e000000188999980000000000000000"]},
+    {"path": "/Script/HTGame.HTPlayerCharacter.ServerRequestExitTPSHipFire", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 8, "parameters": [["ExpectedWeapon", "AWeaponBase*", 0, 8, "in"]], "class_position": 66, "field_net_index": 203, "cache_entry": [203, 1255324204, "01893fdef47f0000cb0000002cbad24a0000000000000000"]},
+    {"path": "/Script/HTGame.HTPlayerCharacter.ServerRequestTPSVehicleLean", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 4, "parameters": [["bPressed", "bool", 0, 1, "in"], ["RequestID", "std::uint16_t", 2, 2, "in"]], "class_position": 68, "field_net_index": 205, "cache_entry": [205, 3929077352, "098b3fdef47f0000cd00000068f630ea0000000000000000"]},
+    {"path": "/Script/HTGame.HTPlayerCharacter.ServerUpdateTPSVehicleAim", "direction": "server", "reliable": false, "flags": "0xa20c40", "parameter_size": 16, "parameters": [["Angles", "FVector2D", 0, 16, "in"]], "class_position": 76, "field_net_index": 213, "cache_entry": [213, 605417156, "19943fdef47f0000d5000000c4ee15240000000000000000"]},
+    {"path": "/Script/HTGame.HTPlayerController.ClientAbilityFunction", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 32, "parameters": [["AbilityCharacter", "AHTAbilityCharacter*", 0, 8, "in"], ["InParams", "FParameterWrapperArray", 8, 24, "const_ref"]], "class_position": 11, "field_net_index": 112, "cache_entry": [112, 3677580571, "093813dff47f0000700000001b6d33db0000803f0000803f"]},
+    {"path": "/Script/HTGame.HTPlayerController.ClientApplyGameplayEffectOnNetTargetList", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 152, "parameters": [["NetTargets", "TArray<FCharacterForNet>", 0, 16, "const_ref"], ["NetSource", "FCharacterForNet", 16, 40, "const_ref"], ["GameplayEffect", "UGameplayEffect*", 56, 8, "in"], ["ModifyData", "FBufferData", 64, 88, "const_ref"]], "class_position": 13, "field_net_index": 114, "cache_entry": [114, 725424063, "c93913dff47f000072000000bf173d2b0000803f0000803f"]},
+    {"path": "/Script/HTGame.HTPlayerController.ClientConfirmInteractRequest", "direction": "client", "reliable": true, "flags": "0x1040cc1", "parameter_size": 0, "parameters": [], "class_position": 27, "field_net_index": 128, "cache_entry": [128, 1650034361, "094613dff47f000080000000b9865962000684030000803f"]},
+    {"path": "/Script/HTGame.HTPlayerController.ClientRecoverTimedGameAndUIInput", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 1, "parameters": [["InType", "EHTCustomIgnoreMoveInputType", 0, 1, "in"]], "class_position": 42, "field_net_index": 143, "cache_entry": [143, 738200007, "095413dff47f00008f000000c709002c0000003f0000803f"]},
+    {"path": "/Script/HTGame.HTPlayerController.ClientSummonAISucceeded_HybridMode", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 12, "parameters": [["RequestID", "std::int64_t", 0, 8, "in"], ["ReplacedSummonIndex", "std::int32_t", 8, 4, "in"]], "class_position": 55, "field_net_index": 156, "cache_entry": [156, 3662227422, "695f13dff47f00009c000000de2749da0000803f0000803f"]},
+    {"path": "/Script/HTGame.HTPlayerGameplayModule_ElectricElf.ServerCommand", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 9, "parameters": [["InSerial", "std::int32_t", 0, 4, "in"], ["InRevision", "std::int32_t", 4, 4, "in"], ["InCommand", "EHTElectricElfCommand", 8, 1, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTPlayerGameplayModule_ElectricElf.ServerEnterElectricRoad", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 16, "parameters": [["InSerial", "std::int32_t", 0, 4, "in"], ["InRoad", "AHTElectricElfSpline*", 8, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTPlayerGameplayModule_ElectricElf.ServerStart", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 8, "parameters": [["InChallengeId", "FName", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTPlayerGameplayModule_ElectricElf.ServerTeleportPlayerToStageStart", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 16, "parameters": [["InSerial", "std::int32_t", 0, 4, "in"], ["InRevision", "std::int32_t", 4, 4, "in"], ["InStage", "AHTElectricElfSpline*", 8, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTPlayerState.ClientBeginGameplayTrialTransition", "direction": "client", "reliable": true, "flags": "0x1880cc0", "parameter_size": 16, "parameters": [["TransitionID", "FGuid", 0, 16, "in"]], "class_position": 73, "field_net_index": 228, "cache_entry": [228, 977934674, "09cc41def47f0000e400000052194a3a00ffffff00000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientCampPlanOpResult", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 68, "parameters": [["OpType", "std::int32_t", 0, 4, "in"], ["PlanIndex", "std::int32_t", 4, 4, "in"], ["bSuccess", "bool", 8, 1, "in"], ["InRoomId", "FString", 16, 16, "in"], ["RequestID", "std::int32_t", 32, 4, "in"], ["FinalRowsData", "FString", 40, 16, "in"], ["SkippedFurnitureCount", "std::int32_t", 56, 4, "in"], ["FailureMessageId", "FName", 60, 8, "in"]], "class_position": 78, "field_net_index": 233, "cache_entry": [233, 4159944548, "49d141def47f0000e900000064b7f3f70001ffffffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientCancelGameplayTrialTransition", "direction": "client", "reliable": true, "flags": "0x1880cc0", "parameter_size": 16, "parameters": [["TransitionID", "FGuid", 0, 16, "in"]], "class_position": 79, "field_net_index": 234, "cache_entry": [234, 1067404307, "99d241def47f0000ea000000134c9f3f00ffffff00000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientEquipmentRpc", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 32, "parameters": [["InMessageType", "EEquipmentMsgSToC", 0, 1, "in"], ["InParams", "FParameterWrapperArray", 8, 24, "const_ref"]], "class_position": 135, "field_net_index": 290, "cache_entry": [290, 2446400107, "192942def47f0000220100006b1ad19100ffffff00000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientFinishGameplayEntranceUnload", "direction": "client", "reliable": true, "flags": "0x1820cc0", "parameter_size": 24, "parameters": [["GameplayID", "FName", 0, 8, "in"], ["VisitID", "FGuid", 8, 16, "in"]], "class_position": 144, "field_net_index": 299, "cache_entry": [299, 1489974281, "313342def47f00002b0100000934cf580001ffffffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientFinishGameplayTrialTransition", "direction": "client", "reliable": true, "flags": "0x1880cc0", "parameter_size": 48, "parameters": [["TransitionID", "FGuid", 0, 16, "in"], ["GameplayID", "FName", 16, 8, "in"], ["TrialSessionID", "FGuid", 24, 16, "in"], ["ExpectedTrialID", "FName", 40, 8, "in"]], "class_position": 145, "field_net_index": 300, "cache_entry": [300, 1275377797, "593442def47f00002c01000085b8044c00ffffff00000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientGangChaseSpawnManagerByWave", "direction": "client", "reliable": true, "flags": "0x1820cc0", "parameter_size": 16, "parameters": [["CurActorID", "FGuid", 0, 16, "in"]], "class_position": 156, "field_net_index": 311, "cache_entry": [311, 3431279104, "594642def47f000037010000002a85cc0001ffffffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientPaintingRewardResult", "direction": "client", "reliable": true, "flags": "0x1040cc1", "parameter_size": 10, "parameters": [["PaintingID", "FName", 0, 8, "in"], ["bSuccess", "bool", 8, 1, "in"], ["bAlreadyClaimed", "bool", 9, 1, "in"]], "class_position": 210, "field_net_index": 365, "cache_entry": [365, 2246553379, "f19842def47f00006d01000023afe7850001ffffffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientResetGameplayTrialContext", "direction": "client", "reliable": true, "flags": "0x1080cc0", "parameter_size": 0, "parameters": [], "class_position": 250, "field_net_index": 405, "cache_entry": [405, 3966489903, "39cc42def47f0000950100002fd56bec0001ffffffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientRoomNpcCommonBehaviorFun", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 32, "parameters": [["FunctionIndex", "std::int32_t", 0, 4, "in"], ["Params", "FParameterWrapperArray", 8, 24, "const_ref"]], "class_position": 259, "field_net_index": 414, "cache_entry": [414, 1480065813, "91d742def47f00009e0100001503385800ffffff00000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientSetCampPlanName", "direction": "client", "reliable": true, "flags": "0x1020cc0", "parameter_size": 40, "parameters": [["PlanIndex", "std::int32_t", 0, 4, "in"], ["InRoomId", "FString", 8, 16, "in"], ["InName", "FString", 24, 16, "in"]], "class_position": 270, "field_net_index": 425, "cache_entry": [425, 553427794, "89e742def47f0000a901000052a3fc20000f499224499204"]},
+    {"path": "/Script/HTGame.HTPlayerState.ClientSyncGameplayExit", "direction": "client", "reliable": true, "flags": "0x1880cc0", "parameter_size": 53, "parameters": [["ConnectionGeneration", "std::uint32_t", 0, 4, "in"], ["ServerTransitionID", "FGuid", 4, 16, "in"], ["GameplayID", "FName", 20, 8, "in"], ["TrialSessionID", "FGuid", 28, 16, "in"], ["ExpectedTrialID", "FName", 44, 8, "in"], ["TrialType", "ETrialCharacterType", 52, 1, "in"]], "class_position": 308, "field_net_index": 463, "cache_entry": [463, 1640365840, "292243def47f0000cf01000010ffc5610001ffffffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerConfirmGameplayTrialExit", "direction": "server", "reliable": true, "flags": "0xa80cc0", "parameter_size": 44, "parameters": [["ConnectionGeneration", "std::uint32_t", 0, 4, "in"], ["GameplayID", "FName", 4, 8, "in"], ["TrialSessionID", "FGuid", 12, 16, "in"], ["TransitionID", "FGuid", 28, 16, "in"]], "class_position": 462, "field_net_index": 617, "cache_entry": [617, 38848351, "b9c948def47f0000690200005fc7500200004003264af224"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerEquipmentRpc", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 32, "parameters": [["InMessageType", "EEquipmentMsgCToS", 0, 1, "in"], ["InParams", "FParameterWrapperArray", 8, 24, "const_ref"]], "class_position": 501, "field_net_index": 656, "cache_entry": [656, 3172524296, "69f548def47f00009002000008e118bd00ffffff00000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerRegisterGameplayEntranceVisit", "direction": "server", "reliable": true, "flags": "0xa20cc0", "parameter_size": 24, "parameters": [["GameplayID", "FName", 0, 8, "in"], ["VisitID", "FGuid", 8, 16, "in"]], "class_position": 592, "field_net_index": 747, "cache_entry": [747, 2510423469, "b15949def47f0000eb020000ad05a2950000000000000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerReleaseGangChaseNpc", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 12, "parameters": [["EntryIndex", "std::int32_t", 0, 4, "in"], ["OrderIndex", "std::int32_t", 4, 4, "in"], ["WaveIndex", "std::int32_t", 8, 4, "in"]], "class_position": 593, "field_net_index": 748, "cache_entry": [748, 2376406148, "c15a49def47f0000ec0200008414a58d00ffffff02000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerRequestGameplayExitSync", "direction": "server", "reliable": true, "flags": "0x280cc0", "parameter_size": 4, "parameters": [["LastGeneration", "std::uint32_t", 0, 4, "in"]], "class_position": 614, "field_net_index": 769, "cache_entry": [769, 3862697742, "097849def47f0000010300000e173ce600ffffff02000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerRequestGangChaseSpawnManager", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 0, "parameters": [], "class_position": 615, "field_net_index": 770, "cache_entry": [770, 2859290714, "217949def47f0000020300005a506daa00000000ffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerRoomNpcCommonBehaviorFun", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 32, "parameters": [["FunctionIndex", "std::int32_t", 0, 4, "in"], ["Params", "FParameterWrapperArray", 8, 24, "const_ref"]], "class_position": 636, "field_net_index": 791, "cache_entry": [791, 4061356907, "319049def47f0000170300006b6313f200000000ffffffff"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerSetCampPlanName", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 40, "parameters": [["PlanIndex", "std::int32_t", 0, 4, "in"], ["InRoomId", "FString", 8, 16, "in"], ["InName", "FString", 24, 16, "in"]], "class_position": 657, "field_net_index": 812, "cache_entry": [812, 3950621174, "c1a649def47f00002c030000f6b179eb000b1a0201cdcccc"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerSetFormationPersistent", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 5, "parameters": [["FormationIndex", "std::int32_t", 0, 4, "in"], ["bPersistent", "bool", 4, 1, "in"]], "class_position": 670, "field_net_index": 825, "cache_entry": [825, 2314379995, "b1b449def47f000039030000dba2f2890000000000000000"]},
+    {"path": "/Script/HTGame.HTPlayerState.ServerSubmitPaintingCompletion", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 8, "parameters": [["PaintingActor", "AHTPaintingActor*", 0, 8, "in"]], "class_position": 712, "field_net_index": 867, "cache_entry": [867, 883766765, "99f749def47f000063030000ed35ad3400000000000ad723"]},
+    {"path": "/Script/HTGame.HTShooterCharacter.MulticastPlayHitReaction", "direction": "multicast", "reliable": false, "flags": "0x44c41", "parameter_size": 8, "parameters": [["Montage", "UAnimMontage*", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTSwingTraversalComponent.MulticastSwingEventReliable", "direction": "multicast", "reliable": true, "flags": "0x44cc1", "parameter_size": 32, "parameters": [["Message", "FHottaRpcMessage", 0, 32, "const_ref"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTSwingTraversalComponent.MulticastSwingEventUnreliable", "direction": "multicast", "reliable": false, "flags": "0x44c41", "parameter_size": 32, "parameters": [["Message", "FHottaRpcMessage", 0, 32, "const_ref"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTSwingTraversalComponent.ServerSetStateSnapshot", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 120, "parameters": [["InSnapshot", "FHTSwingTraversalStateSnapshot", 0, 120, "const_ref"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTSwingTraversalComponent.ServerSwingEventReliable", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 33, "parameters": [["Message", "FHottaRpcMessage", 0, 32, "const_ref"], ["bReliableToSimulated", "bool", 32, 1, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTSwingTraversalComponent.ServerSwingEventUnreliable", "direction": "server", "reliable": false, "flags": "0x240c41", "parameter_size": 32, "parameters": [["Message", "FHottaRpcMessage", 0, 32, "const_ref"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ClientConfirmCoverCanceled", "direction": "client", "reliable": true, "flags": "0x1040cc1", "parameter_size": 4, "parameters": [["SessionId", "std::int32_t", 0, 4, "in"]], "class_position": null, "field_net_index": 4, "cache_entry": [4, 1803212811, "7114e6def47f0000040000000bd87a6b0000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ClientRejectCoverAim", "direction": "client", "reliable": true, "flags": "0x1040cc1", "parameter_size": 8, "parameters": [["SessionId", "std::int32_t", 0, 4, "in"], ["RequestID", "std::int32_t", 4, 4, "in"]], "class_position": null, "field_net_index": 5, "cache_entry": [5, 4253873653, "5115e6def47f000005000000f5f58cfd0000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ClientRejectCoverEntryPreview", "direction": "client", "reliable": true, "flags": "0x1040cc1", "parameter_size": 4, "parameters": [["PreviewRequestId", "std::int32_t", 0, 4, "in"]], "class_position": null, "field_net_index": 6, "cache_entry": [6, 85030938, "6916e6def47f0000060000001a7811050019a7c4f2d8bc40"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ServerCancelCover", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 5, "parameters": [["SessionId", "std::int32_t", 0, 4, "in"], ["ExitReason", "EHTTPSCoverExitReason", 4, 1, "in"]], "class_position": null, "field_net_index": 7, "cache_entry": [7, 4118698616, "b126e6def47f000007000000785a7ef50000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ServerFinishCoverEntry", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 4, "parameters": [["SessionId", "std::int32_t", 0, 4, "in"]], "class_position": null, "field_net_index": 8, "cache_entry": [8, 2302021693, "c127e6def47f0000080000003d1036890000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ServerRequestCoverAim", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 18, "parameters": [["bPressed", "bool", 0, 1, "in"], ["SessionId", "std::int32_t", 4, 4, "in"], ["RequestID", "std::int32_t", 8, 4, "in"], ["ReentryPreviewRequestId", "std::int32_t", 12, 4, "in"], ["PredictedAimType", "EHTTPSCoverAimType", 16, 1, "in"], ["bPredictedFacingLeft", "bool", 17, 1, "in"]], "class_position": null, "field_net_index": 9, "cache_entry": [9, 3527783999, "c928e6def47f0000090000003fb645d20000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ServerRequestCoverEntryPreview", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 57, "parameters": [["Direction", "FVector_NetQuantizeNormal", 0, 24, "in"], ["PreviewRequestId", "std::int32_t", 24, 4, "in"], ["EntryForward", "FVector_NetQuantizeNormal", 32, 24, "in"], ["bBlendToLowIdle", "bool", 56, 1, "in"]], "class_position": null, "field_net_index": 10, "cache_entry": [10, 1973575801, "e929e6def47f00000a0000007960a2750000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ServerSetCoverMovement", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 80, "parameters": [["State", "FHTTPSCoverMovementState", 0, 80, "in"]], "class_position": null, "field_net_index": 11, "cache_entry": [11, 3458272947, "112be6def47f00000b000000b30e21ce0000000000000000"]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent.ServerToggleCover", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 24, "parameters": [["Direction", "FVector_NetQuantizeNormal", 0, 24, "in"]], "class_position": null, "field_net_index": 12, "cache_entry": [12, 589796938, "092ce6def47f00000c0000004a9627230000608a2e8caecc"]},
+    {"path": "/Script/HTGame.HTTPSInventoryComponent.ServerEquipItem", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 8, "parameters": [["ItemType", "FName", 0, 8, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.HTTPSShootingTarget.NetMulticast_OnTakeShoot", "direction": "multicast", "reliable": false, "flags": "0x44c41", "parameter_size": 1, "parameters": [["bWeakPoint", "bool", 0, 1, "in"]], "class_position": null, "field_net_index": null, "cache_entry": null},
+    {"path": "/Script/HTGame.NitsaLogicObj.ServerConsumeBackgroundStage", "direction": "server", "reliable": true, "flags": "0x240cc1", "parameter_size": 0, "parameters": [], "class_position": null, "field_net_index": null, "cache_entry": null}
+  ],
+  "support": [
+    {"path": "/Script/HTGame.HTPlayerState.ServerExitGameplay", "direction": "server", "reliable": true, "flags": "0x220cc0", "parameter_size": 12, "parameters": [["ConnectionGeneration", "std::uint32_t", 0, 4, "in"], ["GameplayID", "FName", 4, 8, "in"]], "class_position": 504, "field_net_index": 659, "cache_entry": [659, 1698885522, "a9fa48def47f00009302000092ef42650001000000000000"]}
+  ],
+  "classes": [
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/CityEvent/02_Garuda_VP/BP_CityEvent_Gardua_VP_001.BP_CityEvent_Gardua_VP_001_C", "parent": "/Game/Blueprints/Level/World/MonsterBase/CityEvent/BP_CityEventProxy_Base.BP_CityEventProxy_Base_C", "properties": [["As HTWheeled Vehicle Drivable", "ObjectProperty", "/Script/HTGame.HTWheeledVehicleDrivable", 0, false, null], ["ArriveLocation", "StructProperty", "/Script/CoreUObject.Vector", 0, false, null]], "members": [["UberGraphFrame", "StructProperty", "/Script/Engine.PointerToUberGraphFrame", 4520, 8, 1, "0x202200"], ["FailureTimerHandle", "StructProperty", "/Script/Engine.TimerHandle", 4528, 8, 1, "0x8001000010005"], ["As HTWheeled Vehicle Drivable", "ObjectProperty", "/Script/HTGame.HTWheeledVehicleDrivable", 4536, 8, 1, "0x8001100010a25"], ["As BP City Event Gardua VT 001 Arrive", "ObjectProperty", "/Game/Blueprints/Level/World/MonsterBase/CityEvent/02_Garuda_VP/BP_CityEvent_Gardua_VP_001_Arrive.BP_CityEvent_Gardua_VP_001_Arrive_C", 4544, 8, 1, "0x8001000010a05"], ["As BP Vehicle Start Base", "ObjectProperty", "/Game/Blueprints/Level/World/MonsterBase/CityEvent/02_Garuda_VP/BP_Vehicle_Start_Base.BP_Vehicle_Start_Base_C", 4552, 8, 1, "0x8001000010a05"], ["ArriveLocation", "StructProperty", "/Script/CoreUObject.Vector", 4560, 24, 1, "0x8001040010225"]]},
+    {"path": "/Game/Blueprints/Level/World/MonsterBase/Graffiti/BP_MB_Graffiti_New_Base.BP_MB_Graffiti_New_Base_C", "parent": "/Script/HTGame.HTVisualActor", "properties": [["As Mon 012 1 BP", "ObjectProperty", "/Game/Blueprints/Character/Monster/mon_12/mon_012_1_BP.mon_012_1_BP_C", 0, false, null], ["As Mon 012 2 BP", "ObjectProperty", "/Game/Blueprints/Character/Monster/mon_12/mon_012_2_BP.mon_012_2_BP_C", 0, false, null]], "members": [["UberGraphFrame", "StructProperty", "/Script/Engine.PointerToUberGraphFrame", 3088, 8, 1, "0x202200"], ["LeaveBattleBox", "ObjectProperty", "/Script/Engine.BoxComponent", 3096, 8, 1, "0x8001400080204"], ["Decal", "ObjectProperty", "/Script/Engine.DecalComponent", 3104, 8, 1, "0x8001400080204"], ["TargetPoint", "ObjectProperty", "/Script/Engine.BillboardComponent", 3112, 8, 1, "0x8001400080204"], ["Billboard1", "ObjectProperty", "/Script/Engine.BillboardComponent", 3120, 8, 1, "0x8001400080204"], ["InteractCollision", "ObjectProperty", "/Script/Engine.BoxComponent", 3128, 8, 1, "0x8001400080204"], ["____0_NewTrack_1_D7BC4EF64526B642277B9AA947289655", "StructProperty", "/Script/CoreUObject.LinearColor", 3136, 16, 1, "0x8001040000200"], ["____0_Contrast_D7BC4EF64526B642277B9AA947289655", "FloatProperty", null, 3152, 4, 1, "0x8001040000200"], ["____0_NewTrack_0_D7BC4EF64526B642277B9AA947289655", "FloatProperty", null, 3156, 4, 1, "0x8001040000200"], ["____0__Direction_D7BC4EF64526B642277B9AA947289655", "ByteProperty", "/Script/Engine.ETimelineDirection", 3160, 1, 1, "0x8001040000200"], ["\u65f6\u95f4\u8f74_0", "ObjectProperty", "/Script/Engine.TimelineComponent", 3168, 8, 1, "0x8001000080204"], ["____NewTrack_1_27F2EC69472600CA7D404EB1C9096B48", "StructProperty", "/Script/CoreUObject.LinearColor", 3176, 16, 1, "0x8001040000200"], ["____Matercial_Instance_27F2EC69472600CA7D404EB1C9096B48", "FloatProperty", null, 3192, 4, 1, "0x8001040000200"], ["____Contrast_27F2EC69472600CA7D404EB1C9096B48", "FloatProperty", null, 3196, 4, 1, "0x8001040000200"], ["____NewTrack_0_27F2EC69472600CA7D404EB1C9096B48", "FloatProperty", null, 3200, 4, 1, "0x8001040000200"], ["_____Direction_27F2EC69472600CA7D404EB1C9096B48", "ByteProperty", "/Script/Engine.ETimelineDirection", 3204, 1, 1, "0x8001040000200"], ["\u65f6\u95f4\u8f74", "ObjectProperty", "/Script/Engine.TimelineComponent", 3208, 8, 1, "0x8001000080204"], ["HTAIspawn", "ObjectProperty", "/Script/HTGame.HTAISpawnManager", 3216, 8, 1, "0x8001000000a05"], ["BP_MB_Graffiti_Decal", "ObjectProperty", "/Game/Blueprints/Level/World/MonsterBase/Graffiti/BP_MB_Graffiti_Decal_Base.BP_MB_Graffiti_Decal_Base_C", 3224, 8, 1, "0x8001000000a05"], ["As BP Monster-tuya Anim", "ObjectProperty", "/Game/UI/Blueprints/Anim/BP_Monster-tuyaAnim.BP_Monster-tuyaAnim_C", 3232, 8, 1, "0x8001000090205"], ["Level_Art", "SoftObjectProperty", "/Script/Engine.World", 3240, 40, 1, "0xc000000010005"], ["Level_variable", "ObjectProperty", "/Script/Engine.LevelStreamingDynamic", 3280, 8, 1, "0x8001000010205"], ["State", "ByteProperty", "/Game/Blueprints/Level/World/MonsterBase/Graffiti/UDS_MB_Graffiti_State.UDS_MB_Graffiti_State", 3288, 1, 1, "0x8001040010205"], ["Scene_Actor03", "ArrayProperty", null, 3296, 16, 1, "0x805"], ["Level_ID", "NameProperty", null, 3312, 8, 1, "0x8001040010205"], ["Scene_Actor02", "ArrayProperty", null, 3320, 16, 1, "0x805"], ["Scene_Actor01", "ArrayProperty", null, 3336, 16, 1, "0x805"], ["In Params", "StructProperty", "/Script/HTGame.TempCustomTimeDilationParams", 3352, 232, 1, "0x10005"], ["Scene_Decal", "ArrayProperty", null, 3584, 16, 1, "0x805"], ["Material Instance", "ObjectProperty", "/Script/Engine.MaterialInstanceDynamic", 3600, 8, 1, "0x8001000010205"], ["In Vision ID", "StrProperty", null, 3608, 16, 1, "0x8000000000205"], ["BGMEvent", "SoftObjectProperty", "/Script/AkAudio.AkAudioEvent", 3624, 40, 1, "0xc000000010005"], ["HTVisionAreaVolume", "ObjectProperty", "/Script/HTGame.HTVisionAreaVolume", 3664, 8, 1, "0x8001000000a05"], ["Quest ID", "NameProperty", null, 3672, 8, 1, "0x8001040010205"], ["Object ID", "NameProperty", null, 3680, 8, 1, "0x8001040010205"], ["As Mon 012 1 BP", "ObjectProperty", "/Game/Blueprints/Character/Monster/mon_12/mon_012_1_BP.mon_012_1_BP_C", 3688, 8, 1, "0x8001100010a25"], ["As Mon 012 2 BP", "ObjectProperty", "/Game/Blueprints/Character/Monster/mon_12/mon_012_2_BP.mon_012_2_BP_C", 3696, 8, 1, "0x8001100010a25"], ["Material Instance_02", "ObjectProperty", "/Script/Engine.MaterialInstanceDynamic", 3704, 8, 1, "0x8001000010205"]]},
+    {"path": "/Game/Blueprints/Vehicle/ParkingLot/BP_ParkingGate_Base.BP_ParkingGate_Base_C", "parent": "/Script/HTGame.HTVisualActor", "properties": [["bGateIsOpened", "BoolProperty", null, 0, false, null]], "members": [["UberGraphFrame", "StructProperty", "/Script/Engine.PointerToUberGraphFrame", 3088, 8, 1, "0x202200"], ["HTChangeMeshColor", "ObjectProperty", "/Script/HTGame.HTChangeMeshColorComponent", 3096, 8, 1, "0x8001400080204"], ["SM_Parking_Machine02", "ObjectProperty", "/Script/Engine.StaticMeshComponent", 3104, 8, 1, "0x8001400080204"], ["TriggerClose", "ObjectProperty", "/Script/Engine.BoxComponent", 3112, 8, 1, "0x8001400080204"], ["TriggerOpen", "ObjectProperty", "/Script/Engine.BoxComponent", 3120, 8, 1, "0x8001400080204"], ["SM_Parking_Barriersgate", "ObjectProperty", "/Script/Engine.StaticMeshComponent", 3128, 8, 1, "0x8001400080204"], ["SM_Parking_Barriersgate03", "ObjectProperty", "/Script/Engine.StaticMeshComponent", 3136, 8, 1, "0x8001400080204"], ["Timeline_X_AD75097E4BB3BA8A04B59CAD9F1FD2B3", "FloatProperty", null, 3144, 4, 1, "0x8001040000200"], ["Timeline__Direction_AD75097E4BB3BA8A04B59CAD9F1FD2B3", "ByteProperty", "/Script/Engine.ETimelineDirection", 3148, 1, 1, "0x8001040000200"], ["Timeline", "ObjectProperty", "/Script/Engine.TimelineComponent", 3152, 8, 1, "0x8001000080204"], ["Class Filter", "ArrayProperty", null, 3160, 16, 1, "0x10005"], ["cur", "IntProperty", null, 3176, 4, 1, "0x8001040010205"], ["TimeLineStartTime", "FloatProperty", null, 3180, 4, 1, "0x8001040010205"], ["bGateIsOpened", "BoolProperty", null, 3184, 1, 1, "0x8001140010225"]]},
+    {"path": "/Script/HTGame.HTBilliardsBallActor", "parent": "/Script/HTGame.HTActor", "properties": [["BallId", "IntProperty", null, 0, false, null], ["bIsPocketed", "BoolProperty", null, 0, false, null]], "members": [["BallId", "IntProperty", null, 952, 4, 1, "0x18001140000220"], ["bIsPocketed", "BoolProperty", null, 956, 1, 1, "0x18001140000220"], ["SphereComp", "ObjectProperty", "/Script/Engine.SphereComponent", 960, 8, 1, "0x11c0010000a021d"], ["StaticMeshComp", "ObjectProperty", "/Script/Engine.StaticMeshComponent", 968, 8, 1, "0x11c0010000a021d"], ["PhysicalMaterial", "ObjectProperty", "/Script/PhysicsCore.PhysicalMaterial", 1072, 8, 1, "0x14c001000002200"]]},
+    {"path": "/Script/HTGame.HTBilliardsManagerActor", "parent": "/Script/HTGame.HTGangMiniGameFacility", "properties": [["PlayerInfos", "ArrayProperty", null, 0, false, null], ["GameDuelInfo", "StructProperty", "/Script/HTGame.BilliardsGameDuelInfo", 0, false, null], ["RuleResultInfo", "StructProperty", "/Script/HTGame.BilliardsRuleResult", 0, false, null], ["CurrentPhaseType", "ByteProperty", "/Script/HTGame.EBilliardsPhaseType", 0, false, null], ["NextPhaseTimeStamp", "Int64Property", null, 0, false, null], ["FirstServeRoleId", "Int64Property", null, 0, false, null]], "members": [["OnSwitchPhaseDelegate", "MulticastInlineDelegateProperty", "/Script/HTGame.BilliardsSwitchPhaseDelegate__DelegateSignature", 1080, 16, 1, "0x10000010080200"], ["PlayerInfos", "ArrayProperty", null, 1096, 16, 1, "0x10000100000220"], ["GameDuelInfo", "StructProperty", "/Script/HTGame.BilliardsGameDuelInfo", 1112, 96, 1, "0x10001100000020"], ["RuleResultInfo", "StructProperty", "/Script/HTGame.BilliardsRuleResult", 1208, 56, 1, "0x10001100000020"], ["CurrentPhaseType", "ByteProperty", "/Script/HTGame.EBilliardsPhaseType", 1344, 1, 1, "0x48001140000220"], ["NextPhaseTimeStamp", "Int64Property", null, 1352, 8, 1, "0x48001140000220"], ["FirstServeRoleId", "Int64Property", null, 1360, 8, 1, "0x48001140000220"], ["GameplayMode", "ByteProperty", "/Script/HTGame.EBilliardsModeType", 1368, 1, 1, "0x48001040010215"], ["TableClass", "ClassProperty", "/Script/HTGame.HTBilliardsTableActor", 1376, 8, 1, "0x4c001000010215"], ["TableTransform", "StructProperty", "/Script/CoreUObject.Transform", 1392, 96, 1, "0x48001040010015"], ["RulesComp", "ObjectProperty", "/Script/HTGame.HTBilliardsRulesComponent", 1488, 8, 1, "0x14c0010000a0209"], ["RobotComp", "ObjectProperty", "/Script/HTGame.HTBilliardsRobotComponent", 1496, 8, 1, "0x14c0010000a0209"], ["Phases", "MapProperty", null, 1704, 80, 1, "0x144000000000000"]]},
+    {"path": "/Script/HTGame.HTCableCarCabinActor", "parent": "/Script/HTGame.HTSittableActor", "properties": [["SlotBinding", "StructProperty", "/Script/HTGame.HTCableCarSlotBinding", 0, false, null], ["LoopTimeSample", "StructProperty", "/Script/HTGame.HTCableCarLoopTimeSample", 0, false, null]], "members": [["CabinMesh", "ObjectProperty", "/Script/Engine.StaticMeshComponent", 3432, 8, 1, "0x12c0810000a021d"], ["GripRoot", "ObjectProperty", "/Script/Engine.SceneComponent", 3440, 8, 1, "0x12c0810000a021d"], ["DoorOpenDistanceAfterStationEntry", "FloatProperty", null, 3448, 4, 1, "0x28081040010201"], ["DoorCloseDistanceBeforeStationExit", "FloatProperty", null, 3452, 4, 1, "0x28081040010201"], ["MinDoorOpenWindow", "FloatProperty", null, 3456, 4, 1, "0x28081040010201"], ["DoorCloseAnimFallbackTimeout", "FloatProperty", null, 3460, 4, 1, "0x28081040010201"], ["ManualDoorOpenDuration", "FloatProperty", null, 3472, 4, 1, "0x28081040010201"], ["ClientSnapThreshold", "FloatProperty", null, 3476, 4, 1, "0x28081040010201"], ["ClientMaxRateAdjust", "FloatProperty", null, 3480, 4, 1, "0x28081040010201"], ["SlotBinding", "StructProperty", "/Script/HTGame.HTCableCarSlotBinding", 3484, 36, 1, "0x20081100000020"], ["LoopTimeSample", "StructProperty", "/Script/HTGame.HTCableCarLoopTimeSample", 3520, 12, 1, "0x20081100000020"]]},
+    {"path": "/Script/HTGame.HTElectricElf", "parent": "/Script/HTGame.HTVisualActor", "properties": [["bIsFake", "BoolProperty", null, 0, false, null], ["State", "EnumProperty", "/Script/HTGame.EHTElectricElfState", 0, false, null], ["Stage", "ObjectProperty", "/Script/HTGame.HTElectricElfSpline", 0, false, null], ["HealthFraction", "FloatProperty", null, 0, false, null], ["bShowHealthBar", "BoolProperty", null, 0, false, null], ["ParticipantState", "ObjectProperty", "/Script/HTGame.HTPlayerState", 0, false, null]], "members": [["bIsFake", "BoolProperty", null, 3088, 1, 1, "0x18001140000234"], ["CharacterHeadUpComp_BP", "ObjectProperty", "/Script/HTGame.HTHeadUpInfoComponent", 3096, 8, 1, "0x11c00100008221c"], ["InteractionSphere", "ObjectProperty", "/Script/Engine.SphereComponent", 3104, 8, 1, "0x11c0010000a021d"], ["Mesh", "ObjectProperty", "/Script/Engine.SkeletalMeshComponent", 3112, 8, 1, "0x11c0010000a021d"], ["bUseSequenceAnimations", "BoolProperty", null, 3120, 1, 1, "0x18001040010215"], ["IdleAnimation", "ObjectProperty", "/Script/Engine.AnimSequence", 3128, 8, 1, "0x11c001000010215"], ["MoveAnimation", "ObjectProperty", "/Script/Engine.AnimSequence", 3136, 8, 1, "0x11c001000010215"], ["LoopMoveAnimation", "ObjectProperty", "/Script/Engine.AnimSequence", 3144, 8, 1, "0x11c001000010215"], ["TransferAnimation", "ObjectProperty", "/Script/Engine.AnimSequence", 3152, 8, 1, "0x11c001000010215"], ["FinalHit1Animation", "ObjectProperty", "/Script/Engine.AnimSequence", 3160, 8, 1, "0x11c001000010215"], ["FinalHit2Animation", "ObjectProperty", "/Script/Engine.AnimSequence", 3168, 8, 1, "0x11c001000010215"], ["FinalHit3Animation", "ObjectProperty", "/Script/Engine.AnimSequence", 3176, 8, 1, "0x11c001000010215"], ["SplineMovement", "ObjectProperty", "/Script/HTGame.HTElectricElfSplineMovementComponent", 3184, 8, 1, "0x11c0010000a021d"], ["State", "EnumProperty", "/Script/HTGame.EHTElectricElfState", 3192, 1, 1, "0x18001140000234"], ["Stage", "ObjectProperty", "/Script/HTGame.HTElectricElfSpline", 3200, 8, 1, "0x11c001100000234"], ["HealthFraction", "FloatProperty", null, 3224, 4, 1, "0x48001140000220"], ["bShowHealthBar", "BoolProperty", null, 3228, 1, 1, "0x48001040000220"], ["ParticipantState", "ObjectProperty", "/Script/HTGame.HTPlayerState", 3232, 8, 1, "0x14c001000000220"], ["Module", "ObjectProperty", "/Script/HTGame.HTPlayerGameplayModule_ElectricElf", 3256, 8, 1, "0x14c001000002200"], ["Challenge", "ObjectProperty", "/Script/HTGame.HTElectricElfChallenge", 3264, 8, 1, "0x14c001000002200"], ["PendingStage", "ObjectProperty", "/Script/HTGame.HTElectricElfSpline", 3272, 8, 1, "0x14c001000002200"]]},
+    {"path": "/Script/HTGame.HTElectricElfBall", "parent": "/Script/HTGame.HTActor", "properties": [["bActive", "BoolProperty", null, 0, false, null]], "members": [["Sphere", "ObjectProperty", "/Script/Engine.SphereComponent", 952, 8, 1, "0x11c0010000a021d"], ["SplineMovement", "ObjectProperty", "/Script/HTGame.HTElectricElfSplineMovementComponent", 960, 8, 1, "0x11c0010000a021d"], ["MoveSpeed", "FloatProperty", null, 968, 4, 1, "0x18001040000215"], ["bLoopMovement", "BoolProperty", null, 972, 1, 1, "0x18001040000215"], ["bActive", "BoolProperty", null, 973, 1, 1, "0x18001140000234"], ["Module", "ObjectProperty", "/Script/HTGame.HTPlayerGameplayModule_ElectricElf", 976, 8, 1, "0x14c001000002200"]]},
+    {"path": "/Script/HTGame.HTElectricElfPlayerBolt", "parent": "/Script/HTGame.HTActor", "properties": [["RideState", "StructProperty", "/Script/HTGame.HTElectricElfBoltRideState", 0, false, null]], "members": [["Sphere", "ObjectProperty", "/Script/Engine.SphereComponent", 952, 8, 1, "0x11c0010000a021d"], ["VisualRoot", "ObjectProperty", "/Script/Engine.SceneComponent", 960, 8, 1, "0x11c0010000a021d"], ["SplineMovement", "ObjectProperty", "/Script/HTGame.HTElectricElfSplineMovementComponent", 968, 8, 1, "0x11c0010000a021d"], ["RideState", "StructProperty", "/Script/HTGame.HTElectricElfBoltRideState", 976, 112, 1, "0x40001100000020"], ["Module", "ObjectProperty", "/Script/HTGame.HTPlayerGameplayModule_ElectricElf", 1088, 8, 1, "0x14c001000002200"], ["Road", "ObjectProperty", "/Script/HTGame.HTElectricElfSpline", 1096, 8, 1, "0x14c001000002200"]]},
+    {"path": "/Script/HTGame.HTElectricElfRoadEntrance", "parent": "/Script/HTGame.HTVisualActor", "properties": [["EntranceSphereRadius", "FloatProperty", null, 0, false, null], ["bPlaySpawnEffect", "BoolProperty", null, 0, false, null], ["EntranceChallengeId", "NameProperty", null, 0, false, null], ["EntranceStageId", "NameProperty", null, 0, false, null]], "members": [["RoadInteractEntry", "StructProperty", "/Script/HTGame.InteractEntry", 3088, 360, 1, "0x10008000010015"], ["EntranceSphereRadius", "FloatProperty", null, 3448, 4, 1, "0x18001040000234"], ["bPlaySpawnEffect", "BoolProperty", null, 3452, 1, 1, "0x18001040000234"], ["EntranceSphere", "ObjectProperty", "/Script/Engine.SphereComponent", 3456, 8, 1, "0x14c001000082208"], ["EntranceChallengeId", "NameProperty", null, 3464, 8, 1, "0x48001040000220"], ["EntranceStageId", "NameProperty", null, 3472, 8, 1, "0x48001040000220"]]},
+    {"path": "/Script/HTGame.HTElectricElfSpline", "parent": "/Script/HTGame.HTActor", "properties": [["RoadState", "EnumProperty", "/Script/HTGame.EHTElectricElfRoadState", 0, false, null], ["PresentationState", "StructProperty", "/Script/HTGame.HTElectricElfStagePresentationState", 0, false, null], ["bBranchLinksOpen", "BoolProperty", null, 0, false, null]], "members": [["bUseNativeTestLinks", "BoolProperty", null, 952, 1, 1, "0x18001040000a01"], ["BranchPortals", "ArrayProperty", null, 960, 16, 1, "0x114000000000a01"], ["Spline", "ObjectProperty", "/Script/Engine.SplineComponent", 976, 8, 1, "0x11c0010000a021d"], ["Config", "StructProperty", "/Script/HTGame.HTElectricElfStageConfig", 984, 32, 1, "0x10001000000015"], ["FakeElf", "ObjectProperty", "/Script/HTGame.HTElectricElf", 1016, 8, 1, "0x11c001000000a15"], ["PlayerRoadSpeed", "FloatProperty", null, 1024, 4, 1, "0x18001040000215"], ["PlayerStartDelay", "FloatProperty", null, 1028, 4, 1, "0x18001040000215"], ["bRoadEntryUnlocked", "BoolProperty", null, 1032, 1, 1, "0x18001040002214"], ["RoadState", "EnumProperty", "/Script/HTGame.EHTElectricElfRoadState", 1033, 1, 1, "0x18001140000234"], ["RoadEntrancePoint", "ObjectProperty", "/Script/HTGame.HTTargetPoint", 1040, 8, 1, "0x11c001000000a15"], ["RoadEntranceSphereRadius", "FloatProperty", null, 1048, 4, 1, "0x18001040000215"], ["bPlayRoadEntranceSpawnEffect", "BoolProperty", null, 1052, 1, 1, "0x18001040000215"], ["RoadEntrance", "ObjectProperty", "/Script/HTGame.HTElectricElfRoadEntrance", 1056, 8, 1, "0x11c001000002214"], ["StartEquipment", "ObjectProperty", "/Script/Engine.Actor", 1064, 8, 1, "0x11c001000000a15"], ["EndEquipment", "ObjectProperty", "/Script/Engine.Actor", 1072, 8, 1, "0x11c001000000a15"], ["Breakables", "ArrayProperty", null, 1080, 16, 1, "0x114000000000a15"], ["Portal", "ObjectProperty", "/Script/Engine.Actor", 1096, 8, 1, "0x11c001000000a15"], ["FakeReturnPortal", "ObjectProperty", "/Script/Engine.Actor", 1104, 8, 1, "0x11c001000000a15"], ["PresentationState", "StructProperty", "/Script/HTGame.HTElectricElfStagePresentationState", 1112, 8, 1, "0x40001100000020"], ["bBranchLinksOpen", "BoolProperty", null, 1124, 1, 1, "0x48001140000220"]]},
+    {"path": "/Script/HTGame.HTExplosiveBreakableActor", "parent": "/Script/HTGame.HTBreakableActor", "properties": [["ExplosiveState", "StructProperty", "/Script/HTGame.HTExplosiveBreakableState", 0, false, null]], "members": [["ExplosiveConfig", "StructProperty", "/Script/HTGame.HTExplosiveBreakableConfig", 3440, 160, 1, "0x10000000000015"], ["ExplosiveState", "StructProperty", "/Script/HTGame.HTExplosiveBreakableState", 3600, 8, 1, "0x40001100000020"]]},
+    {"path": "/Script/HTGame.HTFortuneTowerSkillComponent", "parent": "/Script/Engine.ActorComponent", "properties": [["ConstructionTowers", "ArrayProperty", null, 0, false, null]], "members": [["SkillConfig", "StructProperty", "/Script/HTGame.HTFortuneTowerSkillConfig", 192, 40, 1, "0x10001000000015"], ["OnConstructionStarted", "MulticastInlineDelegateProperty", "/Script/HTGame.HTFortuneTowerConstructionEvent__DelegateSignature", 232, 16, 1, "0x10000010080200"], ["OnConstructionEnded", "MulticastInlineDelegateProperty", "/Script/HTGame.HTFortuneTowerConstructionEvent__DelegateSignature", 248, 16, 1, "0x10000010080200"], ["OnDistanceLinkStarted", "MulticastInlineDelegateProperty", "/Script/HTGame.HTFortuneTowerConstructionEvent__DelegateSignature", 264, 16, 1, "0x10000010080200"], ["OnDistanceLinkEnded", "MulticastInlineDelegateProperty", "/Script/HTGame.HTFortuneTowerConstructionEvent__DelegateSignature", 280, 16, 1, "0x10000010080200"], ["ConstructionTowers", "ArrayProperty", null, 296, 16, 1, "0x44000000002220"]]},
+    {"path": "/Script/HTGame.HTHelicopterMonster", "parent": "/Script/HTGame.HTMonsterCharacter", "properties": [["PursuitTargetPlayer", "ObjectProperty", "/Script/HTGame.HTPlayerState", 0, false, null]], "members": [["MachineGunAbilityClass", "SoftClassProperty", "/Script/HTGame.HTGameplayAbility_HelicopterMachineGun", 11880, 40, 1, "0x1c000000010015"], ["DefaultMachineGunDamageEffectClass", "SoftClassProperty", "/Script/GameplayAbilities.GameplayEffect", 11920, 40, 1, "0x1c000000010015"], ["IdleFlightSettings", "StructProperty", "/Script/HTGame.HTHelicopterFlightSettings", 11960, 400, 1, "0x10001000010015"], ["HelicopterDebugRendering", "ObjectProperty", "/Script/HTGame.HTHelicopterDebugRenderingComponent", 12360, 8, 1, "0x14c0010000a021d"], ["FlightVisuals", "ObjectProperty", "/Script/HTGame.HTHelicopterVisualComponent", 12368, 8, 1, "0x14c0010000a021d"], ["PursuitTargetPlayer", "ObjectProperty", "/Script/HTGame.HTPlayerState", 12376, 8, 1, "0x14c001000002220"]]},
+    {"path": "/Script/HTGame.HTLockBreakableActor", "parent": "/Script/HTGame.HTBreakableActor", "properties": [["LockState", "StructProperty", "/Script/HTGame.HTLockState", 0, false, null]], "members": [["CheckRadius", "FloatProperty", null, 3440, 4, 1, "0x18001040000215"], ["InteractTitle", "TextProperty", null, 3448, 16, 1, "0x10000000020015"], ["LockConfig", "StructProperty", "/Script/HTGame.HTLockConfig", 3464, 96, 1, "0x10000000000015"], ["LockInteractSphere", "ObjectProperty", "/Script/Engine.SphereComponent", 3560, 8, 1, "0x11c0010000a021d"], ["RequiredQuestId", "NameProperty", null, 3568, 8, 1, "0x48001040000215"], ["LockState", "StructProperty", "/Script/HTGame.HTLockState", 3576, 48, 1, "0x40001100000034"], ["ActiveActionMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 3624, 8, 1, "0x14c001000002200"]]},
+    {"path": "/Script/HTGame.HTMassCableCarClientBubbleInfo", "parent": "/Script/MassReplication.MassClientBubbleInfoBase", "properties": [["ServerClockAnchor", "StructProperty", "/Script/HTGame.HTCableCarServerClockAnchor", 0, false, null], ["CableCarSerializer", "StructProperty", "/Script/HTGame.HTCableCarClientBubbleSerializer", 0, false, null]], "members": [["ServerClockAnchor", "StructProperty", "/Script/HTGame.HTCableCarServerClockAnchor", 736, 24, 1, "0x20081100002020"], ["CableCarSerializer", "StructProperty", "/Script/HTGame.HTCableCarClientBubbleSerializer", 768, 848, 1, "0x20080000002020"]]},
+    {"path": "/Script/HTGame.HTPhoneBoothRouteActor", "parent": "/Script/Engine.Actor", "properties": [["bOccupied", "BoolProperty", null, 0, false, null], ["Entry", "StructProperty", "/Script/HTGame.HTPhoneBoothEntryState", 0, false, null]], "members": [["StartBooth", "ObjectProperty", "/Script/HTGame.HTPhoneBoothActor", 720, 8, 1, "0x14c001000000a01"], ["DestinationBooth", "ObjectProperty", "/Script/HTGame.HTPhoneBoothActor", 728, 8, 1, "0x14c001000000a01"], ["EntryStandTarget", "ObjectProperty", "/Script/Engine.TargetPoint", 736, 8, 1, "0x14c001000000a01"], ["EntryStandOffset", "StructProperty", "/Script/CoreUObject.Vector", 744, 24, 1, "0x48001040000201"], ["PullInScene", "ObjectProperty", "/Script/ContextualAnimation.ContextualAnimSceneAsset", 768, 8, 1, "0x14c001000000201"], ["PreviewTongueAnimation", "SoftObjectProperty", "/Script/Engine.AnimSequence", 776, 40, 1, "0x4c000000000001"], ["PreviewMalePullInAnimation", "SoftObjectProperty", "/Script/Engine.AnimSequence", 816, 40, 1, "0x4c000000000001"], ["PreviewFemalePullInAnimation", "SoftObjectProperty", "/Script/Engine.AnimSequence", 856, 40, 1, "0x4c000000000001"], ["FlightSpline", "ObjectProperty", "/Script/Engine.SplineComponent", 896, 8, 1, "0x14c0010000a021d"], ["bUseAuthoredFlightSpline", "BoolProperty", null, 904, 1, 1, "0x48001040000201"], ["FlightSpeed", "FloatProperty", null, 908, 4, 1, "0x48001040000201"], ["FlightEffect", "SoftObjectProperty", "/Script/Niagara.NiagaraSystem", 912, 40, 1, "0x4c000000000001"], ["DestinationStandOffset", "StructProperty", "/Script/CoreUObject.Vector", 952, 24, 1, "0x48001040000201"], ["bOccupied", "BoolProperty", null, 976, 1, 1, "0x48001040020a21"], ["Entry", "StructProperty", "/Script/HTGame.HTPhoneBoothEntryState", 992, 240, 1, "0x40001100000020"], ["Occupant", "ObjectProperty", "/Script/HTGame.HTPlayerController", 1232, 8, 1, "0x14c001000002200"], ["FlightEffectComponent", "ObjectProperty", "/Script/Niagara.NiagaraComponent", 1384, 8, 1, "0x14c0010000a0209"]]},
+    {"path": "/Script/HTGame.HTRotatingBulletManager", "parent": "/Script/HTGame.HTAbilitySpawnActor", "properties": [["SpawnedBullets", "ArrayProperty", null, 0, false, null]], "members": [["BulletEntries", "ArrayProperty", null, 1272, 16, 1, "0x20080000010215"], ["SpawnedBullets", "ArrayProperty", null, 1288, 16, 1, "0x144000100000220"]]},
+    {"path": "/Script/HTGame.HTShooterCharacter", "parent": "/Script/HTGame.HTMonsterCharacter", "properties": [["CoverEntryState", "StructProperty", "/Script/HTGame.HTShooterCoverEntryState", 0, false, null], ["ShooterAimTargetLocation", "StructProperty", "/Script/CoreUObject.Vector", 0, false, null], ["CoverAnimationState", "StructProperty", "/Script/HTGame.HTShooterCoverAnimState", 0, false, null]], "members": [["HitFrontMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 11880, 8, 1, "0x11c001000010215"], ["HitBackMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 11888, 8, 1, "0x11c001000010215"], ["HitLeftMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 11896, 8, 1, "0x11c001000010215"], ["HitRightMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 11904, 8, 1, "0x11c001000010215"], ["CombatPositionPreferences", "StructProperty", "/Script/HTGame.HTCombatPositionPreferences", 11912, 44, 1, "0x10001000000015"], ["CoverAttackPreferences", "StructProperty", "/Script/HTGame.HTCoverAttackPreferences", 11960, 32, 1, "0x10001000000015"], ["AutoCrouchCoverDistance", "FloatProperty", null, 11992, 4, 1, "0x18001040000215"], ["bEnableCoverEntry", "BoolProperty", null, 11996, 1, 1, "0x18001040000215"], ["HighCoverEntryMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 12000, 8, 1, "0x11c001000000215"], ["LowCoverEntryMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 12008, 8, 1, "0x11c001000000215"], ["CoverEntryWarpTargetName", "NameProperty", null, 12016, 8, 1, "0x18001040000215"], ["CoverWallClearance", "FloatProperty", null, 12024, 4, 1, "0x18001040000215"], ["MaxCoverEntryDistance", "FloatProperty", null, 12028, 4, 1, "0x18001040000215"], ["CoverEntryPositionTolerance", "FloatProperty", null, 12032, 4, 1, "0x18001040000215"], ["CoverEntryYawTolerance", "FloatProperty", null, 12036, 4, 1, "0x18001040000215"], ["CoverEntryMotionWarping", "ObjectProperty", "/Script/HTGame.HTMotionWarpingComponent", 12120, 8, 1, "0x14c0010000a0209"], ["CoverEntryState", "StructProperty", "/Script/HTGame.HTShooterCoverEntryState", 12128, 128, 1, "0x40001100002020"], ["ActiveCoverEntryMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 12256, 8, 1, "0x14c001000002200"], ["ShooterAimTargetLocation", "StructProperty", "/Script/CoreUObject.Vector", 12368, 24, 1, "0x48001040002220"], ["CoverAnimationState", "StructProperty", "/Script/HTGame.HTShooterCoverAnimState", 12392, 32, 1, "0x40001000002020"]]},
+    {"path": "/Script/HTGame.HTStatefulInteractableComponent", "parent": "/Script/Engine.ActorComponent", "properties": [["StatefulState", "StructProperty", "/Script/HTGame.HTStatefulInteractableActorState", 0, false, null]], "members": [["InstanceData", "StructProperty", "/Script/CoreUObject.InstancedStruct", 192, 16, 1, "0x10000000000015"], ["SpawnWeight", "FloatProperty", null, 208, 4, 1, "0x18001040000a15"], ["SpawnProbability", "FloatProperty", null, 212, 4, 1, "0x18001040000a15"], ["bSpawnCandidate", "BoolProperty", null, 216, 1, 1, "0x18001040000215"], ["StatefulState", "StructProperty", "/Script/HTGame.HTStatefulInteractableActorState", 224, 64, 1, "0x40000100000020"]]},
+    {"path": "/Script/HTGame.HTTPSCoverComponent", "parent": "/Script/Engine.ActorComponent", "properties": [["CoverMovementState", "StructProperty", "/Script/HTGame.HTTPSCoverMovementState", 2, true, null], ["ReplicatedCoverState", "StructProperty", "/Script/HTGame.HTTPSCoverState", 3, true, null]], "members": [["AimEdgeProbeDistance", "FloatProperty", null, 192, 4, 1, "0x18001040000201"], ["AimWithdrawDistance", "FloatProperty", null, 196, 4, 1, "0x18001040000201"], ["LowAimWithdrawDistance", "FloatProperty", null, 200, 4, 1, "0x18001040000201"], ["AimPeekDistance", "FloatProperty", null, 204, 4, 1, "0x18001040000201"], ["AimReturnSection", "NameProperty", null, 208, 8, 1, "0x18001040000201"], ["AimWarpTargetName", "NameProperty", null, 216, 8, 1, "0x18001040000201"], ["AimStartSection", "NameProperty", null, 224, 8, 1, "0x18001040000201"], ["AimLoopSection", "NameProperty", null, 232, 8, 1, "0x18001040000201"], ["AimEndSection", "NameProperty", null, 240, 8, 1, "0x18001040000201"], ["FacingRotationSpeed", "FloatProperty", null, 248, 4, 1, "0x18001040000201"], ["CoverTurnDuration", "FloatProperty", null, 252, 4, 1, "0x18001040000201"], ["OnCoverEntryRequested", "MulticastInlineDelegateProperty", "/Script/HTGame.HTTPSCoverEntryRequested__DelegateSignature", 256, 16, 1, "0x10000010080200"], ["bAutoPlayEntryMontage", "BoolProperty", null, 272, 1, 1, "0x18001040000215"], ["EntryTimeout", "FloatProperty", null, 276, 4, 1, "0x18001040000201"], ["OnCoverEntryStarted", "MulticastInlineDelegateProperty", "/Script/HTGame.HTTPSCoverEntryStarted__DelegateSignature", 280, 16, 1, "0x10000010080200"], ["OnCoverEntryFinished", "MulticastInlineDelegateProperty", "/Script/HTGame.HTTPSCoverEntryFinished__DelegateSignature", 296, 16, 1, "0x10000010080200"], ["EntryWarpTargetName", "NameProperty", null, 312, 8, 1, "0x18001040000215"], ["EntryPlayRate", "FloatProperty", null, 320, 4, 1, "0x18001040000201"], ["NearEntryDistance", "FloatProperty", null, 324, 4, 1, "0x18001040000201"], ["BackwardReentryNearDistance", "FloatProperty", null, 328, 4, 1, "0x18001040000201"], ["BackwardEntryFacingAngle", "FloatProperty", null, 332, 4, 1, "0x18001040000201"], ["RunningEntryMinSpeed", "FloatProperty", null, 336, 4, 1, "0x18001040000201"], ["RunningEntryFacingAngle", "FloatProperty", null, 340, 4, 1, "0x18001040000201"], ["EntryFinishTolerance", "FloatProperty", null, 344, 4, 1, "0x18001040000201"], ["EntryFacingTolerance", "FloatProperty", null, 348, 4, 1, "0x18001040000201"], ["OnCoverChanged", "MulticastInlineDelegateProperty", "/Script/HTGame.HTTPSCoverChanged__DelegateSignature", 352, 16, 1, "0x10000010080200"], ["SearchDistance", "FloatProperty", null, 368, 4, 1, "0x18001040000201"], ["TraceChannel", "ByteProperty", "/Script/Engine.ECollisionChannel", 372, 1, 1, "0x18001040000201"], ["MaxWallTilt", "FloatProperty", null, 376, 4, 1, "0x18001040000201"], ["MaxFacingAngle", "FloatProperty", null, 380, 4, 1, "0x18001040000201"], ["MinimumLowCoverHeight", "FloatProperty", null, 384, 4, 1, "0x18001040000201"], ["HighCoverHeight", "FloatProperty", null, 388, 4, 1, "0x18001040000201"], ["SmallOccluderMaxSize", "FloatProperty", null, 392, 4, 1, "0x18001040000201"], ["MaxSkippedOccluders", "IntProperty", null, 396, 4, 1, "0x18001040000201"], ["WallClearance", "FloatProperty", null, 400, 4, 1, "0x18001040000201"], ["ExitMoveAngle", "FloatProperty", null, 404, 4, 1, "0x18001040000215"], ["StandingSlideSpeed", "FloatProperty", null, 408, 4, 1, "0x18001040000201"], ["CrouchedSlideSpeed", "FloatProperty", null, 412, 4, 1, "0x18001040000201"], ["SlideProbeDistance", "FloatProperty", null, 416, 4, 1, "0x18001040000201"], ["WallDetachDistance", "FloatProperty", null, 420, 4, 1, "0x18001040000201"], ["CoverMovementState", "StructProperty", "/Script/HTGame.HTTPSCoverMovementState", 424, 80, 1, "0x40001100000020"], ["SlideMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 664, 8, 1, "0x14c001000002200"], ["ActiveCoverTurnAnimation", "ObjectProperty", "/Script/Engine.AnimSequence", 720, 8, 1, "0x14c001000002200"], ["ActiveAimMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 968, 8, 1, "0x14c001000002200"], ["ReplicatedCoverState", "StructProperty", "/Script/HTGame.HTTPSCoverState", 976, 240, 1, "0x40001100000020"], ["CoverState", "StructProperty", "/Script/HTGame.HTTPSCoverState", 1216, 240, 1, "0x40001000002000"], ["AppliedCoverState", "StructProperty", "/Script/HTGame.HTTPSCoverState", 1456, 240, 1, "0x40001000002000"], ["ActiveEntryMontage", "ObjectProperty", "/Script/Engine.AnimMontage", 1992, 8, 1, "0x14c001000002200"]]},
+    {"path": "/Script/HTGame.HTTPSShootingTarget", "parent": "/Script/HTGame.HTActor", "properties": [["ActivationState", "StructProperty", "/Script/HTGame.HTTPSShootingTargetActivationState", 0, false, null]], "members": [["WeakPointComponentTag", "NameProperty", null, 952, 8, 1, "0x18001040010201"], ["ActivationState", "StructProperty", "/Script/HTGame.HTTPSShootingTargetActivationState", 960, 24, 1, "0x40001100000020"], ["StaticMeshComponent", "ObjectProperty", "/Script/Engine.StaticMeshComponent", 1000, 8, 1, "0x14c0010000a021d"], ["SceneComponent", "ObjectProperty", "/Script/Engine.SceneComponent", 1008, 8, 1, "0x14c0010000a021d"]]},
+    {"path": "/Script/HTGame.HTUGCTrackModuleActorBase", "parent": "/Script/HTGame.HTActor", "properties": [["ModuleID", "NameProperty", null, 0, false, null]], "members": [["RaceModule", "StructProperty", "/Script/HTGame.UGCTrackModuleSaveData", 960, 192, 1, "0x40001000002000"], ["bPlacementPreview", "BoolProperty", null, 1232, 1, 1, "0x48001040002200"], ["PlacementSelectionEffect", "ObjectProperty", "/Script/Niagara.NiagaraComponent", 1240, 8, 1, "0x14c001000082208"], ["PlacementRotationEffect", "ObjectProperty", "/Script/Niagara.NiagaraComponent", 1248, 8, 1, "0x14c001000082208"], ["PlacementConfirmedEffects", "ArrayProperty", null, 1256, 16, 1, "0x144008000002208"], ["CanPlaceEffect", "SoftObjectProperty", "/Script/Niagara.NiagaraSystem", 1376, 40, 1, "0x2c080000010001"], ["CannotPlaceEffect", "SoftObjectProperty", "/Script/Niagara.NiagaraSystem", 1416, 40, 1, "0x2c080000010001"], ["PlacementEffectRelativeTransform", "StructProperty", "/Script/CoreUObject.Transform", 1456, 96, 1, "0x28081040010001"], ["PlacementColorParameter", "NameProperty", null, 1552, 8, 1, "0x28081040010201"], ["CanPlaceColorValue", "IntProperty", null, 1560, 4, 1, "0x28081040010201"], ["CannotPlaceColorValue", "IntProperty", null, 1564, 4, 1, "0x28081040010201"], ["RotationEffect", "SoftObjectProperty", "/Script/Niagara.NiagaraSystem", 1568, 40, 1, "0x2c080000010001"], ["RotationEffectRelativeTransform", "StructProperty", "/Script/CoreUObject.Transform", 1616, 96, 1, "0x28081040010001"], ["RotationFeedbackDuration", "FloatProperty", null, 1712, 4, 1, "0x28081040010201"], ["ConfirmPlacementEffect", "SoftObjectProperty", "/Script/Niagara.NiagaraSystem", 1720, 40, 1, "0x2c080000010001"], ["ConfirmPlacementEffectRelativeTransform", "StructProperty", "/Script/CoreUObject.Transform", 1760, 96, 1, "0x28081040010001"], ["ConfirmPlacementEffectMaxDuration", "FloatProperty", null, 1856, 4, 1, "0x28081040010201"], ["TriggerComponent", "ObjectProperty", "/Script/Engine.BoxComponent", 1864, 8, 1, "0x280810000a021d"], ["ModuleID", "NameProperty", null, 1872, 8, 1, "0x28081040020235"]]},
+    {"path": "/Script/HTGame.NimoLogicObj", "parent": "/Script/HTGame.HTPlayerLogicObjBase", "properties": [["SyncRate", "FloatProperty", null, 0, false, null], ["NimoCompanion", "ObjectProperty", "/Script/HTGame.HTAbilityCharacter", 0, false, null]], "members": [["Skill1Class", "ClassProperty", "/Script/HTGame.HTGameplayAbility", 224, 8, 1, "0x1c001000000215"], ["Skill2Class", "ClassProperty", "/Script/HTGame.HTGameplayAbility", 232, 8, 1, "0x1c001000000215"], ["Skill3Class", "ClassProperty", "/Script/HTGame.HTGameplayAbility", 240, 8, 1, "0x1c001000000215"], ["UltraSkill2Class", "ClassProperty", "/Script/HTGame.HTGameplayAbility", 248, 8, 1, "0x1c001000000215"], ["BuffTagB", "ClassProperty", "/Script/HTGame.HTGamePlayEffect", 256, 8, 1, "0x2c081000000215"], ["LeaveBattleRemoveTagBTime", "StructProperty", "/Script/GameplayAbilities.ScalableFloat", 264, 40, 1, "0x20080000010001"], ["OnNimoSyncRateChanged", "MulticastInlineDelegateProperty", "/Script/HTGame.OnNimoSyncRateChangedDelegate__DelegateSignature", 312, 16, 1, "0x10000010080200"], ["DamageGENameSyncRateValMap", "MapProperty", null, 328, 80, 1, "0x20080000000015"], ["MaxSyncRate", "StructProperty", "/Script/GameplayAbilities.ScalableFloat", 408, 40, 1, "0x20080000000015"], ["GiveFullSyncRateSkillBuff", "ClassProperty", "/Script/HTGame.HTGamePlayEffect", 448, 8, 1, "0x2c081000000215"], ["bLeaveBattleResetSyncRate", "BoolProperty", null, 456, 1, 1, "0x28081040000215"], ["LeaveBattleResetSyncRateTime", "StructProperty", "/Script/GameplayAbilities.ScalableFloat", 464, 40, 1, "0x20080000010015"], ["SyncRate", "FloatProperty", null, 512, 4, 1, "0x28081140000234"], ["OnNimoCompanionChanged", "MulticastInlineDelegateProperty", "/Script/HTGame.OnNimoCompanionChangedDelegate__DelegateSignature", 520, 16, 1, "0x10000010080200"], ["OnNimoCompanionStateChanged", "MulticastInlineDelegateProperty", "/Script/HTGame.OnNimoCompanionStateChangedDelegate__DelegateSignature", 536, 16, 1, "0x10000010080200"], ["CompanionPlacementTraceDownDistance", "FloatProperty", null, 552, 4, 1, "0x28081040010201"], ["CompanionPlacementTraceUpDistance", "FloatProperty", null, 556, 4, 1, "0x28081040010201"], ["CompanionPlacementMaxSearchRadius", "FloatProperty", null, 560, 4, 1, "0x28081040010201"], ["CompanionPlacementSearchStep", "FloatProperty", null, 564, 4, 1, "0x28081040010201"], ["CompanionPlacementSearchDirectionCount", "IntProperty", null, 568, 4, 1, "0x28081040010201"], ["CompanionPlacementCollisionPadding", "FloatProperty", null, 572, 4, 1, "0x28081040010201"], ["CompanionSwapMaxDistanceOnServer", "FloatProperty", null, 576, 4, 1, "0x28081040010201"], ["bDebugCompanionPlacement", "BoolProperty", null, 580, 1, 1, "0x28081040010201"], ["NimoCompanionCharacterClassMap", "MapProperty", null, 584, 80, 1, "0x24080000010015"], ["SummonNimoCompanionLocationObj", "ObjectProperty", "/Script/HTGame.FindSpawnLocationObj", 664, 8, 1, "0x12e081000090209"], ["SummonNimoCompanionRotationObj", "ObjectProperty", "/Script/HTGame.FindSpawnRotationObj", 672, 8, 1, "0x12e081000090209"], ["NimoCompanion", "ObjectProperty", "/Script/HTGame.HTAbilityCharacter", 680, 8, 1, "0x28081100002220"], ["LeaveBattleDestroySummonTime", "StructProperty", "/Script/GameplayAbilities.ScalableFloat", 688, 40, 1, "0x20080000010001"], ["CacheLoadedObjects", "ArrayProperty", null, 736, 16, 1, "0x20080000002200"], ["MoveToOwnerOffsetOnSwitchIn", "StructProperty", "/Script/CoreUObject.Vector", 760, 24, 1, "0x28081040010215"]]}
+  ],
+  "fields": [
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", "current_interact_vehicle", 107, "PropertyObject", 0, "/Script/HTGame.HTPlayerCharacter.CurrentInteractVehicle", 112],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", "tps_vehicle_lean_requested", 113, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSVehicleLeanRequested", 118],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", "replicated_tps_vehicle_aim_angles", 114, "PropertyVector2D", 0, "/Script/HTGame.HTPlayerCharacter.ReplicatedTPSVehicleAimAngles", 119],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", "tps_ability_facing", 115, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSAbilityFacing", 120],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_019_Mint.Player_019_Mint_C", "tps_hip_fire_facing", 120, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSHipFireFacing", 125],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C", "current_interact_vehicle", 107, "PropertyObject", 0, "/Script/HTGame.HTPlayerCharacter.CurrentInteractVehicle", 112],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C", "tps_vehicle_lean_requested", 113, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSVehicleLeanRequested", 118],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C", "replicated_tps_vehicle_aim_angles", 114, "PropertyVector2D", 0, "/Script/HTGame.HTPlayerCharacter.ReplicatedTPSVehicleAimAngles", 119],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C", "tps_ability_facing", 115, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSAbilityFacing", 120],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_020_Haniel.Player_020_Haniel_C", "tps_hip_fire_facing", 120, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSHipFireFacing", 125],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C", "current_interact_vehicle", 107, "PropertyObject", 0, "/Script/HTGame.HTPlayerCharacter.CurrentInteractVehicle", 112],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C", "tps_vehicle_lean_requested", 113, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSVehicleLeanRequested", 118],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C", "replicated_tps_vehicle_aim_angles", 114, "PropertyVector2D", 0, "/Script/HTGame.HTPlayerCharacter.ReplicatedTPSVehicleAimAngles", 119],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C", "tps_ability_facing", 115, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSAbilityFacing", 120],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/Player_073_Chiichan.Player_073_Chiichan_C", "tps_hip_fire_facing", 120, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSHipFireFacing", 125],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C", "current_interact_vehicle", 107, "PropertyObject", 0, "/Script/HTGame.HTPlayerCharacter.CurrentInteractVehicle", 112],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C", "tps_vehicle_lean_requested", 113, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSVehicleLeanRequested", 118],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C", "replicated_tps_vehicle_aim_angles", 114, "PropertyVector2D", 0, "/Script/HTGame.HTPlayerCharacter.ReplicatedTPSVehicleAimAngles", 119],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C", "tps_ability_facing", 115, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSAbilityFacing", 120],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_033_adler.player_033_adler_C", "tps_hip_fire_facing", 120, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSHipFireFacing", 125],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C", "current_interact_vehicle", 107, "PropertyObject", 0, "/Script/HTGame.HTPlayerCharacter.CurrentInteractVehicle", 112],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C", "tps_vehicle_lean_requested", 113, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSVehicleLeanRequested", 118],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C", "replicated_tps_vehicle_aim_angles", 114, "PropertyVector2D", 0, "/Script/HTGame.HTPlayerCharacter.ReplicatedTPSVehicleAimAngles", 119],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C", "tps_ability_facing", 115, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSAbilityFacing", 120],
+    ["HTPlayerCharacter@/Game/Blueprints/Character/Player/player_046_male.player_046_male_C", "tps_hip_fire_facing", 120, "PropertyBool", 0, "/Script/HTGame.HTPlayerCharacter.bTPSHipFireFacing", 125]
+  ],
+  "structs": {
+    "Guid": [
+      [
+        "A",
+        "IntProperty",
+        null,
+        0,
+        4
+      ],
+      [
+        "B",
+        "IntProperty",
+        null,
+        4,
+        4
+      ],
+      [
+        "C",
+        "IntProperty",
+        null,
+        8,
+        4
+      ],
+      [
+        "D",
+        "IntProperty",
+        null,
+        12,
+        4
+      ]
+    ],
+    "Vector2D": [
+      [
+        "X",
+        "DoubleProperty",
+        null,
+        0,
+        8
+      ],
+      [
+        "Y",
+        "DoubleProperty",
+        null,
+        8,
+        8
+      ]
+    ],
+    "CampPlanNameData": [
+      [
+        "RoomId",
+        "NameProperty",
+        null,
+        0,
+        8
+      ],
+      [
+        "PlanIndex",
+        "IntProperty",
+        null,
+        8,
+        4
+      ],
+      [
+        "PlanName",
+        "StrProperty",
+        null,
+        16,
+        16
+      ]
+    ],
+    "CharacterFormationData": [
+      [
+        "FormationName",
+        "StrProperty",
+        null,
+        0,
+        16
+      ],
+      [
+        "UgcId",
+        "StrProperty",
+        null,
+        16,
+        16
+      ],
+      [
+        "Persistent",
+        "BoolProperty",
+        null,
+        32,
+        1
+      ],
+      [
+        "PersistentOrder",
+        "Int64Property",
+        null,
+        40,
+        8
+      ],
+      [
+        "FormationItems",
+        "ArrayProperty",
+        null,
+        48,
+        16
+      ]
+    ],
+    "HTElectricElfSession": [
+      [
+        "ChallengeId",
+        "NameProperty",
+        null,
+        0,
+        8
+      ],
+      [
+        "StageId",
+        "NameProperty",
+        null,
+        8,
+        8
+      ],
+      [
+        "serial",
+        "IntProperty",
+        null,
+        16,
+        4
+      ],
+      [
+        "Revision",
+        "IntProperty",
+        null,
+        20,
+        4
+      ],
+      [
+        "bActive",
+        "BoolProperty",
+        null,
+        24,
+        1
+      ],
+      [
+        "bCaptured",
+        "BoolProperty",
+        null,
+        25,
+        1
+      ],
+      [
+        "PlayerHealth",
+        "FloatProperty",
+        null,
+        28,
+        4
+      ],
+      [
+        "PlayerMaxHealth",
+        "FloatProperty",
+        null,
+        32,
+        4
+      ],
+      [
+        "bPlayerOnElectricRoad",
+        "BoolProperty",
+        null,
+        36,
+        1
+      ],
+      [
+        "GuidanceStageId",
+        "NameProperty",
+        null,
+        40,
+        8
+      ],
+      [
+        "ElfHealthFraction",
+        "FloatProperty",
+        null,
+        48,
+        4
+      ],
+      [
+        "ElfState",
+        "EnumProperty",
+        "/Script/HTGame.EHTElectricElfState",
+        52,
+        1
+      ],
+      [
+        "DeadLine",
+        "DoubleProperty",
+        null,
+        56,
+        8
+      ],
+      [
+        "bPlayerTransferring",
+        "BoolProperty",
+        null,
+        64,
+        1
+      ]
+    ],
+    "HTSwingTraversalStateSnapshot": [
+      [
+        "Generation",
+        "UInt32Property",
+        null,
+        0,
+        4
+      ],
+      [
+        "StateMode",
+        "EnumProperty",
+        "/Script/HTGame.EHTSwingTraversalStateMode",
+        4,
+        1
+      ],
+      [
+        "ChangeReason",
+        "EnumProperty",
+        "/Script/HTGame.EHTSwingTraversalStateChangeReason",
+        5,
+        1
+      ],
+      [
+        "PreviousStateMode",
+        "EnumProperty",
+        "/Script/HTGame.EHTSwingTraversalStateMode",
+        6,
+        1
+      ],
+      [
+        "LandingDownSpeed",
+        "FloatProperty",
+        null,
+        8,
+        4
+      ],
+      [
+        "bUseRightHand",
+        "BoolProperty",
+        null,
+        12,
+        1
+      ],
+      [
+        "ReleaseTypeOnEnter",
+        "EnumProperty",
+        "/Script/HTGame.EHTSwingTraversalReleaseType",
+        13,
+        1
+      ],
+      [
+        "ButtomConfigIndex",
+        "IntProperty",
+        null,
+        16,
+        4
+      ],
+      [
+        "ReleaseConfigIndex",
+        "IntProperty",
+        null,
+        20,
+        4
+      ],
+      [
+        "PointState",
+        "StructProperty",
+        "/Script/HTGame.HTSwingPointState",
+        24,
+        96
+      ]
+    ],
+    "HTTPSCoverMovementState": [
+      [
+        "SessionId",
+        "IntProperty",
+        null,
+        0,
+        4
+      ],
+      [
+        "RequestID",
+        "IntProperty",
+        null,
+        4,
+        4
+      ],
+      [
+        "MoveDirection",
+        "Int8Property",
+        null,
+        8,
+        1
+      ],
+      [
+        "bFacingLeft",
+        "BoolProperty",
+        null,
+        9,
+        1
+      ],
+      [
+        "bTurning",
+        "BoolProperty",
+        null,
+        10,
+        1
+      ],
+      [
+        "bReversing",
+        "BoolProperty",
+        null,
+        11,
+        1
+      ],
+      [
+        "TurnStartAlpha",
+        "FloatProperty",
+        null,
+        12,
+        4
+      ],
+      [
+        "TurnStartServerTime",
+        "DoubleProperty",
+        null,
+        16,
+        8
+      ],
+      [
+        "TurnDuration",
+        "FloatProperty",
+        null,
+        24,
+        4
+      ],
+      [
+        "EdgeProbe",
+        "StructProperty",
+        "/Script/HTGame.HTTPSCoverEdgeProbeState",
+        32,
+        32
+      ],
+      [
+        "SlideTransition",
+        "EnumProperty",
+        "/Script/HTGame.EHTTPSCoverSlideTransition",
+        64,
+        1
+      ],
+      [
+        "SlideTransitionStartTime",
+        "DoubleProperty",
+        null,
+        72,
+        8
+      ]
+    ]
+  },
+  "enums": {
+    "EEquipmentMsgCToS": {
+      "Recast_Req": 0,
+      "Recast_Result_Req": 1,
+      "Recast_MAX": 2
+    },
+    "EEquipmentMsgSToC": {
+      "Recast_Result_Rsp": 0,
+      "Recast_Result_MAX": 1
+    },
+    "EHTElectricElfCommand": {
+      "Reset": 0,
+      "Abort": 1,
+      "EHTElectricElfCommand_MAX": 2
+    },
+    "EHTTPSCoverAimType": {
+      "None": 0,
+      "Withdraw": 1,
+      "PeekLeft": 2,
+      "PeekRight": 3,
+      "EHTTPSCoverAimType_MAX": 4
+    },
+    "EHTTPSCoverExitReason": {
+      "Automatic": 0,
+      "ToggleInput": 1,
+      "MoveInput": 2,
+      "EHTTPSCoverExitReason_MAX": 3
+    },
+    "ETrialCharacterType": {
+      "TrialCharacterType_None": 0,
+      "TrialCharacterType_Story": 1,
+      "TrialCharacterType_Clone": 2,
+      "TrialCharacterType_RollerCoaster": 3,
+      "TrialCharacterType_ClientController": 4,
+      "TrialCharacterType_Prison": 5,
+      "TrialCharacterType_PrisonBoxing": 6,
+      "TrialCharacterType_PropHunt": 7,
+      "TrialCharacterType_Survival": 8,
+      "TrialCharacterType_Volleyball": 9,
+      "TrialCharacterType_ClientControllerRelatedToQuest": 10,
+      "TrialCharacterType_MAX": 11
+    }
+  },
+  "review_notes": {
+    "character_dump_source": "G:/EbonCore-Dumper/out/sdk/CppSDK/network_metadata.json",
+    "character_layouts": "five HTPlayerCharacter and five WeaponBase RepLayouts observed at 87/152 and 13/19"
+  }
+}

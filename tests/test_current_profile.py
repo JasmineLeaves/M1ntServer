@@ -230,7 +230,7 @@ class SdkUpdateTests(unittest.TestCase):
         self.assertEqual(evidence['network_version'], 665400085)
         self.assertEqual(len(evidence['rpcs']), 119)
         self.assertEqual(len(evidence['fields']), 197)
-        self.assertEqual(len(evidence['bounds']), 17)
+        self.assertEqual(len(evidence['bounds']), 19)
         self.assertEqual(evidence['missing_fields'], [])
         self.assertEqual(evidence['missing_bounds'], [])
         self.assertFalse(evidence['packet_verified'])

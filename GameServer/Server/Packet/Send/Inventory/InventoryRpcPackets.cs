@@ -75,8 +75,8 @@ public static class InventoryRpcPackets
                 {
                     // 1.6.5 FCharacterFormationData (0x40) inserts Persistent (bool) and
                     // PersistentOrder (int64) between UgcId and FormationItems.
-                    writer.Bit(false);
-                    writer.Write(64, 0);
+                    writer.Bit(formation.Persistent);
+                    writer.Write(64, unchecked((ulong)formation.PersistentOrder));
                 }
                 writer.Write(16, checked((ushort)formation.Slots.Count));
                 foreach (var character in formation.Slots)
