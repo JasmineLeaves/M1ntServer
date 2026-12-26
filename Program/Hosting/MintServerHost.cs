@@ -41,6 +41,12 @@ internal static class MintServerHost
             return requested.CanStart ? 0 : 2;
         }
         var logFile = ServerConsole.EnableFileLogging("Logs");
+        Logger.Info("""
+            M1ntServer 在 GitHub 完全免费开源，仅供个人学习与技术交流。
+            本项目不收取任何费用，也未与任何第三方店铺合作。
+            若你是付费获取的，建议尽快联系平台退款，避免不必要的损失。
+            项目地址：https://github.com/JasmineLeaves/M1ntServer
+            """);
         Logger.Info($"Log file: {logFile}");
         path ??= MintServerConfiguration.DefaultConfigPath();
         var config = MintServerConfiguration.Load(path);
