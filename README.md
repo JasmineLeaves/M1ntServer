@@ -12,6 +12,8 @@
   <a href="https://github.com/JasmineLeaves/NTE-Resources"><img src="https://img.shields.io/badge/Resources-NTE--Resources-2ea44f?style=for-the-badge&logo=github" alt="NTE-Resources" /></a>
 </p>
 
+⭐ If you like this project, please consider giving it a Star. It motivates me to keep building and improving it!
+
 </div>
 
 ## 💡 Features
